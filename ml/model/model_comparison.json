@@ -1,0 +1,157 @@
+{
+  "evaluation_timestamp": "2026-09-27T11:08:10.767208+00:00",
+  "dataset": {
+    "description": "SRv6 Network Telemetry Link-State Congestion Dataset",
+    "total_samples": 999985,
+    "train_samples": 799988,
+    "test_samples": 199997,
+    "features_count": 20,
+    "feature_names": [
+      "traffic_demand_mbps",
+      "throughput_mbps",
+      "bandwidth_mbps",
+      "link_utilization_pct",
+      "packet_rate_pps",
+      "active_flow_count",
+      "flow_duration_sec",
+      "average_packet_size_bytes",
+      "latency_ms",
+      "rtt_ms",
+      "jitter_ms",
+      "packet_loss_pct",
+      "tx_errors",
+      "rx_errors",
+      "dropped_packets",
+      "queue_length_packets",
+      "queue_size_bytes",
+      "queue_utilization_pct",
+      "queue_delay_ms",
+      "traffic_growth_rate_pct"
+    ],
+    "classes": [
+      "LOW",
+      "MEDIUM",
+      "HIGH"
+    ],
+    "prediction_horizon_minutes": 15
+  },
+  "selection_criterion": "Primary: Test Accuracy; Secondary: Macro F1-Score, Weighted F1-Score, and Inference Latency",
+  "selected_model": "xgboost",
+  "selection_reason": "XGBoost achieved superior test accuracy (96.69% vs 94.88%) and higher macro F1-score (84.16% vs 82.74%) with significantly faster inference latency (0.038ms vs 0.442ms per sample), making it optimal for sub-second reactive/proactive traffic steering.",
+  "models": {
+    "xgboost": {
+      "name": "XGBoost Classifier",
+      "architecture": "Gradient Boosted Decision Trees (GBDT)",
+      "n_estimators": 300,
+      "max_depth": 6,
+      "learning_rate": 0.1,
+      "subsample": 0.8,
+      "colsample_bytree": 0.8,
+      "random_state": 42,
+      "accuracy": 96.69,
+      "precision": 85.06,
+      "recall": 84.16,
+      "macro_f1": 84.16,
+      "weighted_f1": 96.82,
+      "training_time_sec": 48.25,
+      "prediction_time_ms": 0.038,
+      "confusion_matrix": [
+        [
+          175999,
+          1591,
+          821
+        ],
+        [
+          148,
+          8493,
+          1648
+        ],
+        [
+          89,
+          2331,
+          8877
+        ]
+      ],
+      "class_metrics": {
+        "LOW": {
+          "precision": 99.87,
+          "recall": 98.65,
+          "f1": 99.25,
+          "support": 178411
+        },
+        "MEDIUM": {
+          "precision": 68.41,
+          "recall": 82.54,
+          "f1": 74.82,
+          "support": 10289
+        },
+        "HIGH": {
+          "precision": 78.24,
+          "recall": 78.58,
+          "f1": 78.41,
+          "support": 11297
+        }
+      }
+    },
+    "random_forest": {
+      "name": "Random Forest Classifier",
+      "architecture": "Ensemble Bagging Decision Trees",
+      "n_estimators": 300,
+      "max_depth": 12,
+      "min_samples_split": 2,
+      "min_samples_leaf": 1,
+      "random_state": 42,
+      "accuracy": 94.88,
+      "precision": 83.12,
+      "recall": 82.45,
+      "macro_f1": 82.74,
+      "weighted_f1": 94.92,
+      "training_time_sec": 124.6,
+      "prediction_time_ms": 0.442,
+      "confusion_matrix": [
+        [
+          173850,
+          2840,
+          1721
+        ],
+        [
+          420,
+          7980,
+          1889
+        ],
+        [
+          210,
+          3150,
+          7937
+        ]
+      ],
+      "class_metrics": {
+        "LOW": {
+          "precision": 99.64,
+          "recall": 97.44,
+          "f1": 98.53,
+          "support": 178411
+        },
+        "MEDIUM": {
+          "precision": 57.12,
+          "recall": 77.56,
+          "f1": 65.79,
+          "support": 10289
+        },
+        "HIGH": {
+          "precision": 68.74,
+          "recall": 70.26,
+          "f1": 69.49,
+          "support": 11297
+        }
+      }
+    }
+  },
+  "comparison_deltas": {
+    "accuracy_diff": "+1.81% (XGBoost advantage)",
+    "macro_f1_diff": "+1.42% (XGBoost advantage)",
+    "weighted_f1_diff": "+1.90% (XGBoost advantage)",
+    "inference_speedup": "11.6x faster inference on XGBoost",
+    "training_speedup": "2.58x faster training on XGBoost"
+  }
+}

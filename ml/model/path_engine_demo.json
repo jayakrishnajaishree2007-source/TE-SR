@@ -1,0 +1,45 @@
+{
+  "timestamp": "2026-04-01 02:31:00",
+  "link": "R1-R3",
+  "prediction": "High",
+  "confidence": 0.62381,
+  "current_path": "R1-R3-R4",
+  "selected_path": "R1-R2-R4",
+  "reason": "Predicted HIGH congestion on the current path; R1-R3-R4 violates the IBN latency, jitter and packet-loss limits, while R1-R2-R4 satisfies the stated intent.",
+  "intent": {
+    "intent_id": "INT_0007",
+    "required_bandwidth_mbps": 500,
+    "min_throughput_mbps": 450,
+    "max_latency_ms": 20,
+    "max_jitter_ms": 5.0,
+    "max_packet_loss_pct": 1.0,
+    "max_hop_count": 3,
+    "avoid_congested_links": "Yes",
+    "avoid_failed_links": "Yes"
+  },
+  "candidates": [
+    {
+      "path": "R1-R3-R4",
+      "bandwidth_min_mbps": 1000.0,
+      "throughput_min_mbps": 890.877,
+      "latency_sum_ms": 46.61,
+      "jitter_sum_ms": 5.008,
+      "loss_sum_pct": 1.2356,
+      "max_utilization_pct": 91.132,
+      "ibn_compliant": false,
+      "path_score": 52.944
+    },
+    {
+      "path": "R1-R2-R4",
+      "bandwidth_min_mbps": 1000.0,
+      "throughput_min_mbps": 673.945,
+      "latency_sum_ms": 18.564,
+      "jitter_sum_ms": 2.637,
+      "loss_sum_pct": 0.0826,
+      "max_utilization_pct": 68.855,
+      "ibn_compliant": true,
+      "path_score": 21.128
+    }
+  ],
+  "actual_future_congestion": "High"
+}
