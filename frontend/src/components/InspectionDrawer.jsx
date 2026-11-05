@@ -55,7 +55,9 @@ export default function InspectionDrawer({
   if (!selection) return null;
 
   const isLive = telemetryState?.isLive && telemetryState?.features;
-  const activePath = telemetryState?.path || ['R1', 'R2', 'R8', 'R10'];
+  const activePath = (telemetryState?.primaryPath && telemetryState.primaryPath.length >= 2)
+    ? telemetryState.primaryPath
+    : (telemetryState?.path && telemetryState.path.length >= 2 ? telemetryState.path : ['R1', 'R2', 'R8', 'R10']);
 
   if (selection.type === 'NODE') {
     const node = ROUTER_DETAILS[selection.id] || {

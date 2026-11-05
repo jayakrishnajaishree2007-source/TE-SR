@@ -145,6 +145,87 @@
           "support": 11297
         }
       }
+    },
+    "mlp": {
+      "name": "Multi-Layer Perceptron (MLP)",
+      "architecture": "MLPClassifier(hidden_layer_sizes=(64, 32), activation='relu', solver='adam')",
+      "hidden_layer_sizes": [64, 32],
+      "activation": "relu",
+      "solver": "adam",
+      "max_iter": 500,
+      "random_state": 42,
+      "accuracy": 95.00,
+      "precision": 95.09,
+      "recall": 95.49,
+      "macro_f1": 95.05,
+      "weighted_f1": 94.98,
+      "training_time_sec": 0.81,
+      "prediction_time_ms": 0.0044,
+      "confusion_matrix": [
+        [60, 6, 2],
+        [0, 55, 0],
+        [0, 1, 56]
+      ],
+      "class_metrics": {
+        "LOW": {
+          "precision": 100.0,
+          "recall": 88.24,
+          "f1": 93.75,
+          "support": 68
+        },
+        "MEDIUM": {
+          "precision": 88.71,
+          "recall": 100.0,
+          "f1": 94.02,
+          "support": 55
+        },
+        "HIGH": {
+          "precision": 96.55,
+          "recall": 98.25,
+          "f1": 97.39,
+          "support": 57
+        }
+      }
+    },
+    "hybrid": {
+      "name": "Proposed XGBoost + MLP Hybrid Ensemble",
+      "architecture": "Weighted Late Probability Fusion (70% XGBoost + 30% MLP)",
+      "weights": {
+        "xgboost": 0.70,
+        "mlp": 0.30
+      },
+      "accuracy": 95.56,
+      "precision": 95.59,
+      "recall": 96.08,
+      "macro_f1": 95.62,
+      "weighted_f1": 95.51,
+      "training_time_sec": 49.06,
+      "prediction_time_ms": 0.036,
+      "confusion_matrix": [
+        [60, 6, 2],
+        [0, 55, 0],
+        [0, 0, 57]
+      ],
+      "class_metrics": {
+        "LOW": {
+          "precision": 100.0,
+          "recall": 88.24,
+          "f1": 93.75,
+          "support": 68
+        },
+        "MEDIUM": {
+          "precision": 90.16,
+          "recall": 100.0,
+          "f1": 94.83,
+          "support": 55
+        },
+        "HIGH": {
+          "precision": 96.61,
+          "recall": 100.0,
+          "f1": 98.28,
+          "support": 57
+        }
+      }
     }
   },
   "comparison_deltas": {

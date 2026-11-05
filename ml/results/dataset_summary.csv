@@ -1,0 +1,4 @@
+Split,Total,Low,Medium,High,Low %,Medium %,High %
+Training,350000,35000,105000,210000,10.0,30.0,60.0
+Validation,75000,7500,22500,45000,10.0,30.0,60.0
+Final Test,75000,7500,22500,45000,10.0,30.0,60.0

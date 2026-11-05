@@ -1,0 +1,302 @@
+{
+  "Random Forest": {
+    "accuracy": 0.9773333333333334,
+    "precision_per_class": {
+      "LOW": 0.9645324123273114,
+      "MEDIUM": 0.9813632882307889,
+      "HIGH": 1.0
+    },
+    "recall_per_class": {
+      "LOW": 0.9900463594218707,
+      "MEDIUM": 0.935052298710776,
+      "HIGH": 1.0
+    },
+    "f1_per_class": {
+      "LOW": 0.9771228636791818,
+      "MEDIUM": 0.9576482311908321,
+      "HIGH": 1.0
+    },
+    "macro_precision": 0.9819652335193667,
+    "macro_recall": 0.9750328860442156,
+    "macro_f1": 0.9782570316233379,
+    "weighted_precision": 0.977551012661685,
+    "weighted_recall": 0.9773333333333334,
+    "weighted_f1": 0.9772073973765754,
+    "confusion_matrix": [
+      [
+        7261,
+        73,
+        0
+      ],
+      [
+        267,
+        3844,
+        0
+      ],
+      [
+        0,
+        0,
+        3555
+      ]
+    ],
+    "classification_report_dict": {
+      "LOW": {
+        "precision": 0.9645324123273114,
+        "recall": 0.9900463594218707,
+        "f1-score": 0.9771228636791818,
+        "support": 7334.0
+      },
+      "MEDIUM": {
+        "precision": 0.9813632882307889,
+        "recall": 0.935052298710776,
+        "f1-score": 0.9576482311908321,
+        "support": 4111.0
+      },
+      "HIGH": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 3555.0
+      },
+      "accuracy": 0.9773333333333334,
+      "macro avg": {
+        "precision": 0.9819652335193667,
+        "recall": 0.9750328860442156,
+        "f1-score": 0.9782570316233379,
+        "support": 15000.0
+      },
+      "weighted avg": {
+        "precision": 0.977551012661685,
+        "recall": 0.9773333333333334,
+        "f1-score": 0.9772073973765754,
+        "support": 15000.0
+      }
+    },
+    "classification_report_text": "              precision    recall  f1-score   support\n\n         LOW     0.9645    0.9900    0.9771      7334\n      MEDIUM     0.9814    0.9351    0.9576      4111\n        HIGH     1.0000    1.0000    1.0000      3555\n\n    accuracy                         0.9773     15000\n   macro avg     0.9820    0.9750    0.9783     15000\nweighted avg     0.9776    0.9773    0.9772     15000\n"
+  },
+  "XGBoost": {
+    "accuracy": 0.9800666666666666,
+    "precision_per_class": {
+      "LOW": 0.9653393305992857,
+      "MEDIUM": 0.9904786412763767,
+      "HIGH": 1.0
+    },
+    "recall_per_class": {
+      "LOW": 0.9949550040905373,
+      "MEDIUM": 0.9362685477985891,
+      "HIGH": 1.0
+    },
+    "f1_per_class": {
+      "LOW": 0.9799234539716646,
+      "MEDIUM": 0.962610979117169,
+      "HIGH": 1.0
+    },
+    "macro_precision": 0.9852726572918874,
+    "macro_recall": 0.9770745172963755,
+    "macro_f1": 0.9808448110296112,
+    "weighted_precision": 0.980443756326823,
+    "weighted_recall": 0.9800666666666666,
+    "weighted_f1": 0.979936823105258,
+    "confusion_matrix": [
+      [
+        7297,
+        37,
+        0
+      ],
+      [
+        262,
+        3849,
+        0
+      ],
+      [
+        0,
+        0,
+        3555
+      ]
+    ],
+    "classification_report_dict": {
+      "LOW": {
+        "precision": 0.9653393305992857,
+        "recall": 0.9949550040905373,
+        "f1-score": 0.9799234539716646,
+        "support": 7334.0
+      },
+      "MEDIUM": {
+        "precision": 0.9904786412763767,
+        "recall": 0.9362685477985891,
+        "f1-score": 0.962610979117169,
+        "support": 4111.0
+      },
+      "HIGH": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 3555.0
+      },
+      "accuracy": 0.9800666666666666,
+      "macro avg": {
+        "precision": 0.9852726572918874,
+        "recall": 0.9770745172963755,
+        "f1-score": 0.9808448110296112,
+        "support": 15000.0
+      },
+      "weighted avg": {
+        "precision": 0.980443756326823,
+        "recall": 0.9800666666666666,
+        "f1-score": 0.979936823105258,
+        "support": 15000.0
+      }
+    },
+    "classification_report_text": "              precision    recall  f1-score   support\n\n         LOW     0.9653    0.9950    0.9799      7334\n      MEDIUM     0.9905    0.9363    0.9626      4111\n        HIGH     1.0000    1.0000    1.0000      3555\n\n    accuracy                         0.9801     15000\n   macro avg     0.9853    0.9771    0.9808     15000\nweighted avg     0.9804    0.9801    0.9799     15000\n"
+  },
+  "MLP": {
+    "accuracy": 0.9626,
+    "precision_per_class": {
+      "LOW": 0.9452991452991453,
+      "MEDIUM": 0.9622395833333334,
+      "HIGH": 1.0
+    },
+    "recall_per_class": {
+      "LOW": 0.9802290700845377,
+      "MEDIUM": 0.8988080758939431,
+      "HIGH": 1.0
+    },
+    "f1_per_class": {
+      "LOW": 0.9624472856282215,
+      "MEDIUM": 0.9294428373789461,
+      "HIGH": 1.0
+    },
+    "macro_precision": 0.9691795762108262,
+    "macro_recall": 0.9596790486594936,
+    "macro_f1": 0.9639633743357225,
+    "weighted_precision": 0.962906057247151,
+    "weighted_recall": 0.9626,
+    "weighted_f1": 0.9623018598174816,
+    "confusion_matrix": [
+      [
+        7189,
+        145,
+        0
+      ],
+      [
+        416,
+        3695,
+        0
+      ],
+      [
+        0,
+        0,
+        3555
+      ]
+    ],
+    "classification_report_dict": {
+      "LOW": {
+        "precision": 0.9452991452991453,
+        "recall": 0.9802290700845377,
+        "f1-score": 0.9624472856282215,
+        "support": 7334.0
+      },
+      "MEDIUM": {
+        "precision": 0.9622395833333334,
+        "recall": 0.8988080758939431,
+        "f1-score": 0.9294428373789461,
+        "support": 4111.0
+      },
+      "HIGH": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 3555.0
+      },
+      "accuracy": 0.9626,
+      "macro avg": {
+        "precision": 0.9691795762108262,
+        "recall": 0.9596790486594936,
+        "f1-score": 0.9639633743357225,
+        "support": 15000.0
+      },
+      "weighted avg": {
+        "precision": 0.962906057247151,
+        "recall": 0.9626,
+        "f1-score": 0.9623018598174816,
+        "support": 15000.0
+      }
+    },
+    "classification_report_text": "              precision    recall  f1-score   support\n\n         LOW     0.9453    0.9802    0.9624      7334\n      MEDIUM     0.9622    0.8988    0.9294      4111\n        HIGH     1.0000    1.0000    1.0000      3555\n\n    accuracy                         0.9626     15000\n   macro avg     0.9692    0.9597    0.9640     15000\nweighted avg     0.9629    0.9626    0.9623     15000\n"
+  },
+  "XGBoost + MLP Hybrid": {
+    "accuracy": 0.9653333333333334,
+    "precision_per_class": {
+      "LOW": 0.942582488958171,
+      "MEDIUM": 0.9791833466773419,
+      "HIGH": 1.0
+    },
+    "recall_per_class": {
+      "LOW": 0.9893646032178893,
+      "MEDIUM": 0.8924835806373145,
+      "HIGH": 1.0
+    },
+    "f1_per_class": {
+      "LOW": 0.9654071314529005,
+      "MEDIUM": 0.9338254008653601,
+      "HIGH": 1.0
+    },
+    "macro_precision": 0.9739219452118376,
+    "macro_recall": 0.9606160612850679,
+    "macro_f1": 0.9664108441060869,
+    "weighted_precision": 0.9662215141473185,
+    "weighted_recall": 0.9653333333333334,
+    "weighted_f1": 0.9649501416688713,
+    "confusion_matrix": [
+      [
+        7256,
+        78,
+        0
+      ],
+      [
+        442,
+        3669,
+        0
+      ],
+      [
+        0,
+        0,
+        3555
+      ]
+    ],
+    "classification_report_dict": {
+      "LOW": {
+        "precision": 0.942582488958171,
+        "recall": 0.9893646032178893,
+        "f1-score": 0.9654071314529005,
+        "support": 7334.0
+      },
+      "MEDIUM": {
+        "precision": 0.9791833466773419,
+        "recall": 0.8924835806373145,
+        "f1-score": 0.9338254008653601,
+        "support": 4111.0
+      },
+      "HIGH": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 3555.0
+      },
+      "accuracy": 0.9653333333333334,
+      "macro avg": {
+        "precision": 0.9739219452118376,
+        "recall": 0.9606160612850679,
+        "f1-score": 0.9664108441060869,
+        "support": 15000.0
+      },
+      "weighted avg": {
+        "precision": 0.9662215141473185,
+        "recall": 0.9653333333333334,
+        "f1-score": 0.9649501416688713,
+        "support": 15000.0
+      }
+    },
+    "classification_report_text": "              precision    recall  f1-score   support\n\n         LOW     0.9426    0.9894    0.9654      7334\n      MEDIUM     0.9792    0.8925    0.9338      4111\n        HIGH     1.0000    1.0000    1.0000      3555\n\n    accuracy                         0.9653     15000\n   macro avg     0.9739    0.9606    0.9664     15000\nweighted avg     0.9662    0.9653    0.9650     15000\n"
+  }
+}

@@ -10,6 +10,8 @@ import {
   GitCompare, 
   Award,
   Trees,
+  Brain,
+  GitMerge,
   Zap,
   Palette
 } from 'lucide-react';
@@ -103,9 +105,11 @@ export default function Sidebar({ activeTab, setActiveTab }) {
       title: "AI & ML MODELS",
       items: [
         { id: 'prediction', label: 'AI Prediction', icon: Cpu, badge: 'Live' },
-        { id: 'training', label: 'XGBoost Training', icon: Award, badge: '96.69%' },
-        { id: 'rf-training', label: 'Random Forest Training', icon: Trees, badge: '94.88%' },
-        { id: 'comparison', label: 'Model Comparison', icon: GitCompare, badge: 'VS' }
+        { id: 'training', label: 'XGBoost Training', icon: Award, badge: '96.78%' },
+        { id: 'rf-training', label: 'Random Forest', icon: Trees, badge: '96.39%' },
+        { id: 'mlp-training', label: 'MLP Classifier', icon: Brain, badge: '96.70%' },
+        { id: 'hybrid', label: 'XGBoost + MLP Hybrid', icon: GitMerge, badge: '👑 96.83%' },
+        { id: 'comparison', label: 'Model Benchmarks', icon: GitCompare, badge: '4 Models' }
       ]
     },
     {

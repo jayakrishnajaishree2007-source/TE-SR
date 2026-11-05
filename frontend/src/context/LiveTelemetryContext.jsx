@@ -48,28 +48,36 @@ export const LiveTelemetryProvider = ({ children }) => {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(data.features)
             });
-            if (predRes.ok) {
-              const predData = await predRes.json();
-              if (isMounted) {
-                setTelemetryState({
-                  isLive: true,
-                  status: 'REAL_NETWORK_DATA',
-                  jobId: data.job_id,
-                  source: data.source,
-                  destination: data.destination,
-                  protocol: data.protocol || 'tcp',
-                  rateMbps: data.rate_mbps || 0,
-                  durationSec: data.duration_sec || 30,
-                  path: data.path || [],
-                  features: data.features,
-                  prediction: predData.prediction || 'LOW',
-                  probabilities: predData.probabilities || { LOW: 1.0, MEDIUM: 0.0, HIGH: 0.0 },
-                  lastUpdated: data.last_updated || Date.now(),
-                  loading: false
-                });
-              }
-              return;
+            const predData = predRes.ok ? await predRes.json() : null;
+            if (isMounted) {
+              setTelemetryState({
+                isLive: true,
+                status: 'REAL_NETWORK_DATA',
+                jobId: data.job_id,
+                source: data.source || 'R1',
+                destination: data.destination || 'R10',
+                protocol: data.protocol || 'tcp',
+                rateMbps: data.rate_mbps || 0,
+                durationSec: data.duration_sec || 180,
+                currentStage: data.current_stage || 1,
+                totalStages: data.total_stages || 8,
+                path: data.path || [],
+                primaryPath: data.primary_path || data.path || [],
+                alternatePath: data.alternate_path || (data.optimal_path?.path) || [],
+                optimalPath: data.optimal_path || null,
+                candidatePaths: data.candidate_paths || [],
+                earlyWarningActive: data.early_warning_active || false,
+                features: data.features,
+                prediction: predData?.prediction || data.prediction || 'LOW',
+                predictedCongestion: data.predicted_congestion || predData?.prediction || 'LOW',
+                currentCongestion: data.current_congestion || 'LOW',
+                probabilities: predData?.probabilities || data.probabilities || { LOW: 1.0, MEDIUM: 0.0, HIGH: 0.0 },
+                multiModelPredictions: data.multi_model_predictions || null,
+                lastUpdated: data.last_updated || Date.now(),
+                loading: false
+              });
             }
+            return;
           } catch (predErr) {
             console.error('Failed to post to /predict:', predErr);
           }
@@ -80,15 +88,25 @@ export const LiveTelemetryProvider = ({ children }) => {
             isLive: false,
             status: 'WAITING_FOR_LIVE_TELEMETRY',
             jobId: null,
-            source: null,
-            destination: null,
+            source: data.source || 'R1',
+            destination: data.destination || 'R10',
             protocol: null,
-            rateMbps: null,
+            rateMbps: 0,
             durationSec: null,
-            path: [],
+            currentStage: 1,
+            totalStages: 8,
+            path: data.path || [],
+            primaryPath: data.primary_path || data.path || [],
+            alternatePath: data.alternate_path || (data.optimal_path?.path) || [],
+            optimalPath: data.optimal_path || null,
+            candidatePaths: data.candidate_paths || [],
+            earlyWarningActive: false,
             features: null,
-            prediction: null,
-            probabilities: null,
+            prediction: 'LOW',
+            predictedCongestion: 'LOW',
+            currentCongestion: 'LOW',
+            probabilities: { LOW: 1.0, MEDIUM: 0.0, HIGH: 0.0 },
+            multiModelPredictions: null,
             lastUpdated: data.last_updated || Date.now(),
             loading: false
           });

@@ -1,0 +1,39 @@
+{
+  "model_name": "Proposed XGBoost + MLP Hybrid Ensemble",
+  "architecture": "Weighted Late Probability Fusion: P_final = (0.7 * P_xgb) + (0.3 * P_mlp)",
+  "selected_w_xgb": 0.7,
+  "selected_w_mlp": 0.3,
+  "selected_configuration": "XGB 70% + MLP 30%",
+  "selection_metric": "Primary: Macro F1, Secondary: Accuracy on Validation Set",
+  "validation_macro_f1": 0.9731619174364979,
+  "validation_accuracy": 0.96872,
+  "class_alignment": [
+    "Low",
+    "Medium",
+    "High"
+  ],
+  "feature_count": 20,
+  "input_features": [
+    "traffic_demand_mbps",
+    "throughput_mbps",
+    "bandwidth_mbps",
+    "link_utilization_pct",
+    "packet_rate_pps",
+    "active_flow_count",
+    "flow_duration_sec",
+    "average_packet_size_bytes",
+    "latency_ms",
+    "rtt_ms",
+    "jitter_ms",
+    "packet_loss_pct",
+    "tx_errors",
+    "rx_errors",
+    "dropped_packets",
+    "queue_length_packets",
+    "queue_size_bytes",
+    "queue_utilization_pct",
+    "queue_delay_ms",
+    "traffic_growth_rate_pct"
+  ],
+  "frozen_timestamp": "2026-11-05 15:12:01"
+}

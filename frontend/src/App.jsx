@@ -5,6 +5,8 @@ import Overview from './pages/Overview';
 import Intents from './pages/Intents';
 import XGBoostTraining from './pages/XGBoostTraining';
 import RandomForestTraining from './pages/RandomForestTraining';
+import MLPTraining from './pages/MLPTraining';
+import HybridModel from './pages/HybridModel';
 import ModelComparison from './pages/ModelComparison';
 import ISISRouting from './pages/ISISRouting';
 import Topology from './pages/Topology';
@@ -61,6 +63,10 @@ export default function App() {
         {activeTab === 'training' && <XGBoostTraining />}
 
         {activeTab === 'rf-training' && <RandomForestTraining />}
+
+        {activeTab === 'mlp-training' && <MLPTraining />}
+
+        {activeTab === 'hybrid' && <HybridModel />}
 
         {activeTab === 'comparison' && <ModelComparison />}
 

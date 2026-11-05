@@ -31,6 +31,8 @@ __pycache__/
 Thumbs.db
 .vscode/
 .idea/
+*:Zone.Identifier
+*.Zone.Identifier
 
 # Containerlab generated runtime state
 clab-sr-project/
