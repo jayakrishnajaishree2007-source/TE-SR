@@ -94,7 +94,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
       title: "OPERATIONS & INTENT",
       items: [
         { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-        { id: 'intents', label: 'AI Copilot (ChatGPT)', icon: Bot, badge: 'GPT-4o' },
+        { id: 'intents', label: 'Intent Translation', icon: Bot, badge: 'NLP' },
         { id: 'topology', label: 'Topology Console', icon: Server },
         { id: 'telemetry', label: 'Live Telemetry', icon: Activity }
       ]
