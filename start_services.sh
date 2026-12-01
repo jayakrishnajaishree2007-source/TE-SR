@@ -12,9 +12,20 @@ fuser -k 3000/tcp 2>/dev/null || true
 fuser -k 3001/tcp 2>/dev/null || true
 sleep 1
 
+# Which lab is deployed? TOPOLOGY=enterprise|isp, or auto-detect from the running containers.
+if [ -z "$TOPOLOGY" ]; then
+  if docker ps --format '{{.Names}}' | grep -qx 'clab-sr-project-P1'; then TOPOLOGY=isp; else TOPOLOGY=enterprise; fi
+fi
+DATA=/home/jayakrishna/sr-project/backend/data
+if [ "$TOPOLOGY" = "isp" ]; then
+  ENVS="TOPOLOGY=isp INTENT_DB_PATH=$DATA/intents-isp.db POLICY_DEPLOY_STATE=$DATA/policy_deployments-isp.json"
+else
+  ENVS="TOPOLOGY=enterprise"
+fi
+
 # Start Backend
-echo "Starting Backend on port 8000 in tmux:backend..."
-tmux new-session -d -s backend "bash -c 'source /home/jayakrishna/sr-project/.venv/bin/activate && uvicorn backend.main:app --host 0.0.0.0 --port 8000 2>&1 | tee /tmp/backend.log'"
+echo "Starting Backend on port 8000 in tmux:backend (topology: $TOPOLOGY)..."
+tmux new-session -d -s backend "bash -c 'source /home/jayakrishna/sr-project/.venv/bin/activate && $ENVS uvicorn backend.main:app --host 0.0.0.0 --port 8000 2>&1 | tee /tmp/backend.log'"
 
 # Start Frontend
 echo "Starting Frontend on port 3000 in tmux:frontend..."
