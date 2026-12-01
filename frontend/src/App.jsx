@@ -3,6 +3,7 @@ import MainLayout from './layouts/MainLayout';
 
 import Overview from './pages/Overview';
 import Intents from './pages/Intents';
+import AICopilot from './pages/AICopilot';
 import XGBoostTraining from './pages/XGBoostTraining';
 import RandomForestTraining from './pages/RandomForestTraining';
 import MLPTraining from './pages/MLPTraining';
@@ -56,8 +57,9 @@ export default function App() {
           />
         )}
 
-        {(activeTab === 'intents' || activeTab === 'copilot' || activeTab === 'agent') && (
-          <Intents />
+        {activeTab === 'intents' && <Intents />}
+        {(activeTab === 'copilot' || activeTab === 'agent') && (
+          <AICopilot />
         )}
 
         {activeTab === 'training' && <XGBoostTraining />}

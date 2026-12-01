@@ -159,7 +159,8 @@ export default function Sidebar({ activeTab, setActiveTab }) {
       title: "OPERATIONS & INTENT",
       items: [
         { id: 'overview', label: 'Overview', icon: LayoutDashboard, shortcut: '1' },
-        { id: 'intents', label: 'AI Copilot (Ollama)', icon: Bot, badge: 'Ollama AI', badgeType: 'purple', shortcut: '2' },
+        { id: 'copilot', label: 'AI Copilot (Ollama)', icon: Bot, badge: 'Ollama AI', badgeType: 'purple', shortcut: '2' },
+        { id: 'intents', label: 'Intent Translation', icon: Bot, badge: 'NLP', badgeType: 'cyan', shortcut: '0' },
         { id: 'topology', label: 'Topology Console', icon: Server, shortcut: '3' },
         { id: 'telemetry', label: 'Live Telemetry', icon: Activity, badge: 'Live', badgeType: 'green', shortcut: '4' }
       ]

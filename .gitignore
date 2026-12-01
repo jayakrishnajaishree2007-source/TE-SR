@@ -39,3 +39,4 @@ clab-sr-project/
 
 # Local backup copies
 *.bak-*
+backend/data/
