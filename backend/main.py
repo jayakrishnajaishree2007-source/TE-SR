@@ -3504,11 +3504,17 @@ try:
     from backend.intent_engine.repository import IntentRepository
     from backend.intent_engine.service import IntentService, PathEngineAdapter
     from backend.intent_engine.topology import load_enterprise_topology
+    from backend.intent_engine.dataplane import LabModel, PolicyRoutingDeployer
+    from backend.intent_engine.telemetry import LabTelemetry
+    from backend.intent_engine.assurance import AssuranceEngine, create_workflow_router
 except ImportError:  # started from inside backend/ (uvicorn main:app)
     from intent_engine.api import create_intent_router
     from intent_engine.repository import IntentRepository
     from intent_engine.service import IntentService, PathEngineAdapter
     from intent_engine.topology import load_enterprise_topology
+    from intent_engine.dataplane import LabModel, PolicyRoutingDeployer
+    from intent_engine.telemetry import LabTelemetry
+    from intent_engine.assurance import AssuranceEngine, create_workflow_router
 
 
 def _intent_live_context() -> Dict[str, Any]:
@@ -3535,6 +3541,20 @@ intent_topology = load_enterprise_topology(
     hosts=ENTERPRISE_HOSTS,
     node_sids=ROUTER_SIDS,
 )
+# Closed loop: live telemetry -> features -> ML risk -> path selection -> policy-routing deployment -> assurance.
+intent_lab = LabModel.from_backend(ISIS_LINKS_DETAILED, ENTERPRISE_HOSTS, ROUTER_IDS)
+# INTENT_DATAPLANE=0 (used by the test suite) keeps the intent service off the live lab.
+INTENT_DATAPLANE_ON = os.environ.get("INTENT_DATAPLANE", "1") != "0"
+intent_deployer = PolicyRoutingDeployer(intent_lab) if INTENT_DATAPLANE_ON else None
+intent_telemetry = LabTelemetry(intent_lab, ROUTER_IDS, feature_fn=compute_telemetry_features,
+                                predict_fn=predict_features_vector)
+
+
+def _intent_path_risk(paths: List[List[str]], demand_mbps: Optional[float] = None) -> List[Dict[str, Any]]:
+    snap = intent_telemetry.fresh()
+    return [intent_telemetry.path_risk(p, snap, demand_mbps) for p in paths]
+
+
 intent_service = IntentService(
     repo=IntentRepository(),
     topology=intent_topology,
@@ -3544,6 +3564,13 @@ intent_service = IntentService(
         evaluate=evaluate_candidate_paths,
         live_context=_intent_live_context,
         apply=_intent_apply,
+        path_risk=_intent_path_risk if INTENT_DATAPLANE_ON else None,
     ),
+    deployer=intent_deployer,
 )
+intent_assurance = AssuranceEngine(intent_service, intent_telemetry, routers=ROUTER_IDS) if intent_deployer else None
+if intent_assurance:
+    app.include_router(create_workflow_router(intent_assurance))
 app.include_router(create_intent_router(intent_service))
+if intent_assurance:
+    intent_assurance.start()
