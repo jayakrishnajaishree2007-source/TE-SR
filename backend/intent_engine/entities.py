@@ -31,7 +31,7 @@ _CUE_RES = [
 ]
 _BETWEEN_RE = re.compile(r"(?:^|[^\w])between" + _FILLER, re.IGNORECASE)
 _AND_RE = re.compile(r"^\s*(?:,|and|or|&|,\s*and)\s*(?:the\s+)?(?:router|node)?s?\s*$", re.IGNORECASE)
-_ARROW_RE = re.compile(r"^\s*(?:->|→|=>|--?>|to|-)\s*$", re.IGNORECASE)
+_ARROW_RE = re.compile(r"^\s*(?:->|→|=>|--?>|to|-)(?:\s+the)?\s*$", re.IGNORECASE)
 
 
 def _canonical_name(raw: str, from_keyword: bool) -> str:
@@ -64,7 +64,35 @@ def extract_router_mentions(text: str, topology: Topology) -> List[RouterMention
                 end=m.end(),
             )
         )
+    # Hosts, sites, roles and loopbacks of the enterprise topology ("branch-B users", "the internet", "DC").
+    taken = [(m.start, m.end) for m in mentions]
+    taken += [(l["start"], l["end"]) for l in topology.find_link_aliases(text)]
+    for a in topology.find_aliases(text):
+        if any(not (a["end"] <= s or a["start"] >= e) for s, e in taken):
+            continue
+        mentions.append(RouterMention(raw=a["raw"], router=a["router"], in_topology=True, start=a["start"],
+                                      end=a["end"], entity_kind=a["kind"], entity_name=a["name"]))
+    mentions.sort(key=lambda m: m.start)
     return mentions
+
+
+_TRAFFIC_AFTER_RE = re.compile(r"^\s*(?:users?'?\s+)?(?:traffic|flows?|packets)\b", re.IGNORECASE)
+
+
+def extract_excluded_links(text: str, topology: Topology) -> List[str]:
+    """Link ids the request says to avoid ("avoiding the VPN" -> wan-vpn links)."""
+    out: List[str] = []
+    excl = next(regex for role, regex in _CUE_RES if role == "excluded")
+    prev_end = 0
+    for la in topology.find_link_aliases(text):
+        window = text[max(prev_end, la["start"] - 60):la["start"]]
+        listed = out and re.match(r"^\s*(?:,|and|or|&)\s*(?:the\s+)?$", text[prev_end:la["start"]] or "x")
+        if excl.search(window) or listed:
+            for lid in la["links"]:
+                if lid not in out:
+                    out.append(lid)
+        prev_end = la["end"]
+    return out
 
 
 def _assign_roles(text: str, mentions: List[RouterMention]) -> bool:
@@ -100,6 +128,14 @@ def _assign_roles(text: str, mentions: List[RouterMention]) -> bool:
         nxt = mentions[i + 1]
         if men.role == "unassigned" and nxt.role == "destination" and _ARROW_RE.match(text[men.end:nxt.start]):
             men.role, men.cue = "source", "word order (X to Y)"
+
+    # "DC traffic ...", "branch-B users traffic ..." -> the named endpoint is where the traffic comes from.
+    if not any(m.role == "source" for m in mentions):
+        for i, men in enumerate(mentions):
+            nxt_start = mentions[i + 1].start if i + 1 < len(mentions) else len(text)
+            if men.role == "unassigned" and _TRAFFIC_AFTER_RE.match(text[men.end:nxt_start]):
+                men.role, men.cue = "source", "'<endpoint> traffic'"
+                break
 
     inferred = False
     has_src = any(m.role == "source" for m in mentions)
@@ -165,6 +201,7 @@ def extract_entities(text: str, topology: Topology) -> Entities:
         destination_raw=dst.raw if dst else None,
         waypoints=waypoints,
         excluded=excluded,
+        excluded_links=extract_excluded_links(text, topology),
         routers=mentions,
         application=apps[0] if apps else None,
         applications=apps,

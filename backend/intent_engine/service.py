@@ -317,10 +317,14 @@ class IntentService:
         ctx = self.path_engine.live_context() or {}
         raw = self.path_engine.candidate_paths(src, dst, max_paths=20) or []
         notes: List[str] = []
-        filtered = [p for p in raw if not (set(p[1:-1]) & set(e.excluded)) and all(w in p for w in e.waypoints)]
+        xl = list(getattr(e, "excluded_links", []) or [])
+        filtered = [p for p in raw if not (set(p[1:-1]) & set(e.excluded)) and all(w in p for w in e.waypoints)
+                    and not self.topology.uses_links(p, xl)]
+        if xl and len(filtered) < len(raw):
+            notes.append(f"Candidates using excluded links {', '.join(xl)} were removed.")
         if not filtered:
-            fallback = (self.topology.path_via(src, dst, e.waypoints, e.excluded) if e.waypoints
-                        else self.topology.shortest_path(src, dst, e.excluded))
+            fallback = (self.topology.path_via(src, dst, e.waypoints, e.excluded, xl) if e.waypoints
+                        else self.topology.shortest_path(src, dst, e.excluded, xl))
             if fallback:
                 filtered = [fallback]
                 notes.append("No engine candidate met the waypoint/exclusion rules; the shortest compliant topology path was evaluated instead.")
@@ -346,6 +350,8 @@ class IntentService:
                 if avail < n.min_bandwidth_mbps:
                     violations.append(f"available bandwidth {avail:g} Mbps < {n.min_bandwidth_mbps:g} Mbps")
             cand["segment_list"] = [self.topology.node_sids.get(r) for r in cand.get("path", [])]
+            cand["links"] = self.topology.path_links(cand.get("path", []))
+            cand["isis_metric"] = self.topology.path_metric(cand.get("path", []))
             cand["constraint_check"] = {"passed": not violations, "violations": violations}
             candidates.append(cand)
 
@@ -366,6 +372,7 @@ class IntentService:
             notes.append("No live ML congestion prediction was available for this computation.")
         notes.append("Latency, jitter, loss and utilisation figures are the existing path engine's model estimates "
                      "(hop count and utilisation), not measurements.")
+        igp = self.topology.shortest_path(src, dst) if self.topology.metric_weighted else []
         return {
             "computed_at": now_iso(),
             "engine": self.path_engine.engine_name,
@@ -383,6 +390,11 @@ class IntentService:
             "selected": {"path": selected["path"], "segment_list": selected["segment_list"],
                          "candidate_index": selected.get("candidate_index"), "score": selected.get("score")} if selected else None,
             "engine_selected_path": engine_sel.get("path") if engine_sel else None,
+            # What plain IS-IS forwards today (metric-shortest over the same topology), for comparison.
+            "igp_path": {"path": igp, "isis_metric": self.topology.path_metric(igp),
+                         "links": self.topology.path_links(igp)} if igp else None,
+            "differs_from_igp": bool(selected and igp and selected["path"] != igp),
+            "excluded_links": xl,
             "early_warning_active": evaluation.get("early_warning_active"),
             "reroute_reason": evaluation.get("reroute_reason"),
             "candidates": candidates,

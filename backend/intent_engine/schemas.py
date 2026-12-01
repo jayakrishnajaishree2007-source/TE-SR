@@ -34,6 +34,8 @@ class RouterMention(BaseModel):
     cue: Optional[str] = Field(None, description="Phrase that decided the role, e.g. 'from'")
     start: int = 0
     end: int = 0
+    entity_kind: Optional[str] = Field(None, description="'host', 'site', 'role' or 'loopback' when named by alias")
+    entity_name: Optional[str] = Field(None, description="Host id / site / role the alias resolved to")
 
 
 class ApplicationMatch(BaseModel):
@@ -50,6 +52,7 @@ class Entities(BaseModel):
     destination_raw: Optional[str] = None
     waypoints: List[str] = []
     excluded: List[str] = []
+    excluded_links: List[str] = Field([], description="Link ids to avoid, e.g. the VPN backups L10/L12")
     routers: List[RouterMention] = []
     application: Optional[ApplicationMatch] = None
     applications: List[ApplicationMatch] = []

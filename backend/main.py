@@ -3503,12 +3503,12 @@ try:
     from backend.intent_engine.api import create_intent_router
     from backend.intent_engine.repository import IntentRepository
     from backend.intent_engine.service import IntentService, PathEngineAdapter
-    from backend.intent_engine.topology import load_topology
+    from backend.intent_engine.topology import load_enterprise_topology
 except ImportError:  # started from inside backend/ (uvicorn main:app)
     from intent_engine.api import create_intent_router
     from intent_engine.repository import IntentRepository
     from intent_engine.service import IntentService, PathEngineAdapter
-    from intent_engine.topology import load_topology
+    from intent_engine.topology import load_enterprise_topology
 
 
 def _intent_live_context() -> Dict[str, Any]:
@@ -3527,8 +3527,12 @@ def _intent_apply(src: str, dst: str, path: List[str], intent: str) -> Dict[str,
     return dict(trigger_sr_policy_apply(SRPolicyApplyRequest(source=src, destination=dst, path=path, intent=intent)))
 
 
-intent_topology = load_topology(
-    link_capacity_mbps={(l["source"], l["target"]): float(l["capacity_mbps"]) for l in TOPOLOGY_METADATA["links"]},
+# Same enterprise definition the path engine, IS-IS views and lab configs use:
+# roles/sites/loopbacks, IS-IS metrics + link types, host LANs and node SIDs.
+intent_topology = load_enterprise_topology(
+    nodes=TOPOLOGY_METADATA["nodes"],
+    links=ENTERPRISE_LINKS,
+    hosts=ENTERPRISE_HOSTS,
     node_sids=ROUTER_SIDS,
 )
 intent_service = IntentService(

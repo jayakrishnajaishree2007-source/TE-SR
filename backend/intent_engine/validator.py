@@ -83,6 +83,10 @@ def validate(
 ) -> ValidationReport:
     r = _Report()
     routers_list = ", ".join(topology.routers)
+    if topology.hosts:
+        routers_list += "; hosts: " + ", ".join(sorted(topology.hosts))
+    if topology.site_routers:
+        routers_list += "; sites: " + ", ".join(sorted(topology.site_routers))
 
     # --- recognisable request -------------------------------------------------
     has_content = bool(entities.routers or constraints or classification.objectives or entities.application or mismatches)
@@ -303,14 +307,17 @@ def validate(
 
 def _feasibility(r: _Report, entities: Entities, normalized: NormalizedConstraints, topology: Topology) -> None:
     src, dst = entities.source, entities.destination
-    path = (topology.path_via(src, dst, entities.waypoints, entities.excluded)
-            if entities.waypoints else topology.shortest_path(src, dst, entities.excluded))
+    xl = list(getattr(entities, "excluded_links", []) or [])
+    path = (topology.path_via(src, dst, entities.waypoints, entities.excluded, xl)
+            if entities.waypoints else topology.shortest_path(src, dst, entities.excluded, xl))
     r.feasibility_checked = True
     if not path:
         r.infeasible = True
         why = []
         if entities.excluded:
             why.append(f"avoiding {', '.join(entities.excluded)}")
+        if xl:
+            why.append(f"avoiding links {', '.join(xl)}")
         if entities.waypoints:
             why.append(f"via {', '.join(entities.waypoints)}")
         msg = f"No path from {src} to {dst} exists in the topology" + (f" when {' and '.join(why)}." if why else ".")
@@ -319,7 +326,21 @@ def _feasibility(r: _Report, entities: Entities, normalized: NormalizedConstrain
         r.check("Path exists in topology", False, msg)
         r.feasibility_notes.append(msg)
         return
-    r.check("Path exists in topology", True, " → ".join(path) + f" ({len(path) - 1} hops, shortest by hop count)")
+    m = topology.path_metric(path)
+    basis = f"IS-IS metric {m}" if m is not None else "shortest by hop count"
+    links = topology.path_links(path)
+    r.check("Path exists in topology", True, " → ".join(path) + f" ({len(path) - 1} hops, {basis}"
+            + (f", links {' '.join(links)}" if links else "") + ")")
+    if xl:
+        r.check("Path avoids excluded links", not topology.uses_links(path, xl), f"avoids {', '.join(xl)}")
+    if topology.metric_weighted and not (entities.excluded or entities.waypoints or xl):
+        r.feasibility_notes.append(f"Plain IS-IS would already use {' → '.join(path)} (metric {m}).")
+    elif topology.metric_weighted:
+        igp = topology.shortest_path(src, dst)
+        if igp and igp != path:
+            r.feasibility_notes.append(
+                f"Plain IS-IS uses {' → '.join(igp)} (metric {topology.path_metric(igp)}); honouring the request "
+                f"needs an SR policy steering onto {' → '.join(path)} (metric {m}).")
 
     need = normalized.min_bandwidth_mbps
     if need is not None:

@@ -87,7 +87,12 @@ def build_policy(
         "path_constraints": {
             "waypoints": [_router_ref(w, topology) for w in e.waypoints],
             "exclude_nodes": list(e.excluded),
+            "exclude_links": list(getattr(e, "excluded_links", []) or []),
         },
+        "endpoints_named_as": [
+            {"text": m.raw, "kind": m.entity_kind, "name": m.entity_name, "router": m.router, "role": m.role}
+            for m in e.routers if getattr(m, "entity_kind", None)
+        ],
         "traffic": {
             "application": e.application.key if e.application else None,
             "label": e.application.label if e.application else None,
