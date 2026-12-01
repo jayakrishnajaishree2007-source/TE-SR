@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useLabTopology } from '../data/labTopology';
 import NetworkTopology from '../components/NetworkTopology';
 import LinkDetailDrawer from '../components/LinkDetailDrawer';
 import { 
@@ -16,9 +17,30 @@ export default function Topology({ nodes = [], links = [], isRerouted = false, o
   const [selectedNode, setSelectedNode] = useState(null);
   const [selectedLink, setSelectedLink] = useState(null);
 
-  const totalNodes = nodes.length || 6;
-  const totalLinks = links.length || 10;
+  const topo = useLabTopology();
+  const [dataplane, setDataplane] = useState(null);
+  const [nDeployed, setNDeployed] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      try {
+        const r = await fetch('/api/workflow/deployments');
+        if (!r.ok || !alive) return;
+        const d = await r.json();
+        setDataplane(d.dataplane || null);
+        setNDeployed((d.deployments || []).length);
+      } catch (e) { /* backend unreachable */ }
+    };
+    load();
+    const id = setInterval(load, 10000);
+    return () => { alive = false; clearInterval(id); };
+  }, []);
+  const isisRouters = topo.nodes.filter(n => !['external', 'ixp'].includes(n.group));
+  const isisLinks = topo.links.filter(l => l.isis !== false);
+  const sids = isisRouters.map(n => n.sid).filter(Boolean).sort((a, b) => a - b);
+  const caps = [...new Set(isisLinks.map(l => l.capacity || `${l.capacity_mbps}M`))];
   const congestedLinks = links.filter(l => (l.predicted_congestion_level || l.congestion_level) === 'HIGH').length;
+  const srMode = dataplane?.mode === 'sr-mpls' ? 'SR-MPLS' : 'POLICY ROUTING';
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto font-sans pb-12">
@@ -64,15 +86,19 @@ export default function Topology({ nodes = [], links = [], isRerouted = false, o
       {/* TOPOLOGY METRIC RIBBON */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
-          <span className="text-xs text-slate-400">Backbone Routers</span>
-          <div className="mt-1 text-2xl font-bold text-slate-100 font-mono">{totalNodes} Nodes</div>
-          <span className="text-[10px] text-emerald-400 font-medium">Area 49.0001 (Level-2)</span>
+          <span className="text-xs text-slate-400">{topo.isIsp ? 'ISP routers (IS-IS L2)' : 'Backbone Routers'}</span>
+          <div className="mt-1 text-2xl font-bold text-slate-100 font-mono">{isisRouters.length} Nodes</div>
+          <span className="text-[10px] text-emerald-400 font-medium">
+            Area 49.0001 (Level-2){topo.isIsp ? ` · +${topo.nodes.length - isisRouters.length - 1} external AS · IXP` : ''}
+          </span>
         </div>
 
         <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
-          <span className="text-xs text-slate-400">Core Links</span>
-          <div className="mt-1 text-2xl font-bold text-slate-100 font-mono">{totalLinks} Interfaces</div>
-          <span className="text-[10px] text-slate-400 font-medium">10 Gbps Backbone Capacity</span>
+          <span className="text-xs text-slate-400">IS-IS Links</span>
+          <div className="mt-1 text-2xl font-bold text-slate-100 font-mono">{isisLinks.length} Links</div>
+          <span className="text-[10px] text-slate-400 font-medium">
+            {topo.isIsp ? `${caps.join(' / ')} · ${topo.links.length - isisLinks.length} eBGP/IXP · shaped 1/100` : 'Enterprise links (1G / 100M / 50M)'}
+          </span>
         </div>
 
         <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
@@ -84,11 +110,11 @@ export default function Topology({ nodes = [], links = [], isRerouted = false, o
         </div>
 
         <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
-          <span className="text-xs text-slate-400">SR Steering Mode</span>
-          <div className="mt-1 text-2xl font-bold text-indigo-300 font-mono">
-            {isRerouted ? 'EXPLICIT SR' : 'SHORTEST SPF'}
-          </div>
-          <span className="text-[10px] text-indigo-400 font-medium">Prefix SIDs 16001–16006</span>
+          <span className="text-xs text-slate-400">Intent Dataplane</span>
+          <div className="mt-1 text-2xl font-bold text-indigo-300 font-mono">{srMode}</div>
+          <span className="text-[10px] text-indigo-400 font-medium">
+            {sids.length ? `Node SIDs ${sids[0]}–${sids[sids.length - 1]}` : 'no SIDs'} · {nDeployed} intent polic{nDeployed === 1 ? 'y' : 'ies'} live
+          </span>
         </div>
       </div>
 

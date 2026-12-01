@@ -3,7 +3,7 @@ import Sidebar from './components/Sidebar';
 import TrafficGeneratorPage from './pages/TrafficGeneratorPage';
 import LiveTrafficPage from './pages/LiveTrafficPage';
 import TelemetryPage from './pages/TelemetryPage';
-import { findShortestPath, ADJACENCY_MAP } from './data/topologyData';
+import { findShortestPath, ADJACENCY_MAP, DEFAULT_FLOW } from './data/topologyData';
 import { Radio, Zap } from 'lucide-react';
 
 const API_URL = 'http://localhost:8000';
@@ -12,8 +12,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('generator'); // Default to main Traffic Generator tab
 
   // Authoritative user flow selections (never silently overwritten)
-  const [source, setSource] = useState('R1');
-  const [destination, setDestination] = useState('R7');
+  const [source, setSource] = useState(DEFAULT_FLOW[0]);
+  const [destination, setDestination] = useState(DEFAULT_FLOW[1]);
   const [pathMode, setPathMode] = useState('AUTO');
   const [manualPath, setManualPath] = useState([]);
 

@@ -3,6 +3,7 @@ import { Workflow, RefreshCw, Sparkles, ArrowRight, Server } from 'lucide-react'
 import { intentApi, API_BASE } from '../services/intentApi';
 import WorkflowView from '../components/intents/WorkflowView';
 import { ErrorNote, Spinner, btn, cx } from '../components/intents/ui';
+import { useLabTopology } from '../data/labTopology';
 
 // The pipeline every intent goes through, in the order the backend runs it.
 const PIPELINE = [
@@ -26,6 +27,8 @@ const rank = (i) => RANK[i.status] ?? (i.status === 'INVALID' ? 9 : 5);
  * for the selected intent, defaulting to the most recent deployed one.
  */
 export default function IntentWorkflow({ onOpenIntents }) {
+  const topo = useLabTopology();
+  const demoIntent = topo.demo_intent || DEMO_INTENT;
   const [intents, setIntents] = useState(null);
   const [error, setError] = useState(null);
   const [selectedId, setSelectedId] = useState(() => localStorage.getItem('sr_workflow_intent') || '');
@@ -55,7 +58,7 @@ export default function IntentWorkflow({ onOpenIntents }) {
     setError(null);
     try {
       setDemo('Translating intent…');
-      const sub = await intentApi.submit(DEMO_INTENT.text, DEMO_INTENT.name);
+      const sub = await intentApi.submit(demoIntent.text, demoIntent.name);
       const id = sub?.intents?.[0]?.id;
       if (!id) throw new Error('The backend did not create an intent.');
       setDemo('Computing SR path with live ML…');
@@ -125,7 +128,7 @@ export default function IntentWorkflow({ onOpenIntents }) {
           <Workflow className="w-8 h-8 text-slate-500 mx-auto" />
           <div className="text-slate-200 font-semibold">No intents yet</div>
           <p className="text-xs text-slate-400 max-w-md mx-auto">
-            Run the demo to send “{DEMO_INTENT.text}” through the whole pipeline and deploy it on the lab network,
+            Run the demo to send “{demoIntent.text}” through the whole pipeline and deploy it on the lab network,
             or write your own on the Intent Translation page.
           </p>
           <div className="flex justify-center gap-2">

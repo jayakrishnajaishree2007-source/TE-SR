@@ -407,8 +407,14 @@ def create_workflow_router(engine: AssuranceEngine) -> APIRouter:
         for k, d in engine.deployer.deployments().items():
             h = engine.history.get(k)
             out.append({"intent_id": k, "path": d["path"], "table": d["table"], "installed_at": d["installed_at"],
-                        "status": h[-1]["status"] if h else None, "src": d["src"]["prefixes"], "dst": d["dst"]["prefixes"]})
-        return {"deployments": out, "reconcile": engine.reconcile_report, "config": engine.cfg}
+                        "status": h[-1]["status"] if h else None, "src": d["src"]["prefixes"], "dst": d["dst"]["prefixes"],
+                        "mechanism": d.get("mechanism"), "mechanism_note": d.get("mechanism_note"),
+                        "sr_policies": [{k2: p.get(k2) for k2 in ("headend", "egress", "endpoint", "color", "labels",
+                                                                    "pushed", "segments", "direction", "pathd_configured")}
+                                        for p in ((d.get("sr") or {}).get("policies") or [])]})
+        dp = engine.deployer.dataplane_status() if hasattr(engine.deployer, "dataplane_status") else \
+            {"mode": "linux-policy-routing", "mpls_kernel": False}
+        return {"deployments": out, "reconcile": engine.reconcile_report, "config": engine.cfg, "dataplane": dp}
 
     @router.get("/api/workflow/telemetry")
     def workflow_telemetry():

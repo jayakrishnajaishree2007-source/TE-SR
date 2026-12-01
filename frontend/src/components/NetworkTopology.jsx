@@ -3,10 +3,18 @@ import { useLiveTelemetry } from '../context/LiveTelemetryContext';
 import { Server, Activity, AlertTriangle, Zap } from 'lucide-react';
 import InspectionDrawer from './InspectionDrawer';
 import EnterpriseMap from './EnterpriseMap';
-import { NODES, LINKS, HOSTS, GROUP_COLOR, isWanLink, findShortestPath } from '../data/enterpriseTopology';
+import { useLabTopology } from '../data/labTopology';
 
 export default function NetworkTopology() {
   const telemetry = useLiveTelemetry();
+  const topo = useLabTopology();
+  const LINKS = topo.links;
+  const findShortestPath = topo.shortestPath;
+  const [defaultFlow, setDefaultFlow] = useState(null);
+  useEffect(() => {
+    fetch('/api/sr-policy/status').then(r => (r.ok ? r.json() : null))
+      .then(d => d && setDefaultFlow([d.source, d.destination])).catch(() => {});
+  }, []);
   const [inspectionSelection, setInspectionSelection] = useState(null);
   const [liveLinks, setLiveLinks] = useState({});
   const [liveHosts, setLiveHosts] = useState({});
@@ -25,6 +33,12 @@ export default function NetworkTopology() {
     return () => { alive = false; clearInterval(id); };
   }, []);
   const intentDep = intentDeps.length ? intentDeps[intentDeps.length - 1] : null;
+  const [dataplane, setDataplane] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/workflow/deployments').then(r => (r.ok ? r.json() : null)).then(d => alive && d && setDataplane(d.dataplane)).catch(() => {});
+    return () => { alive = false; };
+  }, [intentDeps.length]);
 
   useEffect(() => {
     let alive = true;
@@ -53,8 +67,8 @@ export default function NetworkTopology() {
 
   // A deployed intent policy (policy-routed path) takes the highlight when no traffic job is running.
   const showIntent = !!intentDep && !isLive;
-  const activeSrc = showIntent ? intentDep.path[0] : (telemetry.source || 'R1');
-  const activeDst = showIntent ? intentDep.path[intentDep.path.length - 1] : (telemetry.destination || 'R10');
+  const activeSrc = showIntent ? intentDep.path[0] : (telemetry.source || defaultFlow?.[0] || topo.endpoints[0]);
+  const activeDst = showIntent ? intentDep.path[intentDep.path.length - 1] : (telemetry.destination || defaultFlow?.[1] || topo.endpoints[1]);
 
   // Strict Authoritative Active Path dynamically synced with injected flow
   const activePathNodes = useMemo(() => {
@@ -66,7 +80,7 @@ export default function NetworkTopology() {
       return telemetry.path;
     }
     return findShortestPath(activeSrc, activeDst);
-  }, [showIntent, intentDep, telemetry.primaryPath, telemetry.path, activeSrc, activeDst]);
+  }, [showIntent, intentDep, telemetry.primaryPath, telemetry.path, activeSrc, activeDst, findShortestPath]);
 
   // Dynamically computed alternate/reroute path from candidate paths or optimal detour
   const alternatePathNodes = useMemo(() => {
@@ -130,7 +144,7 @@ export default function NetworkTopology() {
           </div>
           <div>
             <h2 className="text-sm font-bold text-slate-100 uppercase tracking-wider flex items-center gap-2">
-              <span>Enterprise Network Topology · 10 routers · 7 hosts (live IS-IS)</span>
+              <span>{topo.isIsp ? 'ISP Backbone' : 'Enterprise Network Topology'} · {topo.nodes.filter(n => !['external', 'ixp'].includes(n.group)).length} routers · {topo.hosts.length} hosts{topo.isIsp ? ' · 4 external AS · IXP' : ''} (live IS-IS{topo.isIsp ? ' + BGP' : ''})</span>
               {isLive && (
                 <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-700 animate-pulse">
                   FLOW ACTIVE
@@ -182,7 +196,11 @@ export default function NetworkTopology() {
               <span className={`px-2 py-0.5 rounded text-[9.5px] font-bold border ${d.status === 'SATISFIED' ? 'text-emerald-300 border-emerald-600' : d.status === 'AT_RISK' ? 'text-amber-300 border-amber-600' : d.status === 'VIOLATED' ? 'text-rose-300 border-rose-600' : 'text-slate-300 border-slate-600'}`}>
                 {d.status || 'ASSURING'}
               </span>
-              <span className="text-[10px] text-slate-400">policy routing (SR labels computed, MPLS dataplane unavailable)</span>
+              <span className="text-[10px] text-slate-400">
+                {d.mechanism === 'sr-mpls'
+                  ? `SR-MPLS · headend ${(d.sr_policies || []).filter(p => p.direction === 'forward').map(p => `${p.headend} pushes [${(p.pushed || []).join(', ') || 'implicit-null'}] → ${p.egress} (color ${p.color})`).join('; ')}`
+                  : dataplane?.mpls_kernel === false ? 'policy routing on every hop (kernel without MPLS forwarding)' : 'policy routing on every hop'}
+              </span>
             </div>
           ))}
         </div>

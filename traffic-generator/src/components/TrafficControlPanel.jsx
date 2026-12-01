@@ -15,7 +15,7 @@ import {
   Zap,
   CheckCircle2
 } from 'lucide-react';
-import { ROUTER_NODES, HOST_NODES, pathCost } from '../data/topologyData';
+import { ROUTER_NODES, HOST_NODES, pathCost, QUICK_PAIRS } from '../data/topologyData';
 
 export default function TrafficControlPanel({
   source,
@@ -63,7 +63,7 @@ export default function TrafficControlPanel({
   const isHostEp = (id) => HOST_NODES.some(h => h.id === id);
 
   // Enterprise flows: host-to-host traffic crosses the real IS-IS lab links
-  const quickPairs = [
+  const quickPairs = QUICK_PAIRS || [
     { src: 'br-b-users', dst: 'inet-host', label: 'Branch-B users → Internet' },
     { src: 'hq-users-a', dst: 'dc-srv-b', label: 'HQ users → DC DB pod' },
     { src: 'br-a-users', dst: 'dc-srv-a', label: 'Branch-A → DC app (MPLS)' },
@@ -79,7 +79,7 @@ export default function TrafficControlPanel({
       </optgroup>
       <optgroup label="Routers (loopback)">
         {ROUTER_NODES.map(r => (
-          <option key={`${prefix}-${r.id}`} value={r.id}>{r.id} · {r.role} ({r.loopback})</option>
+          <option key={`${prefix}-${r.id}`} value={r.id}>{r.id} · {r.role}{r.loopback ? ` (${r.loopback})` : ''}</option>
         ))}
       </optgroup>
     </>

@@ -2507,6 +2507,7 @@ TOPOLOGY_METADATA = {
 }
 
 @app.get("/topology")
+@app.get("/api/topology")
 def get_topology():
     return {
         "status": "SUCCESS",
@@ -2516,6 +2517,7 @@ def get_topology():
         "name": TOPOLOGY_METADATA["name"],
         "title": TOPOLOGY_METADATA["title"],
         "pops": TOPOLOGY_METADATA["pops"],
+        "demo_intent": getattr(TOPO, "DEMO_INTENT", None),
     }
 
 
@@ -2547,6 +2549,7 @@ def apply_intent(req: IntentApplyRequest):
     }
 
 @app.get("/sr-policy/status")
+@app.get("/api/sr-policy/status")
 def get_sr_policy_status():
     return sr_policy_state
 

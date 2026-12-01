@@ -240,3 +240,12 @@ The total is roughly **2,000–3,000 lines**, much of it generated data. A reaso
 3. Generate the configs and the clab file. Destroy the enterprise lab (back up the current `configs/` and `topology.clab.yml` as `*.bak-isp-<date>`) and deploy the ISP lab.
 4. Backend: topology tables, main.py refactor, SR-policy deploy mode. Frontend: ISP map.
 5. Re-run the demo intent against the new endpoints, for example "North subscribers to CDN via the IXP avoiding long-haul".
+
+## 8. As built (branch isp-backbone)
+
+- Topology definition: `backend/topologies/isp.py` (single source for the generator, backend and frontend). `TOPOLOGY=isp` selects it in the backend; `TOPOLOGY=enterprise` (default) keeps the original lab.
+- Generator: `python3 configs/isp/gen_isp.py [--dataplane mpls|ip]` writes `configs/isp/<node>/` and `topology.isp.clab.yml` (FRR `quay.io/frrouting/frr:10.5.1`, IXP = alpine bridge node, tc shaping at 1/100 scale).
+- Deviation from section 4: P1-P6 are RR clients too, so the policy-routing fallback works; with SR-MPLS the core still label-switches.
+- Long-haul C8/C9 use IS-IS metric 15, so North-South traffic takes the long-haul by default and "avoid long-haul" is a real TE choice.
+- Intent deployment with the MPLS kernel: the headend pushes the node-SID label stack for the intent's prefixes (ip rule + `encap mpls` route), an FRR pathd SR-TE policy (color 1000+, endpoint = egress loopback) is configured on the headend, and policy routing is used only outside the SR domain (eBGP/IXP hops). `net.mpls.ip_ttl_propagate=0` keeps the core out of traceroute; assurance follows the label stack through `ip -M route` on each router instead.
+- Without the MPLS kernel the same intents deploy with per-hop policy routing (detected at runtime from `net.mpls.platform_labels`).

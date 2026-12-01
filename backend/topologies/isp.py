@@ -82,7 +82,7 @@ NODE_POS = {
     "AGG1": (60, 420), "AGG2": (140, 420), "AGG3": (220, 420), "PE3": (300, 420),
     "AGG4": (400, 420), "AGG5": (470, 420), "PE1": (550, 420), "PE2": (620, 420),
     "AGG6": (720, 420), "AGG7": (800, 420), "AGG8": (880, 420), "PE4": (960, 420),
-    "CUST-A": (420, 590),
+    "CUST-A": (420, 610),
 }
 POPS = {
     "nor": {"label": "North POP", "x": (20, 340)},
@@ -198,9 +198,9 @@ for _n, (hid, label, role, site, router, subnet, vrf) in enumerate(_H):
     HOSTS.append({"id": hid, "label": label, "role": role, "site": site, "router": router,
                   "router_intf": _next_if(router), "subnet": subnet, "ip": f"{base}.10", "gateway": f"{base}.1",
                   "mgmt_ip": f"172.20.20.{160 + _n}", "vrf": vrf})
-_hx = {"sub-n1": (60, 510), "sub-n2": (220, 510), "sub-c1": (400, 510), "ent-1": (550, 510),
-       "sub-s1": (720, 510), "sub-s2": (880, 510), "ent-2": (960, 510), "cust-a-srv": (420, 670),
-       "inet-a": (90, 40), "inet-b": (930, 40), "cdn-a": (640, 20)}
+_hx = {"sub-n1": (60, 515), "sub-n2": (220, 515), "sub-c1": (400, 515), "ent-1": (620, 600),
+       "sub-s1": (720, 515), "sub-s2": (880, 515), "ent-2": (960, 600), "cust-a-srv": (420, 700),
+       "inet-a": (70, 40), "inet-b": (950, 40), "cdn-a": (660, 20)}
 for _h in HOSTS:
     _h["x"], _h["y"] = _hx[_h["id"]]
 
