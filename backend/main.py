@@ -999,6 +999,10 @@ def resume_traffic():
         return {"status": "ok", "message": "Traffic job resumed."}
     return {"status": "error", "message": f"Job not in PAUSED state (current: {active_job['status']})"}
 
+class StopTrafficRequest(BaseModel):
+    # Was referenced but never defined, which stopped main.py from importing.
+    job_id: Optional[str] = None
+
 @app.post("/traffic/stop")
 def stop_traffic(payload: Optional[StopTrafficRequest] = None):
     global active_job
@@ -1819,3 +1823,54 @@ def api_isis_topology():
         "nodes": TOPOLOGY_METADATA["nodes"],
         "links": ISIS_LINKS_DETAILED
     }
+
+# ==============================================================================
+# INTENT TRANSLATION MODULE (natural language -> validated SR policy)
+# ==============================================================================
+# The module lives in backend/intent_engine. It reuses this file's topology
+# metadata, node SIDs, intent categories, path engine and SR apply endpoint
+# through the adapter below instead of duplicating them.
+try:
+    from backend.intent_engine.api import create_intent_router
+    from backend.intent_engine.repository import IntentRepository
+    from backend.intent_engine.service import IntentService, PathEngineAdapter
+    from backend.intent_engine.topology import load_topology
+except ImportError:  # started from inside backend/ (uvicorn main:app)
+    from intent_engine.api import create_intent_router
+    from intent_engine.repository import IntentRepository
+    from intent_engine.service import IntentService, PathEngineAdapter
+    from intent_engine.topology import load_topology
+
+
+def _intent_live_context() -> Dict[str, Any]:
+    is_live = active_job["status"] in ["RUNNING", "PAUSED"]
+    cur_pred = prediction_state.get("current") or {}
+    return {
+        "is_live": is_live,
+        "utilization_pct": (telemetry_state.get("features") or {}).get("link_utilization_pct", 0.0) if is_live else 0.0,
+        "current_congestion": cur_pred.get("current_congestion", "LOW") if is_live else "LOW",
+        "predicted_congestion": cur_pred.get("predicted_congestion", "LOW") if is_live else "LOW",
+        "prediction_available": bool(is_live and cur_pred),
+    }
+
+
+def _intent_apply(src: str, dst: str, path: List[str], intent: str) -> Dict[str, Any]:
+    return dict(trigger_sr_policy_apply(SRPolicyApplyRequest(source=src, destination=dst, path=path, intent=intent)))
+
+
+intent_topology = load_topology(
+    link_capacity_mbps={(l["source"], l["target"]): float(l["capacity_mbps"]) for l in TOPOLOGY_METADATA["links"]},
+    node_sids=ROUTER_SIDS,
+)
+intent_service = IntentService(
+    repo=IntentRepository(),
+    topology=intent_topology,
+    categories=INTENTS,
+    path_engine=PathEngineAdapter(
+        candidate_paths=find_candidate_paths,
+        evaluate=evaluate_candidate_paths,
+        live_context=_intent_live_context,
+        apply=_intent_apply,
+    ),
+)
+app.include_router(create_intent_router(intent_service))
