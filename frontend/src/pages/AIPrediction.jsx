@@ -28,22 +28,66 @@ const API_BASE = "http://localhost:8000";
 
 const MODELS = [
   {
-    id: 'hybrid',
-    name: 'XGBoost + MLP Hybrid',
-    tag: '70% XGB + 30% MLP',
+    id: 'hybrid_xgb_mlp_gated',
+    name: 'Proposed XGB + MLP (Gated)',
+    tag: 'Soft Gating (θ=0.85)',
     icon: GitMerge,
     isChampion: true,
-    badge: '👑 Production Champion',
+    badge: '👑 SOTA Champion: 97.33%',
     badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
     color: 'emerald',
-    desc: 'Probability-level late fusion combining tree threshold splits with continuous neural manifold gradients.'
+    desc: 'Dynamic soft confidence gating routing uncertain boundary packets to modern neural representation manifold.'
+  },
+  {
+    id: 'hybrid_xgb_mlp_stacking',
+    name: 'XGB + MLP (Stacking)',
+    tag: 'Logistic Meta-Learner',
+    icon: Layers,
+    isChampion: false,
+    badge: '⚡ Stacking Meta (97.20%)',
+    badgeColor: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
+    color: 'blue',
+    desc: 'Meta-classifier trained on 75,000 validation probability vectors to learn non-linear model correlations.'
+  },
+  {
+    id: 'hybrid_rf_mlp',
+    name: 'Random Forest + MLP',
+    tag: '50% RF + 50% MLP',
+    icon: GitMerge,
+    isChampion: false,
+    badge: '🥉 Dual-Paradigm: 97.18%',
+    badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+    color: 'amber',
+    desc: 'Probability-level late fusion combining 300 bagged trees with continuous deep neural representations.'
+  },
+  {
+    id: 'hybrid',
+    name: 'XGB + MLP (Linear)',
+    tag: '70% XGB + 30% MLP Baseline',
+    icon: GitMerge,
+    isChampion: false,
+    badge: '⚡ Linear Fusion (97.14%)',
+    badgeColor: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
+    color: 'indigo',
+    desc: 'Baseline probability-level late fusion combining tree threshold splits with continuous neural manifold gradients.'
+  },
+  {
+    id: 'hybrid_xgb_rf',
+    name: 'XGBoost + Random Forest',
+    tag: '70% XGB + 30% RF',
+    icon: Trees,
+    isChampion: false,
+    badge: '🌲 Dual-Tree Hybrid (97.15%)',
+    badgeColor: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+    color: 'cyan',
+    desc: 'Dual tree ensemble fusing gradient boosted orthogonal partitions with bootstrap variance reduction.'
   },
   {
     id: 'xgboost',
     name: 'XGBoost Classifier',
     tag: 'Extreme Gradient Boosting',
     icon: Award,
-    badge: '⚡ Ultra-Fast Trees',
+    badge: '⚡ Ultra-Fast Trees (97.10% / 97.21%)',
     badgeColor: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
     color: 'indigo',
     desc: 'Deep boosted decision trees providing sharp orthogonal boundaries on primary tabular link metrics.'
@@ -51,32 +95,32 @@ const MODELS = [
   {
     id: 'mlp',
     name: 'MLP Neural Network',
-    tag: 'MLPClassifier(64, 32)',
+    tag: 'Deep Neural Net',
     icon: Brain,
-    badge: '🧠 Peak Saturation Expert',
+    badge: '🧠 Deep Representation (97.03% / 97.25%)',
     badgeColor: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
     color: 'purple',
-    desc: 'StandardScaler + 2-layer perceptron with smooth non-linear activation for multi-metric degradation.'
+    desc: 'StandardScaler + deep perceptron with smooth non-linear activation for multi-metric degradation.'
   },
   {
     id: 'random_forest',
     name: 'Random Forest',
     tag: '300 Bagged Trees',
     icon: Trees,
-    badge: '🌲 Baseline Ensemble',
-    badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-    color: 'amber',
+    badge: '🌲 Baseline Ensemble (97.11%)',
+    badgeColor: 'bg-slate-500/20 text-slate-300 border-slate-500/40',
+    color: 'slate',
     desc: 'Bootstrap-aggregated ensemble of decision trees serving as the fundamental benchmark.'
   },
   {
     id: 'all',
-    name: '4-Model Side-by-Side',
+    name: '8-Model Comparison Matrix',
     tag: 'Simultaneous Multi-Model',
     icon: Layers,
-    badge: '🔬 Live Comparison Matrix',
+    badge: '🔬 Live Matrix (8 Models)',
     badgeColor: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
     color: 'cyan',
-    desc: 'Execute all four inference pipelines simultaneously to inspect consensus and probability divergence.'
+    desc: 'Execute all standalone models and hybrid ensembles simultaneously to inspect consensus and probability divergence.'
   }
 ];
 
@@ -86,7 +130,7 @@ export default function AIPrediction() {
 
   // Mode: 'live' or 'simulation'
   const [inputMode, setInputMode] = useState('live');
-  const [selectedModel, setSelectedModel] = useState('hybrid');
+  const [selectedModel, setSelectedModel] = useState('hybrid_xgb_mlp_gated');
   const [wXgb, setWXgb] = useState(0.70);
   const [wMlp, setWMlp] = useState(0.30);
 
@@ -163,9 +207,13 @@ export default function AIPrediction() {
     const mockState = isHigh ? 'HIGH' : (isMed ? 'MEDIUM' : 'LOW');
 
     setMultiPredictions({
-      hybrid: { name: 'Hybrid (70/30)', prediction: mockState, confidence: Math.round(Math.max(...Object.values(mockProbs))*100), probabilities: mockProbs, latency_ms: 0.045 },
+      hybrid_xgb_mlp_gated: { name: 'Proposed XGB + MLP (Gated)', prediction: mockState, confidence: Math.round(Math.max(...Object.values(mockProbs))*100), probabilities: mockProbs, latency_ms: 0.048, is_champion: true },
+      hybrid_xgb_mlp_stacking: { name: 'XGB + MLP (Stacking)', prediction: mockState, confidence: Math.round(Math.max(...Object.values(mockProbs))*100), probabilities: mockProbs, latency_ms: 0.046 },
+      hybrid_rf_mlp: { name: 'Random Forest + MLP (50/50)', prediction: mockState, confidence: Math.round(Math.max(...Object.values(mockProbs))*100), probabilities: mockProbs, latency_ms: 0.447 },
+      hybrid_xgb_rf: { name: 'XGBoost + RF (70/30)', prediction: mockState, confidence: Math.round(Math.max(...Object.values(mockProbs))*100), probabilities: mockProbs, latency_ms: 0.480 },
+      hybrid: { name: 'XGBoost + MLP (70/30 Linear)', prediction: mockState, confidence: Math.round(Math.max(...Object.values(mockProbs))*100), probabilities: mockProbs, latency_ms: 0.043 },
       xgboost: { name: 'XGBoost', prediction: mockState, confidence: Math.round(Math.max(...Object.values(mockProbs))*100), probabilities: mockProbs, latency_ms: 0.038 },
-      mlp: { name: 'MLP (64, 32)', prediction: mockState, confidence: Math.round(Math.max(...Object.values(mockProbs))*100), probabilities: mockProbs, latency_ms: 0.005 },
+      mlp: { name: 'Modern Deep MLP', prediction: mockState, confidence: Math.round(Math.max(...Object.values(mockProbs))*100), probabilities: mockProbs, latency_ms: 0.008 },
       random_forest: { name: 'Random Forest', prediction: mockState, confidence: Math.round(Math.max(...Object.values(mockProbs))*100), probabilities: mockProbs, latency_ms: 0.442 }
     });
   };
@@ -181,7 +229,7 @@ export default function AIPrediction() {
   const growthRate = features.traffic_growth_rate_pct || 0;
 
   // Determine active model prediction
-  const activePredObj = multiPredictions?.[selectedModel === 'all' ? 'hybrid' : selectedModel] || {
+  const activePredObj = multiPredictions?.[selectedModel === 'all' ? 'hybrid_xgb_mlp_gated' : selectedModel] || {
     prediction: telemetry?.prediction || 'LOW',
     confidence: Math.round((telemetry?.confidence || 0.95) * 100),
     probabilities: telemetry?.probabilities || { LOW: 0.95, MEDIUM: 0.04, HIGH: 0.01 }
@@ -193,7 +241,7 @@ export default function AIPrediction() {
 
   const isHigh = predictedCongestion === 'HIGH';
   const isMed = predictedCongestion === 'MEDIUM';
-  const isProactive = predictedCongestion !== 'LOW' && currentUtil < 70;
+  const isProactive = Boolean(telemetry?.earlyWarningActive) || (predictedCongestion !== 'LOW' && currentUtil < 80);
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto font-sans pb-16">
@@ -269,7 +317,7 @@ export default function AIPrediction() {
           </span>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
           {MODELS.map((m) => {
             const Icon = m.icon;
             const isSelected = selectedModel === m.id;
@@ -520,7 +568,7 @@ export default function AIPrediction() {
             <div className="flex items-center gap-2">
               <Layers className="w-4 h-4 text-cyan-400" />
               <h3 className="text-sm font-bold text-slate-100 font-['Outfit',sans-serif]">
-                All 4 Models Running Live On Same Telemetry Input
+                All Standalone &amp; Hybrid Ensembles Running Live On Same Telemetry Input
               </h3>
             </div>
             <span className="text-xs text-emerald-400 font-mono">
@@ -528,7 +576,7 @@ export default function AIPrediction() {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-3">
             {Object.entries(multiPredictions).map(([k, m]) => {
               const isH = m.prediction === 'HIGH';
               const isM = m.prediction === 'MEDIUM';

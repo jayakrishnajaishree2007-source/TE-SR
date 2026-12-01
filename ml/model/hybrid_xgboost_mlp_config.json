@@ -1,0 +1,13 @@
+{
+  "name": "XGBoost + MLP Hybrid",
+  "model1": "XGBoost (xgboost_model.pkl)",
+  "model2": "MLP Neural Network (mlp_model.pkl)",
+  "preprocessing": "StandardScaler (scaler.pkl) applied to MLP only",
+  "weights": {
+    "xgboost": 0.7,
+    "mlp": 0.3
+  },
+  "formula": "P = 0.70 * P_xgb + 0.30 * P_mlp",
+  "validation_macro_f1": 0.9732,
+  "validation_accuracy": 0.9687
+}

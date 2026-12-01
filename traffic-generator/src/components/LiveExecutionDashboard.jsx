@@ -164,6 +164,31 @@ export default function LiveExecutionDashboard({
 
       </div>
 
+      {/* 1.5 PROACTIVE EARLY WARNING ALERT BANNER */}
+      {(telemetryState?.early_warning_active || (prediction !== 'LOW' && util < 75)) && (
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-950/90 via-slate-900 to-slate-950 border border-amber-500/50 shadow-xl flex items-center justify-between gap-4 animate-in fade-in">
+          <div className="flex items-center space-x-3">
+            <div className="p-2.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40">
+              <AlertTriangle className="w-5 h-5 animate-bounce" />
+            </div>
+            <div>
+              <div className="text-[10px] uppercase font-bold text-amber-400 tracking-wider">
+                ⚡ PROACTIVE AI PREDICTION ENGAGED (PROPOSED DYNAMIC GATED ENSEMBLE)
+              </div>
+              <div className="text-xs font-bold text-slate-100 font-sans mt-0.5">
+                Imminent Bottleneck Forecasted ({prediction} Congestion) at only {util.toFixed(1)}% Link Load
+              </div>
+              <div className="text-[10px] text-slate-400 font-sans">
+                Predictive feature acceleration (+{(features.traffic_growth_rate_pct || 0).toFixed(1)}% growth, queue rate) triggers autonomous Segment Routing (SR-TE) diversion before saturation.
+              </div>
+            </div>
+          </div>
+          <span className="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-mono font-bold whitespace-nowrap shadow-md">
+            AUTONOMOUS SR-TE DETOUR ENGAGED
+          </span>
+        </div>
+      )}
+
       {/* 2. Key Metrics Trio Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         

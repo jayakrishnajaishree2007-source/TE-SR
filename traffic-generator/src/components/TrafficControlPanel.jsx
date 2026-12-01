@@ -15,6 +15,7 @@ import {
   Zap,
   CheckCircle2
 } from 'lucide-react';
+import { ROUTER_NODES, HOST_NODES, pathCost } from '../data/topologyData';
 
 export default function TrafficControlPanel({
   source,
@@ -58,13 +59,35 @@ export default function TrafficControlPanel({
   onStopTraffic,
   onClearSelection
 }) {
-  const routerList = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10'];
+  const routerList = ROUTER_NODES.map(r => r.id);
+  const isHostEp = (id) => HOST_NODES.some(h => h.id === id);
 
+  // Enterprise flows: host-to-host traffic crosses the real IS-IS lab links
   const quickPairs = [
-    { src: 'R1', dst: 'R7', label: 'R1 → R7 (Diagonal Core)' },
-    { src: 'R2', dst: 'R10', label: 'R2 → R10 (Spine Path)' },
-    { src: 'R4', dst: 'R8', label: 'R4 → R8 (Edge Ingress)' },
-    { src: 'R9', dst: 'R3', label: 'R9 → R3 (Reverse Core)' }
+    { src: 'br-b-users', dst: 'inet-host', label: 'Branch-B users → Internet' },
+    { src: 'hq-users-a', dst: 'dc-srv-b', label: 'HQ users → DC DB pod' },
+    { src: 'br-a-users', dst: 'dc-srv-a', label: 'Branch-A → DC app (MPLS)' },
+    { src: 'R1', dst: 'R10', label: 'R1 → R10 (Internet edge → Branch-B)' }
+  ];
+
+  const endpointOptions = (prefix) => (
+    <>
+      <optgroup label="End hosts (LANs)">
+        {HOST_NODES.map(h => (
+          <option key={`${prefix}-${h.id}`} value={h.id}>{h.id} · {h.label} ({h.ip} via {h.router})</option>
+        ))}
+      </optgroup>
+      <optgroup label="Routers (loopback)">
+        {ROUTER_NODES.map(r => (
+          <option key={`${prefix}-${r.id}`} value={r.id}>{r.id} · {r.role} ({r.loopback})</option>
+        ))}
+      </optgroup>
+    </>
+  );
+  const displayPath = [
+    ...(isHostEp(source) ? [source] : []),
+    ...(nodePath || []),
+    ...(isHostEp(destination) ? [destination] : [])
   ];
 
   const sameEndpoint = source && destination && source === destination;
@@ -140,7 +163,7 @@ export default function TrafficControlPanel({
         {/* Source Selector */}
         <div className="bg-slate-950/80 rounded-2xl p-4 border border-slate-800/80 space-y-2">
           <label className="text-[10px] text-slate-400 uppercase font-bold flex items-center justify-between">
-            <span>Source Router</span>
+            <span>Source Endpoint</span>
             <span className="text-emerald-400 text-[9px]">INGRESS CONTAINER</span>
           </label>
           <select
@@ -149,16 +172,14 @@ export default function TrafficControlPanel({
             disabled={isRunning}
             className="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs font-bold text-slate-100 focus:outline-none focus:border-amber-500 font-mono disabled:opacity-50"
           >
-            {routerList.map(r => (
-              <option key={`src-${r}`} value={r}>{r} (clab-sr-project-{r})</option>
-            ))}
+            {endpointOptions('src')}
           </select>
         </div>
 
         {/* Destination Selector */}
         <div className="bg-slate-950/80 rounded-2xl p-4 border border-slate-800/80 space-y-2">
           <label className="text-[10px] text-slate-400 uppercase font-bold flex items-center justify-between">
-            <span>Destination Router</span>
+            <span>Destination Endpoint</span>
             <span className="text-rose-400 text-[9px]">EGRESS CONTAINER</span>
           </label>
           <select
@@ -167,9 +188,7 @@ export default function TrafficControlPanel({
             disabled={isRunning}
             className="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs font-bold text-slate-100 focus:outline-none focus:border-amber-500 font-mono disabled:opacity-50"
           >
-            {routerList.map(r => (
-              <option key={`dst-${r}`} value={r}>{r} (clab-sr-project-{r})</option>
-            ))}
+            {endpointOptions('dst')}
           </select>
         </div>
 
@@ -179,7 +198,7 @@ export default function TrafficControlPanel({
       {sameEndpoint && (
         <div className="p-3 bg-rose-950/80 rounded-xl border border-rose-500/50 flex items-center space-x-2 text-rose-300 text-xs">
           <AlertTriangle className="w-4 h-4 flex-shrink-0 text-rose-400" />
-          <span>Source and Destination cannot be identical. Please select distinct routers.</span>
+          <span>Source and Destination cannot be identical. Please select distinct endpoints.</span>
         </div>
       )}
 
@@ -189,17 +208,17 @@ export default function TrafficControlPanel({
           <div className="flex items-center space-x-2">
             <span className="text-[10px] text-slate-400 uppercase font-bold">Computed Path:</span>
             <div className="flex items-center space-x-1 font-bold text-cyan-300 font-mono text-xs">
-              {nodePath.map((node, i) => (
+              {displayPath.map((node, i) => (
                 <React.Fragment key={node}>
-                  <span className={i === 0 ? 'text-emerald-400' : i === nodePath.length - 1 ? 'text-rose-400' : 'text-cyan-300'}>
+                  <span className={i === 0 ? 'text-emerald-400' : i === displayPath.length - 1 ? 'text-rose-400' : isHostEp(node) ? 'text-amber-300' : 'text-cyan-300'}>
                     {node}
                   </span>
-                  {i < nodePath.length - 1 && <span className="text-slate-600 font-normal">→</span>}
+                  {i < displayPath.length - 1 && <span className="text-slate-600 font-normal">→</span>}
                 </React.Fragment>
               ))}
             </div>
           </div>
-          <span className="text-[9px] text-slate-500 font-sans">{nodePath.length - 1} Hops Calculated</span>
+          <span className="text-[9px] text-slate-500 font-sans">{nodePath.length - 1} Hops · IS-IS cost {pathCost(nodePath)}</span>
         </div>
       )}
 

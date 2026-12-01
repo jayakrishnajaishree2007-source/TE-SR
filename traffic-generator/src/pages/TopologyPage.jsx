@@ -27,7 +27,7 @@ export default function TopologyPage({
           </div>
           <div>
             <h2 className="text-sm font-bold text-slate-100 uppercase tracking-wider">
-              Containerlab 10-Router Physical Topology Map
+              Enterprise Network Topology Map (10 routers, 7 hosts)
             </h2>
             <div className="text-[10px] text-slate-400">
               Interactive Node & Link Inspection: Click any router or trunk link for telemetry drawer
