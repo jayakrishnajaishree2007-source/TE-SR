@@ -6,8 +6,10 @@ import { EntitiesView, ConstraintsView, ClassificationView, ValidationReportView
 import PolicyViewer from './PolicyViewer';
 import PathComputationView from './PathComputationView';
 import ReviewForm from './ReviewForm';
+import WorkflowView from './WorkflowView';
 
 const TABS = [
+  ['workflow', 'Workflow'],
   ['overview', 'Entities'],
   ['constraints', 'Constraints'],
   ['classification', 'Classification'],
@@ -43,7 +45,7 @@ export default function IntentDetail({ intentId, initialMode = 'view', catalog, 
   const [intent, setIntent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState('workflow');
   const [mode, setMode] = useState(initialMode);
   const [editText, setEditText] = useState('');
   const [editName, setEditName] = useState('');
@@ -112,7 +114,7 @@ export default function IntentDetail({ intentId, initialMode = 'view', catalog, 
   return (
     <div className="fixed inset-0 z-[100] flex justify-end">
       <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={onClose} />
-      <aside className="relative w-full max-w-3xl h-full bg-[#0b111e] border-l border-slate-800 shadow-2xl flex flex-col" role="dialog" aria-label="Intent details">
+      <aside className={cx("relative w-full h-full bg-[#0b111e] border-l border-slate-800 shadow-2xl flex flex-col", tab === "workflow" ? "max-w-6xl" : "max-w-3xl")} role="dialog" aria-label="Intent details">
         <header className="p-4 border-b border-slate-800 space-y-2">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -186,6 +188,7 @@ export default function IntentDetail({ intentId, initialMode = 'view', catalog, 
                   </button>
                 ))}
               </nav>
+              {tab === 'workflow' && <WorkflowView intent={intent} onUpdated={applyUpdate} />}
               {tab === 'overview' && <EntitiesView analysis={a} />}
               {tab === 'constraints' && <ConstraintsView analysis={a} />}
               {tab === 'classification' && <ClassificationView analysis={a} />}

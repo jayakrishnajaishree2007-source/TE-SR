@@ -1,0 +1,13 @@
+{
+  "name": "Random Forest + MLP Hybrid",
+  "model1": "Random Forest (random_forest_model.pkl)",
+  "model2": "MLP Neural Network (mlp_model.pkl)",
+  "preprocessing": "StandardScaler (scaler.pkl) applied to MLP only",
+  "weights": {
+    "random_forest": 0.5,
+    "mlp": 0.5
+  },
+  "formula": "P = 0.50 * P_rf + 0.50 * P_mlp",
+  "validation_macro_f1": 0.972,
+  "validation_accuracy": 0.9675
+}

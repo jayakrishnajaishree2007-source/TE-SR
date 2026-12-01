@@ -212,14 +212,16 @@ DEST_CUES = [r"to", r"towards?", r"destin(?:ed|ation)(?: router| node)?(?: for| 
 WAYPOINT_CUES = [r"via", r"through", r"thru", r"passing through", r"traversing", r"by way of", r"transit(?:ing)?"]
 EXCLUDE_CUES = [r"avoid(?:ing)?", r"bypass(?:ing)?", r"exclud(?:e|ing)", r"not (?:via|through)", r"never (?:via|through|use)",
                 r"skip(?:ping)?", r"except", r"without (?:using|going through|touching)", r"stay(?:ing)? away from",
-                r"steer(?:ing)? (?:clear of|around|away from)", r"route around", r"around", r"don'?t use", r"do not use"]
+                r"steer(?:ing)? (?:clear of|around|away from)", r"route around", r"around", r"don'?t use", r"do not use",
+                r"off", r"away from", r"out of the path of"]
 
 # --------------------------------------------------------------------------
 # Requests the module cannot turn into a path policy
 # --------------------------------------------------------------------------
 UNSUPPORTED_OPERATIONS = {
     "SECURITY_POLICY": [r"encrypt\w*", r"firewall", r"\bacl\b", r"ipsec", r"block (?:all )?traffic", r"deny traffic",
-                        r"drop all", r"quarantine", r"\bvpn\b"],
+                        r"drop all", r"quarantine",
+                        r"(?:create|build|set ?up|configure|establish|add|deploy)\s+(?:an?\s+|the\s+|new\s+)*(?:\w+\s+)?vpn\b"],
     "ADDRESSING": [r"\bnat\b", r"assign (?:an )?ip", r"dhcp", r"ip address(?:es)? (?:to|for)", r"subnet(?:ting)? (?:for|of)"],
     "DEVICE_MANAGEMENT": [r"reboot", r"restart (?:the )?router", r"shut ?down", r"power (?:off|on)", r"upgrade (?:the )?firmware",
                           r"install", r"delete (?:the )?router", r"add (?:a )?(?:new )?router"],

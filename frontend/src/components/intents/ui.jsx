@@ -11,6 +11,8 @@ export const STATUS_META = {
   PATH_COMPUTED: { label: 'Path computed', cls: 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30' },
   DEPLOY_FAILED: { label: 'Deploy failed', cls: 'bg-rose-500/10 text-rose-300 border-rose-500/30' },
   DEPLOYED: { label: 'Deployed', cls: 'bg-indigo-500/15 text-indigo-200 border-indigo-400/40' },
+  DEGRADED: { label: 'Degraded', cls: 'bg-rose-500/10 text-rose-300 border-rose-500/30' },
+  WITHDRAWN: { label: 'Withdrawn', cls: 'bg-slate-700/40 text-slate-300 border-slate-600/60' },
 };
 
 export const VALIDATION_META = {

@@ -57,5 +57,11 @@ export const intentApi = {
   regeneratePolicy: (id) => request(`/api/intents/${id}/policy`, { method: 'POST' }),
   computePath: (id) => request(`/api/intents/${id}/compute-path`, { method: 'POST' }),
   deploy: (id) => request(`/api/intents/${id}/deploy`, { method: 'POST' }),
+  workflow: (id) => request(`/api/intents/${id}/workflow`),
+  assurance: (id) => request(`/api/intents/${id}/assurance`),
+  assure: (id) => request(`/api/intents/${id}/assure`, { method: 'POST' }),
+  reevaluate: (id) => request(`/api/intents/${id}/reevaluate`, { method: 'POST' }),
+  withdraw: (id) => request(`/api/intents/${id}/withdraw`, { method: 'POST' }),
+  deployments: () => request('/api/workflow/deployments'),
   exportUrl: (policyId, version) => `${API_BASE}/api/policies/${policyId}/export${qs({ version })}`,
 };

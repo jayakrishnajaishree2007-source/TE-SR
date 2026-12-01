@@ -1,0 +1,13 @@
+{
+  "name": "XGBoost + Random Forest Hybrid",
+  "model1": "XGBoost (xgboost_model.pkl)",
+  "model2": "Random Forest (random_forest_model.pkl)",
+  "preprocessing": "Raw tabular features passed directly to both tree models",
+  "weights": {
+    "xgboost": 0.9,
+    "random_forest": 0.1
+  },
+  "formula": "P = 0.90 * P_xgb + 0.10 * P_rf",
+  "validation_macro_f1": 0.9727,
+  "validation_accuracy": 0.9681
+}

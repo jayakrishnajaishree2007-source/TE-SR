@@ -1,0 +1,5 @@
+Model,Accuracy (%),Macro Precision (%),Macro Recall (%),Macro F1 (%),Weighted Precision (%),Weighted Recall (%),Weighted F1 (%)
+Random Forest,97.62,98.09,97.39,97.72,97.64,97.62,97.61
+XGBoost,97.62,98.31,97.21,97.7,97.69,97.62,97.6
+MLP,96.8,97.25,96.65,96.93,96.81,96.8,96.78
+XGBoost + MLP Hybrid,96.89,97.6,96.51,97.0,96.95,96.89,96.86

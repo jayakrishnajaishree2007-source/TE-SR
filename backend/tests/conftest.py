@@ -3,6 +3,11 @@ import sys
 
 import pytest
 
+# Never touch the live lab from the test suite: no policy-routing deployer, no assurance loop.
+os.environ["INTENT_DATAPLANE"] = "0"
+os.environ["ASSURANCE_ENABLED"] = "0"
+os.environ.setdefault("POLICY_DEPLOY_STATE", ":memory:")
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)

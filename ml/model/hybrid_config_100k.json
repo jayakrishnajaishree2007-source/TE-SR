@@ -1,0 +1,39 @@
+{
+  "model_name": "Proposed XGBoost + MLP Hybrid Ensemble",
+  "architecture": "Weighted Late Probability Fusion: P_final = (0.5 * P_xgb) + (0.5 * P_mlp)",
+  "selected_xgboost_weight": 0.5,
+  "selected_mlp_weight": 0.5,
+  "selected_configuration": "XGB 50% + MLP 50%",
+  "class_alignment": [
+    "LOW",
+    "MEDIUM",
+    "HIGH"
+  ],
+  "input_features": [
+    "traffic_demand_mbps",
+    "throughput_mbps",
+    "bandwidth_mbps",
+    "link_utilization_pct",
+    "packet_rate_pps",
+    "active_flow_count",
+    "flow_duration_sec",
+    "average_packet_size_bytes",
+    "latency_ms",
+    "rtt_ms",
+    "jitter_ms",
+    "packet_loss_pct",
+    "tx_errors",
+    "rx_errors",
+    "dropped_packets",
+    "queue_length_packets",
+    "queue_size_bytes",
+    "queue_utilization_pct",
+    "queue_delay_ms",
+    "traffic_growth_rate_pct"
+  ],
+  "feature_count": 20,
+  "training_samples": 70000,
+  "validation_samples": 15000,
+  "final_test_samples": 15000,
+  "dataset_nature": "Statistically derived synthetic expansion of original network telemetry"
+}

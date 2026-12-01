@@ -1,0 +1,64 @@
+{
+  "rf_validation": {
+    "accuracy": 97.2667,
+    "macro_f1": 97.4239,
+    "weighted_f1": 97.2522
+  },
+  "xgb_validation": {
+    "accuracy": 97.4222,
+    "macro_f1": 97.5796,
+    "weighted_f1": 97.4136
+  },
+  "mlp_validation": {
+    "accuracy": 97.2667,
+    "macro_f1": 97.4069,
+    "weighted_f1": 97.2423
+  },
+  "hybrid_weight_tuning": [
+    {
+      "config": "XGB 50% + MLP 50%",
+      "w_xgb": 0.5,
+      "w_mlp": 0.5,
+      "accuracy": 97.6,
+      "macro_f1": 97.7286,
+      "weighted_f1": 97.5818
+    },
+    {
+      "config": "XGB 60% + MLP 40%",
+      "w_xgb": 0.6,
+      "w_mlp": 0.4,
+      "accuracy": 97.3111,
+      "macro_f1": 97.4695,
+      "weighted_f1": 97.2989
+    },
+    {
+      "config": "XGB 70% + MLP 30%",
+      "w_xgb": 0.7,
+      "w_mlp": 0.3,
+      "accuracy": 97.4222,
+      "macro_f1": 97.577,
+      "weighted_f1": 97.4122
+    },
+    {
+      "config": "XGB 80% + MLP 20%",
+      "w_xgb": 0.8,
+      "w_mlp": 0.2,
+      "accuracy": 97.4222,
+      "macro_f1": 97.5787,
+      "weighted_f1": 97.4132
+    },
+    {
+      "config": "XGB 90% + MLP 10%",
+      "w_xgb": 0.9,
+      "w_mlp": 0.1,
+      "accuracy": 97.4444,
+      "macro_f1": 97.6,
+      "weighted_f1": 97.4357
+    }
+  ],
+  "selected_hybrid_config": {
+    "config": "XGB 50% + MLP 50%",
+    "w_xgb": 0.5,
+    "w_mlp": 0.5
+  }
+}

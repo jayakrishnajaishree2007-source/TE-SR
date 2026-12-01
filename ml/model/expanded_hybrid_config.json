@@ -1,0 +1,63 @@
+{
+  "model_name": "Proposed XGBoost + MLP Hybrid Ensemble",
+  "architecture": "Weighted Late Probability Fusion: P_final = (0.5\u00d7P_xgb) + (0.5\u00d7P_mlp)",
+  "optimal_configuration": "XGB 50% + MLP 50%",
+  "w_xgboost": 0.5,
+  "w_mlp": 0.5,
+  "features_count": 20,
+  "features": [
+    "traffic_demand_mbps",
+    "throughput_mbps",
+    "bandwidth_mbps",
+    "link_utilization_pct",
+    "packet_rate_pps",
+    "active_flow_count",
+    "flow_duration_sec",
+    "average_packet_size_bytes",
+    "latency_ms",
+    "rtt_ms",
+    "jitter_ms",
+    "packet_loss_pct",
+    "tx_errors",
+    "rx_errors",
+    "dropped_packets",
+    "queue_length_packets",
+    "queue_size_bytes",
+    "queue_utilization_pct",
+    "queue_delay_ms",
+    "traffic_growth_rate_pct"
+  ],
+  "classes": [
+    "Low",
+    "Medium",
+    "High"
+  ],
+  "dataset": {
+    "training_samples": 21000,
+    "validation_samples": 4500,
+    "final_test_samples": 4500
+  },
+  "overall_best_model": "Random Forest",
+  "final_comparison": {
+    "Random Forest": {
+      "accuracy": 97.6222,
+      "macro_f1": 97.7183,
+      "weighted_f1": 97.6088
+    },
+    "XGBoost": {
+      "accuracy": 97.6222,
+      "macro_f1": 97.705,
+      "weighted_f1": 97.6013
+    },
+    "MLP": {
+      "accuracy": 96.8,
+      "macro_f1": 96.9334,
+      "weighted_f1": 96.7842
+    },
+    "XGBoost + MLP Hybrid": {
+      "accuracy": 96.8889,
+      "macro_f1": 96.9966,
+      "weighted_f1": 96.8611
+    }
+  }
+}

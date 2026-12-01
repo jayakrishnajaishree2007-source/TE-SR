@@ -1,74 +1,109 @@
-// Authoritative 10-Router / 15-Link Unified Topology Data for Website 2 Traffic Generator
+// TE-SR enterprise topology for the Traffic Generator (mirrors backend ENTERPRISE_* and configs/gen_configs.py).
+// Router names R1..R10 and links L1..L15 are unchanged; costs are the IS-IS metrics (docs/enterprise-design.md).
 
 export const ROUTER_NODES = [
-  { id: 'R1', label: 'R1 (Edge Src)', role: 'Ingress Edge', x: 80, y: 260, loopback: '10.0.0.1' },
-  { id: 'R2', label: 'R2 (Core)', role: 'Core Backbone', x: 230, y: 260, loopback: '10.0.0.2' },
-  { id: 'R3', label: 'R3 (Core)', role: 'Core Backbone', x: 230, y: 100, loopback: '10.0.0.3' },
-  { id: 'R4', label: 'R4 (Core)', role: 'Core Backbone', x: 420, y: 100, loopback: '10.0.0.4' },
-  { id: 'R5', label: 'R5 (Core)', role: 'Core Backbone', x: 600, y: 100, loopback: '10.0.0.5' },
-  { id: 'R6', label: 'R6 (Core)', role: 'Core Backbone', x: 420, y: 260, loopback: '10.0.0.6' },
-  { id: 'R7', label: 'R7 (Edge Dst)', role: 'Egress Edge', x: 860, y: 260, loopback: '10.0.0.7' },
-  { id: 'R8', label: 'R8 (Core)', role: 'Core Backbone', x: 380, y: 420, loopback: '10.0.0.8' },
-  { id: 'R9', label: 'R9 (Core)', role: 'Core Backbone', x: 600, y: 420, loopback: '10.0.0.9' },
-  { id: 'R10', label: 'R10 (Edge Dst)', role: 'Egress Edge', x: 740, y: 420, loopback: '10.0.0.10' },
+  { id: 'R1', label: 'R1 (Internet Edge)', role: 'Internet Edge', roleKey: 'internet-edge', site: 'hq-dmz', group: 'internet-edge', x: 470, y: 45, loopback: '10.0.0.1' },
+  { id: 'R2', label: 'R2 (Core-1 HQ)', role: 'Core-1 (HQ core)', roleKey: 'core-1', site: 'hq', group: 'core', x: 470, y: 135, loopback: '10.0.0.2' },
+  { id: 'R3', label: 'R3 (HQ Dist A)', role: 'HQ Distribution A', roleKey: 'hq-dist-a', site: 'hq', group: 'hq-distribution', x: 250, y: 230, loopback: '10.0.0.3' },
+  { id: 'R4', label: 'R4 (HQ Dist B)', role: 'HQ Distribution B', roleKey: 'hq-dist-b', site: 'hq', group: 'hq-distribution', x: 470, y: 230, loopback: '10.0.0.4' },
+  { id: 'R5', label: 'R5 (DC Edge B)', role: 'DC Edge B (server pod B)', roleKey: 'dc-edge-b', site: 'datacenter', group: 'dc-edge', x: 470, y: 335, loopback: '10.0.0.5' },
+  { id: 'R6', label: 'R6 (DC Edge A)', role: 'DC Edge A (server pod A)', roleKey: 'dc-edge-a', site: 'datacenter', group: 'dc-edge', x: 250, y: 335, loopback: '10.0.0.6' },
+  { id: 'R7', label: 'R7 (Core-2 DC)', role: 'Core-2 (DC core)', roleKey: 'core-2', site: 'datacenter', group: 'core', x: 470, y: 445, loopback: '10.0.0.7' },
+  { id: 'R8', label: 'R8 (WAN Agg)', role: 'WAN Aggregation', roleKey: 'wan-agg', site: 'hq', group: 'wan', x: 730, y: 230, loopback: '10.0.0.8' },
+  { id: 'R9', label: 'R9 (Branch-A)', role: 'Branch-A WAN Router', roleKey: 'branch-a', site: 'branch-a', group: 'wan', x: 650, y: 335, loopback: '10.0.0.9' },
+  { id: 'R10', label: 'R10 (Branch-B)', role: 'Branch-B WAN Router', roleKey: 'branch-b', site: 'branch-b', group: 'wan', x: 840, y: 335, loopback: '10.0.0.10' },
 ];
+
+// End hosts (alpine + iperf3). Traffic between hosts crosses the real IS-IS lab links.
+export const HOST_NODES = [
+  { id: 'inet-host', label: 'Internet host', role: 'Internet', router: 'R1', ip: '198.51.100.10', subnet: '198.51.100.0/24', x: 690, y: 45 },
+  { id: 'hq-users-a', label: 'HQ users floor A', role: 'HQ users', router: 'R3', ip: '10.10.1.10', subnet: '10.10.1.0/24', x: 85, y: 230 },
+  { id: 'hq-users-b', label: 'HQ users floor B', role: 'HQ users', router: 'R4', ip: '10.10.2.10', subnet: '10.10.2.0/24', x: 590, y: 282 },
+  { id: 'dc-srv-a', label: 'DC servers pod A (app)', role: 'DC servers', router: 'R6', ip: '10.20.1.10', subnet: '10.20.1.0/24', x: 85, y: 335 },
+  { id: 'dc-srv-b', label: 'DC servers pod B (db)', role: 'DC servers', router: 'R5', ip: '10.20.2.10', subnet: '10.20.2.0/24', x: 360, y: 462 },
+  { id: 'br-a-users', label: 'Branch-A users', role: 'Branch users', router: 'R9', ip: '10.10.11.10', subnet: '10.10.11.0/24', x: 650, y: 420 },
+  { id: 'br-b-users', label: 'Branch-B users', role: 'Branch users', router: 'R10', ip: '10.10.12.10', subnet: '10.10.12.0/24', x: 840, y: 420 },
+];
+
+export const GROUP_COLOR = {
+  'internet-edge': '#d946ef', core: '#6366f1', 'hq-distribution': '#0ea5e9', 'dc-edge': '#10b981', wan: '#f59e0b',
+};
+export const isWanLink = (l) => (l.type || '').startsWith('wan') || l.type === 'branch-metro';
 
 export const TOPOLOGY_LINKS = [
-  { id: 'L1', source: 'R1', target: 'R2', cost: 10 },
-  { id: 'L2', source: 'R2', target: 'R3', cost: 10 },
-  { id: 'L3', source: 'R3', target: 'R6', cost: 10 },
-  { id: 'L4', source: 'R6', target: 'R7', cost: 10 },
-  { id: 'L5', source: 'R2', target: 'R4', cost: 10 },
-  { id: 'L6', source: 'R4', target: 'R5', cost: 10 },
-  { id: 'L7', source: 'R5', target: 'R7', cost: 10 },
-  { id: 'L8', source: 'R2', target: 'R8', cost: 10 },
-  { id: 'L9', source: 'R8', target: 'R9', cost: 10 },
-  { id: 'L10', source: 'R7', target: 'R9', cost: 10 },
-  { id: 'L11', source: 'R8', target: 'R10', cost: 10 },
-  { id: 'L12', source: 'R7', target: 'R10', cost: 10 },
-  { id: 'L13', source: 'R3', target: 'R4', cost: 10 },
-  { id: 'L14', source: 'R5', target: 'R6', cost: 10 },
-  { id: 'L15', source: 'R9', target: 'R10', cost: 10 },
+  { id: 'L1', source: 'R1', target: 'R2', cost: 10, type: 'edge-uplink', capacity: 1000 },
+  { id: 'L2', source: 'R2', target: 'R3', cost: 10, type: 'distribution-uplink', capacity: 1000 },
+  { id: 'L3', source: 'R3', target: 'R6', cost: 20, type: 'dci', capacity: 1000 },
+  { id: 'L4', source: 'R6', target: 'R7', cost: 10, type: 'dc-uplink', capacity: 1000 },
+  { id: 'L5', source: 'R2', target: 'R4', cost: 10, type: 'distribution-uplink', capacity: 1000 },
+  { id: 'L6', source: 'R4', target: 'R5', cost: 20, type: 'dci', capacity: 1000 },
+  { id: 'L7', source: 'R5', target: 'R7', cost: 10, type: 'dc-uplink', capacity: 1000 },
+  { id: 'L8', source: 'R2', target: 'R8', cost: 10, type: 'core-wan', capacity: 1000 },
+  { id: 'L9', source: 'R8', target: 'R9', cost: 100, type: 'wan-mpls', capacity: 100 },
+  { id: 'L10', source: 'R7', target: 'R9', cost: 150, type: 'wan-vpn', capacity: 50 },
+  { id: 'L11', source: 'R8', target: 'R10', cost: 100, type: 'wan-mpls', capacity: 100 },
+  { id: 'L12', source: 'R7', target: 'R10', cost: 150, type: 'wan-vpn', capacity: 50 },
+  { id: 'L13', source: 'R3', target: 'R4', cost: 10, type: 'campus-cross', capacity: 1000 },
+  { id: 'L14', source: 'R5', target: 'R6', cost: 10, type: 'dc-cross', capacity: 1000 },
+  { id: 'L15', source: 'R9', target: 'R10', cost: 250, type: 'branch-metro', capacity: 50 },
 ];
 
-export const ADJACENCY_MAP = {
-  R1: ['R2'],
-  R2: ['R1', 'R3', 'R4', 'R8'],
-  R3: ['R2', 'R6', 'R4'],
-  R4: ['R2', 'R5', 'R3'],
-  R5: ['R4', 'R7', 'R6'],
-  R6: ['R3', 'R7', 'R5'],
-  R7: ['R6', 'R5', 'R9', 'R10'],
-  R8: ['R2', 'R9', 'R10'],
-  R9: ['R8', 'R7', 'R10'],
-  R10: ['R8', 'R7', 'R9'],
-};
+export const ADJACENCY_MAP = TOPOLOGY_LINKS.reduce((acc, l) => {
+  (acc[l.source] = acc[l.source] || []).push(l.target);
+  (acc[l.target] = acc[l.target] || []).push(l.source);
+  return acc;
+}, {});
 
+const LINK_COST = TOPOLOGY_LINKS.reduce((acc, l) => {
+  acc[`${l.source}|${l.target}`] = l.cost;
+  acc[`${l.target}|${l.source}`] = l.cost;
+  return acc;
+}, {});
+
+export function isHost(id) {
+  return HOST_NODES.some(h => h.id === id);
+}
+
+export function endpointRouter(id) {
+  const h = HOST_NODES.find(x => x.id === id);
+  return h ? h.router : id;
+}
+
+// Metric-weighted shortest path (same metrics as IS-IS). Hosts map to their attached router;
+// the result is router-only so it can be drawn on the router canvas. Ties: fewer hops, then name.
 export function findShortestPath(startNode, endNode) {
   if (!startNode || !endNode) return [];
-  if (startNode === endNode) return [startNode];
+  const s = endpointRouter(startNode);
+  const e = endpointRouter(endNode);
+  if (s === e) return [s];
 
-  const queue = [[startNode]];
-  const visited = new Set([startNode]);
-
-  while (queue.length > 0) {
-    const path = queue.shift();
-    const node = path[path.length - 1];
-
-    if (node === endNode) {
-      return path;
+  const best = { [s]: [0, 1, [s]] };
+  const settled = new Set();
+  while (true) {
+    let cur = null;
+    for (const [node, val] of Object.entries(best)) {
+      if (settled.has(node)) continue;
+      if (!cur || val[0] < best[cur][0] || (val[0] === best[cur][0] && (val[1] < best[cur][1] ||
+          (val[1] === best[cur][1] && val[2].join(',') < best[cur][2].join(','))))) cur = node;
     }
-
-    const neighbors = ADJACENCY_MAP[node] || [];
-    for (const neighbor of neighbors) {
-      if (!visited.has(neighbor)) {
-        visited.add(neighbor);
-        queue.push([...path, neighbor]);
-      }
+    if (!cur) break;
+    if (cur === e) return best[cur][2];
+    settled.add(cur);
+    const [cost, hops, path] = best[cur];
+    for (const nb of ADJACENCY_MAP[cur] || []) {
+      if (settled.has(nb)) continue;
+      const cand = [cost + LINK_COST[`${cur}|${nb}`], hops + 1, [...path, nb]];
+      const old = best[nb];
+      if (!old || cand[0] < old[0] || (cand[0] === old[0] && cand[1] < old[1])) best[nb] = cand;
     }
   }
+  return [s, e];
+}
 
-  return [startNode, endNode];
+export function pathCost(nodePath) {
+  let c = 0;
+  for (let i = 0; i < (nodePath || []).length - 1; i++) c += LINK_COST[`${nodePath[i]}|${nodePath[i + 1]}`] || 0;
+  return c;
 }
 
 export function getLinkIdsForPath(nodePath) {

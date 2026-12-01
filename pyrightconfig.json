@@ -1,0 +1,7 @@
+{
+  "extraPaths": [
+    ".venv/lib/python3.14/site-packages",
+    "\\\\wsl.localhost\\Ubuntu\\home\\jayakrishna\\sr-project\\.venv\\lib\\python3.14\\site-packages",
+    "."
+  ]
+}

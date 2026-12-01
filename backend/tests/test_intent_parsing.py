@@ -42,8 +42,12 @@ def test_clab_fallback_parser_without_yaml():
         nodes, links = t._parse_clab_text(text)
     finally:
         builtins.__import__ = real_import
-    assert len(nodes) == 10 and len(links) == 15
+    # The enterprise lab file has 10 routers + 7 hosts, 15 router links + 7 host LAN links.
+    assert len(nodes) == 17 and len(links) == 22
     assert ("R1", "R2") in links
+    routers, router_links, hosts = t.split_routers_hosts(nodes, links)
+    assert len(routers) == 10 and len(router_links) == 15
+    assert hosts["br-b-users"] == "R10" and hosts["inet-host"] == "R1"
 
 
 def _clab_path():

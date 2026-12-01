@@ -316,37 +316,46 @@ export default function Overview() {
       )}
 
       {activeTab === 'model' && (
-        <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-5 space-y-4">
+        <div className="rounded-xl bg-slate-900/60 border border-emerald-500/30 p-5 space-y-4 shadow-xl">
           <div className="flex items-center justify-between pb-3 border-b border-slate-800">
             <div>
-              <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
-                XGBoost Production Model Status
-              </h3>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold text-slate-100 font-['Outfit',sans-serif]">
+                  👑 XGBoost + MLP Hybrid Model Status
+                </span>
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                  PRODUCTION CHAMPION
+                </span>
+              </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                Trained on 1,000,000 traffic telemetry snapshots.
+                Probability-Level Late Fusion: 70% XGBoost + 30% MLP Neural Network.
               </p>
             </div>
             <span className="px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-bold font-mono">
-              STATUS: SERVING
+              STATUS: SERVING (ACTIVE)
             </span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
-              <span className="text-slate-500 text-[11px] block">Accuracy</span>
-              <span className="text-base font-bold text-indigo-300 font-mono">96.69%</span>
+              <span className="text-slate-500 text-[11px] block">Test Accuracy</span>
+              <span className="text-base font-bold text-emerald-300 font-mono">96.83%</span>
+              <span className="text-[10px] text-emerald-400/80 block mt-0.5">Top Cross-Model Score</span>
             </div>
             <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
-              <span className="text-slate-500 text-[11px] block">Macro F1</span>
-              <span className="text-base font-bold text-cyan-300 font-mono">90.87%</span>
+              <span className="text-slate-500 text-[11px] block">Balanced Macro F1</span>
+              <span className="text-base font-bold text-cyan-300 font-mono">97.29%</span>
+              <span className="text-[10px] text-cyan-400/80 block mt-0.5">Harmonic Mean</span>
             </div>
             <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
-              <span className="text-slate-500 text-[11px] block">Dataset Size</span>
-              <span className="text-base font-bold text-slate-200 font-mono">1M Rows</span>
+              <span className="text-slate-500 text-[11px] block">Peak Stress Recall</span>
+              <span className="text-base font-bold text-purple-300 font-mono">96.27%</span>
+              <span className="text-[10px] text-purple-400/80 block mt-0.5">0 False Lows</span>
             </div>
             <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
               <span className="text-slate-500 text-[11px] block">Inference Speed</span>
-              <span className="text-base font-bold text-emerald-300 font-mono">0.12 ms</span>
+              <span className="text-base font-bold text-emerald-300 font-mono">0.045 ms</span>
+              <span className="text-[10px] text-slate-400 block mt-0.5">Real-time Fastpath</span>
             </div>
           </div>
         </div>

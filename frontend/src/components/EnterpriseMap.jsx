@@ -1,0 +1,487 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Globe, Shield, Router, Network, Layers, Server, Database, Users, Laptop, Building2, Cloud,
+  ZoomIn, ZoomOut, Maximize2,
+} from 'lucide-react';
+
+/*
+ * EnterpriseMap - shared NOC topology renderer for the TE-SR enterprise lab.
+ * Same file in frontend/src/components and traffic-generator/src/components.
+ * Live data: GET {apiBase}/isis/topology (link/host state, adjacency, loopbacks) every 15 s.
+ * Mirrors backend ENTERPRISE_* / configs/gen_configs.py (docs/enterprise-design.md).
+ */
+
+const VB = { w: 1200, h: 760 };
+
+// Palette follows the app theme (tailwind noc.*)
+const C = {
+  bg: '#090d16', accent: '#38bdf8', danger: '#f43f5e', warning: '#fbbf24', success: '#34d399',
+  purple: '#a855f7', text: '#e2e8f0', muted: '#94a3b8', dim: '#64748b', line: '#334155',
+};
+export const GROUP_COLOR = {
+  'internet-edge': '#e879f9', core: '#818cf8', 'hq-distribution': '#38bdf8', 'dc-edge': '#34d399', wan: '#fbbf24',
+};
+
+const ZONES = [
+  { id: 'internet', label: 'INTERNET / DMZ', x: 250, y: 18, w: 520, h: 112, color: '#e879f9' },
+  { id: 'core', label: 'CORE', x: 250, y: 150, w: 520, h: 112, color: '#818cf8' },
+  { id: 'hq', label: 'HQ CAMPUS', x: 170, y: 282, w: 650, h: 150, color: '#38bdf8' },
+  { id: 'dc', label: 'DATA CENTER', x: 170, y: 452, w: 650, h: 290, color: '#34d399' },
+  { id: 'wan', label: 'WAN', x: 845, y: 150, w: 335, h: 282, color: '#fbbf24' },
+  { id: 'branch', label: 'BRANCHES', x: 845, y: 452, w: 335, h: 290, color: '#fb923c' },
+];
+
+const NODES = [
+  { id: 'R1', role: 'Internet Edge', group: 'internet-edge', icon: Shield, x: 600, y: 74, label: 'right', loopback: '10.0.0.1' },
+  { id: 'R2', role: 'Core-1 (HQ)', group: 'core', icon: Router, x: 600, y: 206, label: 'left', loopback: '10.0.0.2' },
+  { id: 'R3', role: 'HQ Distribution A', group: 'hq-distribution', icon: Layers, x: 470, y: 350, label: 'left', loopback: '10.0.0.3' },
+  { id: 'R4', role: 'HQ Distribution B', group: 'hq-distribution', icon: Layers, x: 730, y: 350, label: 'right', loopback: '10.0.0.4' },
+  { id: 'R6', role: 'DC Edge A', group: 'dc-edge', icon: Network, x: 470, y: 520, label: 'left', loopback: '10.0.0.6' },
+  { id: 'R5', role: 'DC Edge B', group: 'dc-edge', icon: Network, x: 730, y: 520, label: 'right', loopback: '10.0.0.5' },
+  { id: 'R7', role: 'Core-2 (DC)', group: 'core', icon: Router, x: 600, y: 668, label: 'left', badgeBelow: true, loopback: '10.0.0.7' },
+  { id: 'R8', role: 'WAN Aggregation', group: 'wan', icon: Cloud, x: 1000, y: 272, label: 'right', loopback: '10.0.0.8' },
+  { id: 'R9', role: 'Branch-A', group: 'wan', icon: Building2, x: 935, y: 520, label: 'left', loopback: '10.0.0.9' },
+  { id: 'R10', role: 'Branch-B', group: 'wan', icon: Building2, x: 1095, y: 520, label: 'right', loopback: '10.0.0.10' },
+];
+
+const HOSTS = [
+  { id: 'inet-host', label: 'Internet', router: 'R1', ip: '198.51.100.10', subnet: '198.51.100.0/24', icon: Globe, x: 440, y: 74 },
+  { id: 'hq-users-a', label: 'HQ users A', router: 'R3', ip: '10.10.1.10', subnet: '10.10.1.0/24', icon: Users, x: 255, y: 350 },
+  { id: 'hq-users-b', label: 'HQ users B', router: 'R4', ip: '10.10.2.10', subnet: '10.10.2.0/24', icon: Users, x: 600, y: 404 },
+  { id: 'dc-srv-a', label: 'App servers', router: 'R6', ip: '10.20.1.10', subnet: '10.20.1.0/24', icon: Server, x: 255, y: 520 },
+  { id: 'dc-srv-b', label: 'DB servers', router: 'R5', ip: '10.20.2.10', subnet: '10.20.2.0/24', icon: Database, x: 600, y: 574 },
+  { id: 'br-a-users', label: 'Branch-A users', router: 'R9', ip: '10.10.11.10', subnet: '10.10.11.0/24', icon: Laptop, x: 935, y: 672 },
+  { id: 'br-b-users', label: 'Branch-B users', router: 'R10', ip: '10.10.12.10', subnet: '10.10.12.0/24', icon: Laptop, x: 1095, y: 672 },
+];
+
+// type -> stroke style; width from capacity
+const LINK_STYLE = {
+  'edge-uplink': { color: '#a5b4fc', dash: null, label: 'Edge uplink' },
+  'distribution-uplink': { color: '#7dd3fc', dash: null, label: 'Distribution uplink' },
+  'core-wan': { color: '#a5b4fc', dash: null, label: 'Core ↔ WAN' },
+  'dc-uplink': { color: '#6ee7b7', dash: null, label: 'DC uplink' },
+  dci: { color: '#2dd4bf', dash: '14 4', label: 'DC interconnect' },
+  'campus-cross': { color: '#7dd3fc', dash: null, label: 'Campus cross-link' },
+  'dc-cross': { color: '#6ee7b7', dash: null, label: 'DC cross-link' },
+  'wan-mpls': { color: '#fbbf24', dash: '10 6', label: 'MPLS WAN' },
+  'wan-vpn': { color: '#c084fc', dash: '1 7', label: 'Internet VPN (backup)' },
+  'branch-metro': { color: '#fb923c', dash: '12 5 2 5', label: 'Metro (backup)' },
+};
+
+const LINKS = [
+  { id: 'L1', source: 'R1', target: 'R2', cost: 10, type: 'edge-uplink', capacity: 1000, si: 'eth1', ti: 'eth1' },
+  { id: 'L2', source: 'R2', target: 'R3', cost: 10, type: 'distribution-uplink', capacity: 1000, si: 'eth2', ti: 'eth1' },
+  { id: 'L3', source: 'R3', target: 'R6', cost: 20, type: 'dci', capacity: 1000, si: 'eth2', ti: 'eth1' },
+  { id: 'L4', source: 'R6', target: 'R7', cost: 10, type: 'dc-uplink', capacity: 1000, si: 'eth2', ti: 'eth1', labelT: 0.74 },
+  { id: 'L5', source: 'R2', target: 'R4', cost: 10, type: 'distribution-uplink', capacity: 1000, si: 'eth3', ti: 'eth1' },
+  { id: 'L6', source: 'R4', target: 'R5', cost: 20, type: 'dci', capacity: 1000, si: 'eth2', ti: 'eth1' },
+  { id: 'L7', source: 'R5', target: 'R7', cost: 10, type: 'dc-uplink', capacity: 1000, si: 'eth2', ti: 'eth2', labelT: 0.74 },
+  { id: 'L8', source: 'R2', target: 'R8', cost: 10, type: 'core-wan', capacity: 1000, si: 'eth4', ti: 'eth1', bend: -40 },
+  { id: 'L9', source: 'R8', target: 'R9', cost: 100, type: 'wan-mpls', capacity: 100, si: 'eth2', ti: 'eth1' },
+  { id: 'L10', source: 'R9', target: 'R7', cost: 150, type: 'wan-vpn', capacity: 50, si: 'eth2', ti: 'eth3', bend: -60, labelT: 0.4 },
+  { id: 'L11', source: 'R8', target: 'R10', cost: 100, type: 'wan-mpls', capacity: 100, si: 'eth3', ti: 'eth1' },
+  { id: 'L12', source: 'R10', target: 'R7', cost: 150, type: 'wan-vpn', capacity: 50, si: 'eth2', ti: 'eth4', bend: -110, labelT: 0.62 },
+  { id: 'L13', source: 'R3', target: 'R4', cost: 10, type: 'campus-cross', capacity: 1000, si: 'eth3', ti: 'eth3' },
+  { id: 'L14', source: 'R5', target: 'R6', cost: 10, type: 'dc-cross', capacity: 1000, si: 'eth3', ti: 'eth3' },
+  { id: 'L15', source: 'R9', target: 'R10', cost: 250, type: 'branch-metro', capacity: 50, si: 'eth3', ti: 'eth3' },
+];
+
+const nodeById = Object.fromEntries(NODES.map(n => [n.id, n]));
+const hostById = Object.fromEntries(HOSTS.map(h => [h.id, h]));
+const widthFor = (cap) => (cap >= 1000 ? 3.6 : cap >= 100 ? 2.6 : 1.9);
+
+// Quadratic curve between two points; bend = perpendicular offset of the control point
+function geometry(a, b, bend = 0, t = 0.5) {
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+  const cx = mx + (-dy / len) * bend, cy = my + (dx / len) * bend;
+  const d = bend ? `M${a.x},${a.y} Q${cx},${cy} ${b.x},${b.y}` : `M${a.x},${a.y} L${b.x},${b.y}`;
+  // label point at parameter t on the curve
+  const u = 1 - t;
+  const lx = u * u * a.x + 2 * u * t * cx + t * t * b.x;
+  const ly = u * u * a.y + 2 * u * t * cy + t * t * b.y;
+  return { d, lx, ly };
+}
+function directedPath(link, from) {
+  const a = nodeById[link.source], b = nodeById[link.target];
+  return from === link.source ? geometry(a, b, link.bend || 0).d : geometry(b, a, -(link.bend || 0)).d;
+}
+const linkBetween = (u, v) => LINKS.find(l => (l.source === u && l.target === v) || (l.source === v && l.target === u));
+
+function NodeGlyph({ Icon, color, size = 22 }) {
+  return <Icon x={-size / 2} y={-size / 2} width={size} height={size} color={color} strokeWidth={1.8} />;
+}
+
+export default function EnterpriseMap({
+  activePath = [], altPath = [], showAlt = false, source = '', destination = '',
+  isLive = false, throughputMbps = 0, utilizationPct = 0, prediction = 'LOW',
+  bottleneckLinkId = null, congested = false, validNext = [],
+  apiBase = '/api', onNodeClick, onLinkClick, onHostClick, className = '', showBadge = true,
+}) {
+  const [live, setLive] = useState({ links: {}, hosts: {}, profiles: {}, ok: false });
+  const [view, setView] = useState({ x: 0, y: 0, w: VB.w, h: VB.h });
+  const [hover, setHover] = useState(null);
+  const svgRef = useRef(null);
+  const drag = useRef(null);
+
+  // ---- live state from the backend ----
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      try {
+        const r = await fetch(`${apiBase}/isis/topology`);
+        if (!r.ok) return;
+        const d = await r.json();
+        if (!alive) return;
+        setLive({
+          links: Object.fromEntries((d.links || []).map(l => [l.id, l.state])),
+          hosts: Object.fromEntries((d.hosts || []).map(h => [h.id, h.state])),
+          profiles: Object.fromEntries((d.nodes || []).map(n => [n.id, n.profile || {}])),
+          ok: true,
+        });
+      } catch (e) { /* keep last state */ }
+    };
+    load();
+    const id = setInterval(load, 15000);
+    return () => { alive = false; clearInterval(id); };
+  }, [apiBase]);
+
+  // ---- zoom / pan ----
+  const toSvg = useCallback((evt) => {
+    const svg = svgRef.current;
+    const r = svg.getBoundingClientRect();
+    return { x: view.x + ((evt.clientX - r.left) / r.width) * view.w, y: view.y + ((evt.clientY - r.top) / r.height) * view.h };
+  }, [view]);
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return undefined;
+    const onWheel = (e) => {
+      e.preventDefault();
+      const r = svg.getBoundingClientRect();
+      setView(v => {
+        const k = e.deltaY > 0 ? 1.12 : 1 / 1.12;
+        const w = Math.min(VB.w * 1.6, Math.max(VB.w / 4, v.w * k));
+        const h = w * (VB.h / VB.w);
+        const px = v.x + ((e.clientX - r.left) / r.width) * v.w;
+        const py = v.y + ((e.clientY - r.top) / r.height) * v.h;
+        return { x: px - (px - v.x) * (w / v.w), y: py - (py - v.y) * (h / v.h), w, h };
+      });
+    };
+    svg.addEventListener('wheel', onWheel, { passive: false });
+    return () => svg.removeEventListener('wheel', onWheel);
+  }, []);
+  const zoom = (k) => setView(v => {
+    const w = Math.min(VB.w * 1.6, Math.max(VB.w / 4, v.w * k)), h = w * (VB.h / VB.w);
+    return { x: v.x + (v.w - w) / 2, y: v.y + (v.h - h) / 2, w, h };
+  });
+  const fit = () => setView({ x: 0, y: 0, w: VB.w, h: VB.h });
+  const onDown = (e) => { if (e.button === 0) drag.current = { sx: e.clientX, sy: e.clientY, v: view }; };
+  const onMove = (e) => {
+    if (!drag.current) return;
+    const r = svgRef.current.getBoundingClientRect();
+    const { sx, sy, v } = drag.current;
+    setView({ ...v, x: v.x - ((e.clientX - sx) / r.width) * v.w, y: v.y - ((e.clientY - sy) / r.height) * v.h });
+  };
+  const onUp = () => { drag.current = null; };
+
+  // ---- path state ----
+  const routerPath = useMemo(() => (activePath || []).filter(p => nodeById[p]), [activePath]);
+  const activeLinks = useMemo(() => {
+    const out = [];
+    for (let i = 0; i < routerPath.length - 1; i++) {
+      const l = linkBetween(routerPath[i], routerPath[i + 1]);
+      if (l) out.push({ link: l, from: routerPath[i] });
+    }
+    return out;
+  }, [routerPath]);
+  const activeIds = new Set(activeLinks.map(a => a.link.id));
+  const altIds = useMemo(() => {
+    const s = new Set();
+    if (!showAlt) return s;
+    for (let i = 0; i < (altPath || []).length - 1; i++) {
+      const l = linkBetween(altPath[i], altPath[i + 1]);
+      if (l) s.add(l.id);
+    }
+    return s;
+  }, [altPath, showAlt]);
+  const hasPath = routerPath.length >= 2;
+  const pathColor = isLive ? (prediction === 'HIGH' ? C.danger : prediction === 'MEDIUM' ? C.warning : C.accent) : C.accent;
+  const srcHost = hostById[source], dstHost = hostById[destination];
+  const onPathNode = (id) => routerPath.includes(id);
+
+  // particles: density/speed scale with throughput
+  const tput = Math.max(0, Number(throughputMbps) || 0);
+  const particleCount = isLive ? Math.min(4, 1 + Math.floor(tput / 120)) : 0;
+  const particleDur = Math.max(0.7, 2.6 - tput / 350);
+
+  const segments = useMemo(() => {
+    const seg = [];
+    if (srcHost && routerPath[0] === srcHost.router) {
+      const r = nodeById[srcHost.router];
+      seg.push({ id: `hs-${srcHost.id}`, d: `M${srcHost.x},${srcHost.y} L${r.x},${r.y}` });
+    }
+    activeLinks.forEach(({ link, from }) => seg.push({ id: link.id, d: directedPath(link, from) }));
+    if (dstHost && routerPath[routerPath.length - 1] === dstHost.router) {
+      const r = nodeById[dstHost.router];
+      seg.push({ id: `hd-${dstHost.id}`, d: `M${r.x},${r.y} L${dstHost.x},${dstHost.y}` });
+    }
+    return seg;
+  }, [activeLinks, srcHost, dstHost, routerPath]);
+
+  // ---- tooltip content ----
+  const tip = useMemo(() => {
+    if (!hover) return null;
+    if (hover.kind === 'node') {
+      const n = nodeById[hover.id];
+      const prof = live.profiles[n.id] || {};
+      const adj = LINKS.filter(l => l.source === n.id || l.target === n.id).map(l => ({
+        id: l.id, intf: l.source === n.id ? l.si : l.ti, peer: l.source === n.id ? l.target : l.source,
+        state: live.links[l.id] || 'UNKNOWN',
+      }));
+      const lan = HOSTS.find(h => h.router === n.id);
+      return {
+        x: n.x, y: n.y, title: `${n.id} · ${n.role}`, color: GROUP_COLOR[n.group],
+        rows: [
+          ['Loopback', `${n.loopback}/32`], ['IS-IS NET', prof.net || `49.0001.0000.0000.${String(n.id.slice(1)).padStart(4, '0')}.00`],
+          ['Site', prof.site || '—'], ...(lan ? [['LAN', `${lan.subnet} (${lan.id})`]] : []),
+          ...(isLive && onPathNode(n.id) ? [['Live utilization', `${Number(utilizationPct).toFixed(1)}% · ${tput.toFixed(0)} Mb/s`]] : []),
+        ],
+        adj,
+      };
+    }
+    if (hover.kind === 'host') {
+      const h = hostById[hover.id];
+      return {
+        x: h.x, y: h.y, title: `${h.id} · ${h.label}`, color: C.warning,
+        rows: [['IP', h.ip], ['Subnet', h.subnet], ['Gateway', `${h.router} (${h.subnet.replace('0/24', '1')})`],
+          ['Container', live.hosts[h.id] || (live.ok ? 'NOT DEPLOYED' : '—')]],
+      };
+    }
+    const l = LINKS.find(x => x.id === hover.id);
+    const g = geometry(nodeById[l.source], nodeById[l.target], l.bend || 0);
+    return {
+      x: g.lx, y: g.ly, title: `${l.id} · ${LINK_STYLE[l.type].label}`, color: LINK_STYLE[l.type].color,
+      rows: [['Endpoints', `${l.source}:${l.si} ↔ ${l.target}:${l.ti}`], ['IS-IS metric', String(l.cost)],
+        ['Capacity', `${l.capacity} Mb/s`], ['State', live.links[l.id] || 'UNKNOWN'],
+        ...(isLive && activeIds.has(l.id) ? [['Live utilization', `${Number(utilizationPct).toFixed(1)}% · ${tput.toFixed(0)} Mb/s`]] : [])],
+    };
+  }, [hover, live, isLive, utilizationPct, tput]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const tipStyle = tip ? (() => {
+    const px = ((tip.x - view.x) / view.w) * 100, py = ((tip.y - view.y) / view.h) * 100;
+    return { left: `${Math.min(78, Math.max(1, px + 2))}%`, top: `${Math.min(70, Math.max(1, py + 3))}%` };
+  })() : null;
+
+  return (
+    <div className={`relative w-full rounded-2xl overflow-hidden border border-slate-800/80 ${className}`}
+         style={{ background: 'radial-gradient(1200px 600px at 50% 0%, #101a2e 0%, #090d16 60%)' }}>
+      <svg ref={svgRef} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} className="w-full h-auto block select-none"
+           style={{ cursor: drag.current ? 'grabbing' : 'grab', aspectRatio: `${VB.w} / ${VB.h}` }}
+           onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={() => { onUp(); setHover(null); }}>
+        <defs>
+          <pattern id="em-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+            <path d="M24 0 L0 0 0 24" fill="none" stroke="#1e293b" strokeWidth="0.5" opacity="0.45" />
+          </pattern>
+          <filter id="em-glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="5" result="b" />
+            <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+          <filter id="em-soft" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="2.2" />
+          </filter>
+          <radialGradient id="em-node" cx="50%" cy="35%" r="70%">
+            <stop offset="0%" stopColor="#1e293b" />
+            <stop offset="100%" stopColor="#0b1220" />
+          </radialGradient>
+        </defs>
+        <rect x={-VB.w} y={-VB.h} width={VB.w * 3} height={VB.h * 3} fill="url(#em-grid)" />
+
+        {/* Zones */}
+        {ZONES.map(z => (
+          <g key={z.id}>
+            <rect x={z.x} y={z.y} width={z.w} height={z.h} rx="16" fill={z.color} fillOpacity="0.045"
+                  stroke={z.color} strokeOpacity="0.28" strokeWidth="1" strokeDasharray="2 6" />
+            <text x={z.x + 14} y={z.y + z.h - 12} fill={z.color} fillOpacity="0.85" fontSize="11" fontWeight="700"
+                  letterSpacing="2.5" fontFamily="ui-monospace, monospace">{z.label}</text>
+          </g>
+        ))}
+
+        {/* Host LAN drops */}
+        {HOSTS.map(h => {
+          const r = nodeById[h.router];
+          const onFlow = (srcHost && srcHost.id === h.id) || (dstHost && dstHost.id === h.id);
+          return <line key={`hl-${h.id}`} x1={h.x} y1={h.y} x2={r.x} y2={r.y} stroke={onFlow ? pathColor : '#475569'}
+                       strokeWidth={onFlow ? 2.4 : 1.2} strokeDasharray={onFlow ? null : '2 4'} opacity={hasPath && !onFlow ? 0.35 : 0.8} />;
+        })}
+
+        {/* Links */}
+        {LINKS.map(l => {
+          const st = LINK_STYLE[l.type];
+          const a = nodeById[l.source], b = nodeById[l.target];
+          const g = geometry(a, b, l.bend || 0, l.labelT || 0.5);
+          const state = live.links[l.id];
+          const down = state === 'DOWN';
+          const isAct = activeIds.has(l.id);
+          const isAlt = altIds.has(l.id);
+          const isBott = congested && l.id === bottleneckLinkId;
+          const w = widthFor(l.capacity);
+          const stroke = down ? C.danger : isBott ? C.danger : isAct ? pathColor : isAlt ? C.purple : st.color;
+          const op = down ? 1 : hasPath ? (isAct || isAlt ? 1 : 0.4) : 0.8;
+          return (
+            <g key={l.id} className="cursor-pointer"
+               onClick={(e) => { e.stopPropagation(); onLinkClick && onLinkClick(l); }}
+               onMouseEnter={() => setHover({ kind: 'link', id: l.id })} onMouseLeave={() => setHover(null)}>
+              <path d={g.d} stroke="transparent" strokeWidth="18" fill="none" />
+              {(isAct || isAlt) && <path d={g.d} stroke={stroke} strokeWidth={w + 7} fill="none" opacity="0.25" filter="url(#em-soft)" />}
+              <path d={g.d} fill="none" stroke={stroke} strokeWidth={isAct ? w + 1.6 : w}
+                    strokeDasharray={isAlt ? '8 6' : down ? '6 5' : st.dash || undefined} strokeLinecap="round" opacity={op}>
+                {down && <animate attributeName="opacity" values="1;0.25;1" dur="1.2s" repeatCount="indefinite" />}
+              </path>
+              {/* metric pill */}
+              <g transform={`translate(${g.lx}, ${g.ly})`} opacity={hasPath && !isAct && !isAlt && !down ? 0.7 : 1}>
+                <rect x="-24" y="-9" width="48" height="18" rx="9" fill="#0b1220" stroke={down ? C.danger : isAct ? pathColor : '#334155'} strokeWidth="1" />
+                <text y="3.5" textAnchor="middle" fontSize="9.5" fontFamily="ui-monospace, monospace"
+                      fill={down ? '#fda4af' : isAct ? '#e0f2fe' : C.muted}>{down ? `${l.id} DOWN` : `${l.id}·${l.cost}`}</text>
+              </g>
+            </g>
+          );
+        })}
+
+        {/* Traffic particles along the active path, in the direction of traffic */}
+        {particleCount > 0 && segments.map(sg => (
+          <g key={`p-${sg.id}`}>
+            <path d={sg.d} fill="none" stroke={pathColor} strokeWidth="2" strokeDasharray="4 14" opacity="0.9">
+              <animate attributeName="stroke-dashoffset" from="36" to="0" dur={`${particleDur / 2}s`} repeatCount="indefinite" />
+            </path>
+            {Array.from({ length: particleCount }).map((_, i) => (
+              <circle key={i} r="4.2" fill="#f0f9ff" filter="url(#em-glow)">
+                <animateMotion dur={`${particleDur}s`} repeatCount="indefinite" path={sg.d} begin={`${(i * particleDur) / particleCount}s`} />
+              </circle>
+            ))}
+          </g>
+        ))}
+
+        {/* Hosts */}
+        {HOSTS.map(h => {
+          const isSrc = source === h.id, isDst = destination === h.id;
+          const state = live.hosts[h.id];
+          const up = state === 'RUNNING' || !live.ok;
+          const col = isSrc ? C.success : isDst ? C.purple : up ? '#fcd34d' : '#475569';
+          const dimmed = hasPath && !isSrc && !isDst;
+          return (
+            <g key={`h-${h.id}`} transform={`translate(${h.x}, ${h.y})`} className="cursor-pointer" opacity={dimmed ? 0.75 : 1}
+               onClick={(e) => { e.stopPropagation(); (onHostClick || onNodeClick) && (onHostClick || onNodeClick)(h.id); }}
+               onMouseEnter={() => setHover({ kind: 'host', id: h.id })} onMouseLeave={() => setHover(null)}>
+              {(isSrc || isDst) && <rect x="-66" y="-22" width="132" height="44" rx="12" fill={col} opacity="0.18" filter="url(#em-soft)" />}
+              <rect x="-62" y="-19" width="124" height="38" rx="10" fill="#0b1220" stroke={col} strokeWidth={isSrc || isDst ? 2 : 1}
+                    strokeDasharray={up ? null : '3 3'} />
+              <g transform="translate(-44, 0)"><NodeGlyph Icon={h.icon} color={col} size={18} /></g>
+              <text x="-30" y="-3" fill={col} fontSize="10.5" fontWeight="700" fontFamily="Inter, system-ui, sans-serif">{h.label}</text>
+              <text x="-30" y="10" fill={C.muted} fontSize="9" fontFamily="ui-monospace, monospace">{h.ip}{up ? '' : ' · down'}</text>
+              {(isSrc || isDst) && (
+                <g transform="translate(0, -28)">
+                  <rect x="-24" y="-8" width="48" height="15" rx="7" fill={col} />
+                  <text y="3.5" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#0b1220" fontFamily="ui-monospace, monospace">{isSrc ? 'SOURCE' : 'DEST'}</text>
+                </g>
+              )}
+            </g>
+          );
+        })}
+
+        {/* Routers */}
+        {NODES.map(n => {
+          const col = GROUP_COLOR[n.group];
+          const isSrc = source === n.id, isDst = destination === n.id;
+          const onP = onPathNode(n.id);
+          const isNext = validNext.includes(n.id) && !onP;
+          const ring = isSrc ? C.success : isDst ? C.purple : onP ? pathColor : col;
+          const dimmed = hasPath && !onP && !isSrc && !isDst && !isNext;
+          const side = n.label || 'below';
+          const anchor = side === 'right' ? 'start' : side === 'left' ? 'end' : 'middle';
+          const lt = side === 'right' ? 'translate(36, -4)' : side === 'left' ? 'translate(-36, -4)' : 'translate(0, 42)';
+          return (
+            <g key={n.id} transform={`translate(${n.x}, ${n.y})`} className="cursor-pointer" opacity={dimmed ? 0.72 : 1}
+               onClick={(e) => { e.stopPropagation(); onNodeClick && onNodeClick(n.id); }}
+               onMouseEnter={() => setHover({ kind: 'node', id: n.id })} onMouseLeave={() => setHover(null)}>
+              {(onP || isSrc || isDst) && <circle r="34" fill={ring} opacity="0.22" filter="url(#em-soft)">
+                {isLive && <animate attributeName="r" values="30;37;30" dur="2.4s" repeatCount="indefinite" />}
+              </circle>}
+              <circle r="26" fill="url(#em-node)" stroke={ring} strokeWidth={onP || isSrc || isDst ? 2.6 : 1.6}
+                      strokeDasharray={isNext ? '4 3' : null} />
+              <circle r="21" fill="none" stroke={col} strokeOpacity="0.25" strokeWidth="1" />
+              <NodeGlyph Icon={n.icon} color={col} size={22} />
+              <g transform={lt}>
+                <text textAnchor={anchor} fill={C.text} fontSize="13" fontWeight="800"
+                      fontFamily="Inter, system-ui, sans-serif">{n.id}</text>
+                <text y="14" textAnchor={anchor} fill={col} fontSize="10" fontWeight="600"
+                      fontFamily="Inter, system-ui, sans-serif">{n.role}</text>
+              </g>
+              {(isSrc || isDst) && (
+                <g transform={n.badgeBelow ? 'translate(0, 40)' : 'translate(0, -38)'}>
+                  <rect x="-26" y="-8" width="52" height="15" rx="7" fill={isSrc ? C.success : C.purple} />
+                  <text y="3.5" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#0b1220" fontFamily="ui-monospace, monospace">
+                    {isSrc ? 'SOURCE' : 'DEST'}
+                  </text>
+                </g>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+
+      {/* Zoom controls */}
+      <div className="absolute top-3 right-3 flex flex-col gap-1.5">
+        {[[ZoomIn, () => zoom(1 / 1.25), 'Zoom in'], [ZoomOut, () => zoom(1.25), 'Zoom out'], [Maximize2, fit, 'Fit to screen']].map(([I, fn, t]) => (
+          <button key={t} title={t} onClick={fn}
+                  className="w-8 h-8 rounded-lg bg-slate-900/90 border border-slate-700 text-slate-300 hover:text-white hover:border-sky-500 flex items-center justify-center">
+            <I className="w-4 h-4" />
+          </button>
+        ))}
+      </div>
+
+      {/* Legend */}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-4 py-2.5 border-t border-slate-800/80 bg-slate-950/70 text-[10.5px] text-slate-300">
+        <span className="font-bold text-slate-500 uppercase tracking-wider text-[9.5px]">Legend</span>
+        {Object.entries(GROUP_COLOR).map(([g, c]) => (
+          <span key={g} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full" style={{ background: c }} />{g}</span>
+        ))}
+        <span className="w-px h-4 bg-slate-700" />
+        {[['Core / uplink 1G', '#a5b4fc', null, 3.6], ['DC interconnect', '#2dd4bf', '14 4', 3.6], ['MPLS WAN 100M', '#fbbf24', '10 6', 2.6], ['Internet VPN 50M', '#c084fc', '1 7', 1.9], ['Metro 50M', '#fb923c', '12 5 2 5', 1.9]].map(([t, c, d, w]) => (
+          <span key={t} className="flex items-center gap-1.5">
+            <svg width="34" height="8"><line x1="2" y1="4" x2="32" y2="4" stroke={c} strokeWidth={w} strokeDasharray={d || undefined} strokeLinecap="round" /></svg>{t}
+          </span>
+        ))}
+        <span className="w-px h-4 bg-slate-700" />
+        <span className="text-slate-500">pill = link · IS-IS metric · red pulse = link down · scroll to zoom · drag to pan</span>
+      </div>
+
+      {/* Live badge */}
+      {showBadge && <div className="absolute top-3 left-3 flex items-center gap-2 rounded-lg bg-slate-950/85 border border-slate-800 px-2.5 py-1.5 text-[10px] font-mono">
+        <span className={`w-2 h-2 rounded-full ${live.ok ? 'bg-emerald-400' : 'bg-slate-500'} ${isLive ? 'animate-pulse' : ''}`} />
+        <span className="text-slate-300">{live.ok ? 'IS-IS live' : 'connecting…'}</span>
+        {isLive && <span className="text-sky-300">· {tput.toFixed(0)} Mb/s flowing</span>}
+      </div>}
+
+      {/* Tooltip */}
+      {tip && (
+        <div className="absolute z-30 pointer-events-none min-w-[220px] max-w-[300px] rounded-xl bg-slate-950/95 border shadow-2xl px-3 py-2.5 text-[11px] text-slate-200"
+             style={{ ...tipStyle, borderColor: tip.color }}>
+          <div className="font-bold mb-1.5" style={{ color: tip.color }}>{tip.title}</div>
+          {tip.rows.map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-3"><span className="text-slate-500">{k}</span><span className="font-mono text-right">{v}</span></div>
+          ))}
+          {tip.adj && (
+            <div className="mt-1.5 pt-1.5 border-t border-slate-800 space-y-0.5">
+              {tip.adj.map(a => (
+                <div key={a.id} className="flex justify-between gap-3 font-mono">
+                  <span className="text-slate-400">{a.intf} → {a.peer}</span>
+                  <span className={a.state === 'UP' ? 'text-emerald-400' : a.state === 'DOWN' ? 'text-rose-400' : 'text-slate-500'}>{a.id} {a.state}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

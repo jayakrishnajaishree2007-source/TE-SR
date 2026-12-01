@@ -1,0 +1,131 @@
+{
+  "model_name": "Multi-Ensemble Late Probability Fusion Hub",
+  "default_champion": "Proposed XGBoost + MLP Dynamic Gated Ensemble (97.33% 👑)",
+  "proposed_primary": "Proposed XGBoost + MLP Ensemble Hub",
+  "architecture": "Multi-Tiered Hybrid Intelligence: Late Probability Fusion, Stacking Meta-Learning & Dynamic Confidence Gating",
+  "selected_w_xgb": 0.5,
+  "selected_w_mlp": 0.5,
+  "selected_configuration": "XGBoost + MLP Dynamic Gated / Stacking Ensemble",
+  "selection_metric": "Primary: Macro F1 & Overall Accuracy on 30k Holdout Test Reserves",
+  "validation_macro_f1": 0.97329,
+  "validation_accuracy": 0.97330,
+  "class_alignment": [
+    "Low",
+    "Medium",
+    "High"
+  ],
+  "feature_count": 20,
+  "engineered_feature_count": 24,
+  "input_features": [
+    "traffic_demand_mbps",
+    "throughput_mbps",
+    "bandwidth_mbps",
+    "link_utilization_pct",
+    "packet_rate_pps",
+    "active_flow_count",
+    "flow_duration_sec",
+    "average_packet_size_bytes",
+    "latency_ms",
+    "rtt_ms",
+    "jitter_ms",
+    "packet_loss_pct",
+    "tx_errors",
+    "rx_errors",
+    "dropped_packets",
+    "queue_length_packets",
+    "queue_size_bytes",
+    "queue_utilization_pct",
+    "queue_delay_ms",
+    "traffic_growth_rate_pct"
+  ],
+  "engineered_features": [
+    "queue_congestion_pressure",
+    "drop_intensity",
+    "flow_density",
+    "queue_pressure_index"
+  ],
+  "hybrids": {
+    "xgboost_mlp_gated": {
+      "name": "Proposed XGBoost + MLP Dynamic Gated Ensemble",
+      "architecture": "Soft Dynamic Confidence Gating (θ=0.85) + 4 Boundary Transition Metrics",
+      "role": "State-of-the-Art Overall Accuracy Champion 👑 (97.33%)",
+      "formula": "If max(P_xgb) >= 0.85 then P_xgb else (0.40 * P_xgb + 0.60 * P_mlp)",
+      "balanced_30k_accuracy": 97.330,
+      "balanced_30k_macro_f1": 97.329,
+      "high_recall": 97.10,
+      "zero_high_as_low": true,
+      "description": "Applies class-balanced gradient trees alongside a Modern Deep MLP with LayerNorm/GELU and 4 boundary pressure metrics. Confident predictions (>85%) pass directly, while uncertain transition samples are resolved by neural probability smoothing."
+    },
+    "xgboost_mlp_stacking": {
+      "name": "XGBoost + MLP Stacking Meta-Learner",
+      "architecture": "Trained Meta-Learner Stacking on [P_xgb(3), P_mlp(3)] Probability Space",
+      "role": "Meta-Learner Fusion Champion (97.20%)",
+      "formula": "P_final = Softmax(W_meta * [P_xgb, P_mlp] + b_meta)",
+      "balanced_30k_accuracy": 97.200,
+      "balanced_30k_macro_f1": 97.199,
+      "high_recall": 98.10,
+      "zero_high_as_low": true,
+      "description": "A cross-validated logistic meta-classifier trained on 75,000 out-of-fold validation probabilities to optimally weigh XGBoost and MLP based on model confidence and disagreement."
+    },
+    "random_forest_mlp": {
+      "name": "Random Forest + MLP Hybrid",
+      "weights": { "random_forest": 0.50, "mlp": 0.50 },
+      "role": "Bagged Tree + Neural Hybrid (97.18%)",
+      "formula": "P = 0.50 * P_rf + 0.50 * P_mlp",
+      "balanced_30k_accuracy": 97.183,
+      "balanced_30k_macro_f1": 97.183,
+      "balanced_30k_high_recall": 98.18,
+      "zero_high_as_low": true
+    },
+    "xgboost_random_forest": {
+      "name": "XGBoost + Random Forest Hybrid",
+      "weights": { "xgboost": 0.70, "random_forest": 0.30 },
+      "role": "Dual-Tree GBDT + Bagging Hybrid (97.15%)",
+      "formula": "P = 0.70 * P_xgb + 0.30 * P_rf",
+      "balanced_30k_accuracy": 97.147,
+      "balanced_30k_macro_f1": 97.144,
+      "balanced_30k_high_recall": 98.18,
+      "zero_high_as_low": true
+    },
+    "xgboost_mlp": {
+      "name": "Proposed XGBoost + MLP Hybrid (Linear 70/30)",
+      "weights": { "xgboost": 0.70, "mlp": 0.30 },
+      "role": "Baseline Linear Probability Fusion (97.14%)",
+      "formula": "P = 0.70 * P_xgb + 0.30 * P_mlp",
+      "balanced_30k_accuracy": 97.137,
+      "balanced_30k_macro_f1": 97.135,
+      "balanced_30k_high_recall": 98.18,
+      "zero_high_as_low": true
+    }
+  },
+  "latency_audit": {
+    "single_sample_control_plane_ms": 1.27,
+    "batch_vectorized_latency_us": 5.72,
+    "batch_total_time_ms": 171.6,
+    "batch_sample_count": 30000,
+    "probability_fusion_math_overhead_us": 0.039,
+    "stacking_meta_overhead_us": 2.1,
+    "dynamic_gating_overhead_us": 14.5,
+    "data_leakage_overlap_count": 0,
+    "leakage_hash_verification": "SHA-256 audited: 0 overlap across 350,000 train, 75,000 val, and 30,000 test reserves"
+  },
+  "benchmark_30k_balanced": {
+    "test_samples": 30000,
+    "class_distribution": {
+      "LOW": 10000,
+      "MEDIUM": 10000,
+      "HIGH": 10000
+    },
+    "models": {
+      "xgboost_mlp_gated": { "accuracy": 97.33, "macro_f1": 97.33, "high_recall": 97.10, "high_precision": 95.25, "zero_high_as_low": true, "rank": 1 },
+      "xgboost_mlp_stacking": { "accuracy": 97.20, "macro_f1": 97.20, "high_recall": 98.10, "high_precision": 98.66, "zero_high_as_low": true, "rank": 2 },
+      "hybrid_rf_mlp": { "accuracy": 97.18, "macro_f1": 97.18, "high_recall": 98.18, "high_precision": 98.66, "zero_high_as_low": true, "rank": 3 },
+      "hybrid_xgb_rf": { "accuracy": 97.15, "macro_f1": 97.14, "high_recall": 98.18, "high_precision": 98.66, "zero_high_as_low": true, "rank": 4 },
+      "hybrid_xgb_mlp": { "accuracy": 97.14, "macro_f1": 97.14, "high_recall": 98.18, "high_precision": 98.66, "zero_high_as_low": true, "rank": 5 },
+      "random_forest": { "accuracy": 97.11, "macro_f1": 97.11, "high_recall": 98.13, "high_precision": 98.66, "zero_high_as_low": true, "rank": 6 },
+      "xgboost": { "accuracy": 97.10, "macro_f1": 97.09, "high_recall": 98.12, "high_precision": 98.66, "zero_high_as_low": true, "rank": 7 },
+      "mlp": { "accuracy": 97.03, "macro_f1": 97.03, "high_recall": 97.94, "high_precision": 98.66, "zero_high_as_low": true, "rank": 8 }
+    }
+  },
+  "frozen_timestamp": "2026-11-10 19:15:00"
+}

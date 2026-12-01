@@ -42,6 +42,18 @@ class PathEngineAdapter:
     live_context: Callable[[], Dict[str, Any]]
     apply: Optional[Callable[..., Dict[str, Any]]] = None
     engine_name: str = "backend.main.evaluate_candidate_paths"
+    # path_risk(paths, demand_mbps) -> [risk dict per path] from live telemetry + ML (see telemetry.LabTelemetry)
+    path_risk: Optional[Callable[..., List[Dict[str, Any]]]] = None
+
+
+# Live score weights per category: (per 10 IS-IS metric, per % bottleneck utilisation, per ms est. latency)
+_LIVE_WEIGHTS = {
+    "LOW_LATENCY": (15.0, 0.2, 20.0),
+    "HIGH_BANDWIDTH": (5.0, 2.0, 1.0),
+    "AVOID_CONGESTION": (8.0, 1.5, 2.0),
+    "LOW_PACKET_LOSS": (10.0, 0.5, 2.0),
+    "BALANCED_QOS": (10.0, 0.5, 5.0),
+}
 
 
 _METRIC_CHECKS = [
@@ -54,12 +66,13 @@ _METRIC_CHECKS = [
 
 class IntentService:
     def __init__(self, repo: IntentRepository, topology: Topology, categories: Optional[List[dict]] = None,
-                 path_engine: Optional[PathEngineAdapter] = None):
+                 path_engine: Optional[PathEngineAdapter] = None, deployer: Any = None):
         self.repo = repo
         self.topology = topology
         self.categories = categories
         self.parser = IntentParser(topology, categories)
         self.path_engine = path_engine
+        self.deployer = deployer  # dataplane.PolicyRoutingDeployer (real per-hop steering) or None
 
     # ------------------------------------------------------------------ helpers
     @staticmethod
@@ -249,8 +262,65 @@ class IntentService:
         self._write_policy(rec, analysis, reason=f"administrator review ({changed})")
         return self.get(intent_id)
 
+    REROUTE_MARGIN = 20.0  # live-score improvement needed to move a still-compliant policy (hysteresis)
+    # A measured bottleneck at/above this utilisation makes a candidate non-compliant (same default as the
+    # assurance engine's VIOLATED threshold; env ASSURANCE_UTIL_VIOLATED_PCT).
+    SATURATED_UTIL_PCT = float(__import__("os").environ.get("ASSURANCE_UTIL_VIOLATED_PCT", 95))
+
+    def reevaluate(self, intent_id: str, reason: str = "manual re-evaluation", trigger: str = "manual") -> Dict[str, Any]:
+        """Recompute with fresh telemetry + ML, re-validate and redeploy make-before-break if a better path exists."""
+        dep = self.deployer.get(intent_id) if self.deployer else None
+        old_path = dep["path"] if dep else None
+        self.compute_path(intent_id)
+        rec = self._get(intent_id)
+        pc = rec["path_computation"]
+        sel = pc.get("selected")
+        cur = next((c for c in pc.get("candidates", []) if old_path and c.get("path") == old_path), None)
+        cur_ok = bool(cur and cur["constraint_check"]["passed"])
+        if not sel:
+            outcome = "DEGRADED"
+            detail = "No candidate meets every constraint; keeping the current path as best effort."
+        elif not dep:
+            outcome = "COMPUTED"
+            detail = f"Not deployed; best path now {' → '.join(sel['path'])}."
+        elif sel["path"] == old_path:
+            outcome = "KEPT"
+            detail = f"Current path {' → '.join(old_path)} is still the best compliant path."
+        elif cur_ok and trigger != "violated" and (cur.get("live_score", 0) - (sel.get("live_score") or 0)) < self.REROUTE_MARGIN:
+            outcome = "KEPT"
+            detail = (f"Current path is still compliant; {' → '.join(sel['path'])} is better by less than "
+                      f"{self.REROUTE_MARGIN:g} score points (hysteresis).")
+        else:
+            self.deploy(intent_id, reason=f"re-evaluation ({trigger}): {reason}")
+            new = self._get(intent_id).get("deployment") or {}
+            outcome = "REROUTED" if new.get("status") == "DEPLOYED" else "REROUTE_FAILED"
+            detail = (f"{' → '.join(old_path)} ⇒ {' → '.join(sel['path'])} (make-before-break); "
+                      f"current path {'compliant' if cur_ok else 'non-compliant: ' + '; '.join((cur or {}).get('constraint_check', {}).get('violations', ['not a candidate']))}")
+        ts = now_iso()
+        if outcome == "DEGRADED" and dep:
+            self.repo.update_intent(intent_id, {"status": "DEGRADED", "updated_at": ts})
+        self.repo.add_event(intent_id, ts, f"REEVALUATED_{outcome}", f"[{trigger}] {reason} → {detail}")
+        return {"ts": ts, "trigger": trigger, "reason": reason, "outcome": outcome, "detail": detail,
+                "old_path": old_path, "new_path": sel["path"] if sel else None,
+                "selected_live_score": sel.get("live_score") if sel else None,
+                "current_live_score": cur.get("live_score") if cur else None}
+
+    def withdraw(self, intent_id: str, reason: str = "operator withdraw") -> IntentRecord:
+        rec = self._get(intent_id)
+        dep = self.deployer.withdraw(intent_id) if self.deployer else None
+        ts = now_iso()
+        deployment = dict(rec.get("deployment") or {}, status="WITHDRAWN", withdrawn_at=ts, withdraw_reason=reason)
+        status = "WITHDRAWN" if dep or (rec.get("deployment") or {}).get("status") == "DEPLOYED" else rec["status"]
+        self.repo.update_intent(intent_id, {"deployment": deployment, "status": status, "updated_at": ts})
+        self.repo.add_event(intent_id, ts, "WITHDRAWN",
+                            (f"Removed policy routing from {len(dep['entries'])} router entries (table {dep['table']}); "
+                             "traffic follows IS-IS again") if dep else "Nothing was installed")
+        return self.get(intent_id)
+
     def delete(self, intent_id: str) -> None:
         self._get(intent_id)
+        if self.deployer and self.deployer.get(intent_id):
+            self.deployer.withdraw(intent_id)
         self.repo.delete_intent(intent_id)
         self.repo.add_event(intent_id, now_iso(), "DELETED", "Intent and its policy versions deleted")
 
@@ -301,9 +371,16 @@ class IntentService:
             raise ConflictError("The intent is invalid; fix its validation errors before computing a path.")
         result = self._run_path_engine(analysis)
         ts = result["computed_at"]
-        rec["path_computation"], rec["deployment"] = result, None
-        rec["status"] = "PATH_COMPUTED" if result["status"] == "COMPLIANT_PATH_FOUND" else self._status_for(analysis, rec.get("review"))
-        self.repo.update_intent(intent_id, {"path_computation": result, "deployment": None, "status": rec["status"],
+        live = bool(self.deployer and self.deployer.get(intent_id))
+        # A policy that is installed in the network stays installed (and DEPLOYED) until it is redeployed or
+        # withdrawn; a recomputation only refreshes the candidate evaluation.
+        deployment = rec.get("deployment") if live else None
+        rec["path_computation"], rec["deployment"] = result, deployment
+        if live:
+            rec["status"] = "DEPLOYED"
+        else:
+            rec["status"] = "PATH_COMPUTED" if result["status"] == "COMPLIANT_PATH_FOUND" else self._status_for(analysis, rec.get("review"))
+        self.repo.update_intent(intent_id, {"path_computation": result, "deployment": deployment, "status": rec["status"],
                                             "updated_at": ts})
         sel = result.get("selected") or {}
         self.repo.add_event(intent_id, ts, "PATH_COMPUTED",
@@ -317,10 +394,14 @@ class IntentService:
         ctx = self.path_engine.live_context() or {}
         raw = self.path_engine.candidate_paths(src, dst, max_paths=20) or []
         notes: List[str] = []
-        filtered = [p for p in raw if not (set(p[1:-1]) & set(e.excluded)) and all(w in p for w in e.waypoints)]
+        xl = list(getattr(e, "excluded_links", []) or [])
+        filtered = [p for p in raw if not (set(p[1:-1]) & set(e.excluded)) and all(w in p for w in e.waypoints)
+                    and not self.topology.uses_links(p, xl)]
+        if xl and len(filtered) < len(raw):
+            notes.append(f"Candidates using excluded links {', '.join(xl)} were removed.")
         if not filtered:
-            fallback = (self.topology.path_via(src, dst, e.waypoints, e.excluded) if e.waypoints
-                        else self.topology.shortest_path(src, dst, e.excluded))
+            fallback = (self.topology.path_via(src, dst, e.waypoints, e.excluded, xl) if e.waypoints
+                        else self.topology.shortest_path(src, dst, e.excluded, xl))
             if fallback:
                 filtered = [fallback]
                 notes.append("No engine candidate met the waypoint/exclusion rules; the shortest compliant topology path was evaluated instead.")
@@ -346,12 +427,54 @@ class IntentService:
                 if avail < n.min_bandwidth_mbps:
                     violations.append(f"available bandwidth {avail:g} Mbps < {n.min_bandwidth_mbps:g} Mbps")
             cand["segment_list"] = [self.topology.node_sids.get(r) for r in cand.get("path", [])]
+            cand["links"] = self.topology.path_links(cand.get("path", []))
+            cand["isis_metric"] = self.topology.path_metric(cand.get("path", []))
             cand["constraint_check"] = {"passed": not violations, "violations": violations}
             candidates.append(cand)
 
+        # Live telemetry + ML risk per candidate (penalises congested / failing paths, excludes broken ones).
+        risk_used = False
+        if self.path_engine.path_risk and candidates:
+            try:
+                risks = self.path_engine.path_risk([c["path"] for c in candidates], n.min_bandwidth_mbps)
+            except Exception as exc:
+                risks = None
+                notes.append(f"Live telemetry/ML risk unavailable: {exc}")
+            if risks:
+                risk_used = True
+                w_metric, w_util, w_lat = _LIVE_WEIGHTS.get(category, _LIVE_WEIGHTS["BALANCED_QOS"])
+                for cand, risk in zip(candidates, risks):
+                    cand["ml_risk"] = risk
+                    util = risk.get("bottleneck_utilization_pct") or 0.0
+                    lat = risk.get("est_latency_ms") or 0.0
+                    cand["live_score"] = round((cand.get("isis_metric") or 0) / 10.0 * w_metric + util * w_util
+                                               + lat * w_lat + risk.get("risk_penalty", 0.0), 2)
+                    v = cand["constraint_check"]["violations"]
+                    if risk.get("down_links"):
+                        v.append(f"link(s) {', '.join(risk['down_links'])} down")
+                    if util >= self.SATURATED_UTIL_PCT:
+                        v.append(f"bottleneck {risk.get('bottleneck_link')} saturated "
+                                 f"({util:g}% ≥ {self.SATURATED_UTIL_PCT:g}%)")
+                    lim = n.max_utilization_pct
+                    if lim is not None and util > lim:
+                        v.append(f"measured utilisation {util:g}% > {lim:g}%")
+                    if n.min_bandwidth_mbps is not None:
+                        cap = risk.get("bottleneck_capacity_mbps") or 0.0
+                        free = cap - (risk.get("bottleneck_mbps") or 0.0)
+                        cand["measured_free_mbps"] = round(free, 1)
+                        if cap and n.min_bandwidth_mbps > cap:
+                            v.append(f"bottleneck capacity {cap:g} Mbps < {n.min_bandwidth_mbps:g} Mbps")
+                    cand["constraint_check"]["passed"] = not v
+                notes.append("Candidates were scored with live link telemetry and the ML congestion model "
+                             f"(telemetry {risks[0].get('telemetry_ts')}).")
+
         engine_sel = next((c for c in candidates if c.get("is_selected")), None)
         compliant = [c for c in candidates if c["constraint_check"]["passed"]]
-        if engine_sel and engine_sel["constraint_check"]["passed"]:
+        if risk_used and compliant:
+            selected = min(compliant, key=lambda c: (c["live_score"], 0 if c is engine_sel else 1))
+            how = ("Lowest live score (IS-IS metric + measured utilisation + estimated latency + ML congestion/"
+                   "failure risk) among candidates that meet every constraint.")
+        elif engine_sel and engine_sel["constraint_check"]["passed"]:
             selected, how = engine_sel, "Path engine's own selection meets every constraint."
         elif compliant:
             selected = min(compliant, key=lambda c: c.get("score", 0))
@@ -366,6 +489,7 @@ class IntentService:
             notes.append("No live ML congestion prediction was available for this computation.")
         notes.append("Latency, jitter, loss and utilisation figures are the existing path engine's model estimates "
                      "(hop count and utilisation), not measurements.")
+        igp = self.topology.shortest_path(src, dst) if self.topology.metric_weighted else []
         return {
             "computed_at": now_iso(),
             "engine": self.path_engine.engine_name,
@@ -381,8 +505,15 @@ class IntentService:
             "status": "COMPLIANT_PATH_FOUND" if selected else "NO_COMPLIANT_PATH",
             "selection": how,
             "selected": {"path": selected["path"], "segment_list": selected["segment_list"],
-                         "candidate_index": selected.get("candidate_index"), "score": selected.get("score")} if selected else None,
+                         "candidate_index": selected.get("candidate_index"), "score": selected.get("score"),
+                         "live_score": selected.get("live_score"), "ml_risk": selected.get("ml_risk")} if selected else None,
+            "risk_scored": risk_used,
             "engine_selected_path": engine_sel.get("path") if engine_sel else None,
+            # What plain IS-IS forwards today (metric-shortest over the same topology), for comparison.
+            "igp_path": {"path": igp, "isis_metric": self.topology.path_metric(igp),
+                         "links": self.topology.path_links(igp)} if igp else None,
+            "differs_from_igp": bool(selected and igp and selected["path"] != igp),
+            "excluded_links": xl,
             "early_warning_active": evaluation.get("early_warning_active"),
             "reroute_reason": evaluation.get("reroute_reason"),
             "candidates": candidates,
@@ -390,15 +521,77 @@ class IntentService:
         }
 
     # -------------------------------------------------------------- deployment
-    def deploy(self, intent_id: str) -> IntentRecord:
-        if not self.path_engine or not self.path_engine.apply:
-            raise ConflictError("No SR policy apply engine is connected.")
+    def endpoints(self, analysis: IntentAnalysis) -> Dict[str, Dict[str, Any]]:
+        """Dataplane endpoints (prefixes to steer, probe node/IP) for the intent's source and destination."""
+        e = analysis.entities
+        out = {}
+        for role, router in (("source", e.source), ("destination", e.destination)):
+            m = next((x for x in e.routers if x.role == role), None)
+            host = m.entity_name if m is not None and m.entity_kind == "host" else None
+            out[role] = self.deployer.lab.endpoint(router, host)
+        return out
+
+    def _deploy_dataplane(self, rec: Dict[str, Any], analysis: IntentAnalysis, path: List[str],
+                          segment_list: Optional[List[int]], reason: str) -> Dict[str, Any]:
+        ts = now_iso()
+        eps = self.endpoints(analysis)
+        try:
+            res = self.deployer.deploy(rec["id"], path, eps["source"], eps["destination"], segment_list, reason=reason)
+            error = "; ".join(res.get("errors") or []) or None
+        except Exception as exc:
+            res, error = {}, str(exc)
+        ver = res.get("verification") or {}
+        ok = not error and bool(res)
+        return {
+            "status": "DEPLOYED" if ok else "FAILED",
+            "attempted_at": ts,
+            "engine": "policy-routing deployer (backend/intent_engine/dataplane.py)",
+            "engine_status": ("FORWARDING_VERIFIED" if ver.get("matches_policy") else "INSTALLED_UNVERIFIED") if ok else "FAILED",
+            "engine_status_label": ("steered via policy routing (SR labels computed, MPLS dataplane unavailable)"
+                                    if ok else "deployment failed"),
+            "path": path,
+            "segment_list": segment_list,
+            "table": res.get("table"), "rule_priority": res.get("priority"),
+            "bidirectional": res.get("bidirectional"),
+            "steered_prefixes": {"source": eps["source"]["prefixes"], "destination": eps["destination"]["prefixes"]},
+            "entries": [{"router": x["router"], "direction": x["direction"], "next_hop": x["next_hop_router"],
+                         "link": x["link"], "dev": x["dev"], "via": x["via"], "table": x["table"],
+                         "rules": [f"from {r['from']} to {r['to']} lookup {x['table']} prio {x['priority']}" for r in x["rules"]],
+                         "routes": [f"{r['dst']} via {r['via']} dev {r['dev']} table {x['table']}" for r in x["routes"]]}
+                        for x in res.get("entries", [])],
+            "verification": {"traceroute_routers": ver.get("routers"), "matches_policy": ver.get("matches_policy"),
+                             "from": ver.get("from"), "to": ver.get("to"), "raw": ver.get("raw")} if ver else None,
+            "idempotent": bool(res.get("idempotent")),
+            "replaced": res.get("replaced"),
+            "reason": reason,
+            "error": error,
+            "mechanism_note": res.get("mechanism_note") or "policy routing",
+        }
+
+    def deploy(self, intent_id: str, reason: str = "operator deploy") -> IntentRecord:
         rec = self._get(intent_id)
         pc = rec.get("path_computation")
-        if rec["status"] not in ("PATH_COMPUTED", "DEPLOY_FAILED", "DEPLOYED") or not pc or not pc.get("selected"):
+        if rec["status"] not in ("PATH_COMPUTED", "DEPLOY_FAILED", "DEPLOYED", "WITHDRAWN", "DEGRADED") or not pc or not pc.get("selected"):
             raise ConflictError("Compute a compliant SR path for this intent before deploying it.")
         analysis = IntentAnalysis(**rec["analysis"])
         path = pc["selected"]["path"]
+        if self.deployer:
+            deployment = self._deploy_dataplane(rec, analysis, path, pc["selected"].get("segment_list"), reason)
+            deployed = deployment["status"] == "DEPLOYED"
+            ts = deployment["attempted_at"]
+            rec["deployment"] = deployment
+            rec["status"] = "DEPLOYED" if deployed else "DEPLOY_FAILED"
+            self.repo.update_intent(intent_id, {"deployment": deployment, "status": rec["status"], "updated_at": ts})
+            v = deployment.get("verification") or {}
+            detail = (f"{' → '.join(path)} via policy routing ({len(deployment['entries'])} router entries); "
+                      f"traceroute {' → '.join(v.get('traceroute_routers') or [])} "
+                      f"{'matches' if v.get('matches_policy') else 'DOES NOT match'} the policy path"
+                      if deployed else deployment["error"])
+            self.repo.add_event(intent_id, ts, "DEPLOYED" if deployed else "DEPLOY_FAILED", detail)
+            self._write_policy(rec, analysis, reason="deployment " + ("installed" if deployed else "failed"))
+            return self.get(intent_id)
+        if not self.path_engine or not self.path_engine.apply:
+            raise ConflictError("No SR policy apply engine is connected.")
         ts = now_iso()
         try:
             result = self.path_engine.apply(analysis.entities.source, analysis.entities.destination, path,

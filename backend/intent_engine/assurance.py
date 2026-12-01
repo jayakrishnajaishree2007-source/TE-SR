@@ -1,0 +1,362 @@
+"""Assurance engine + continuous re-evaluation + workflow status.
+
+Every ``interval`` seconds, for each policy installed by the deployer:
+
+* adjacency   - every hop link UP (interface operstate both ends + link ping)
+* path        - traceroute from the source endpoint == the policy path
+* sla         - end-to-end ping: latency / loss against the intent's limits
+* utilization - measured bottleneck utilisation (and bandwidth headroom)
+* ml_risk     - ML congestion class on the path's live feature vector
+
+Each check is SATISFIED / AT_RISK / VIOLATED; the policy status is the worst.
+"Policy still satisfied?" is Yes for SATISFIED (and for AT_RISK that has not
+persisted). Re-evaluation runs when VIOLATED persists for ``violated_cycles``
+cycles or AT_RISK for ``at_risk_cycles`` cycles, at most once per
+``cooldown_sec`` (hysteresis against flapping); the service then recomputes
+with fresh telemetry + ML and redeploys make-before-break, or marks DEGRADED.
+"""
+
+from __future__ import annotations
+
+import os
+import threading
+import time
+from collections import deque
+from typing import Any, Callable, Deque, Dict, List, Optional
+
+from fastapi import APIRouter, HTTPException
+
+from .schemas import IntentAnalysis
+
+ORDER = {"SATISFIED": 0, "AT_RISK": 1, "VIOLATED": 2, "UNKNOWN": 1}
+
+
+def worst(states: List[str]) -> str:
+    return max(states or ["UNKNOWN"], key=lambda s: ORDER.get(s, 1))
+
+
+# ----------------------------------------------------------------- decisions
+def evaluate_checks(path: List[str], constraints: Dict[str, Any], risk: Dict[str, Any], trace: Dict[str, Any],
+                    sla: Dict[str, Any], cfg: Dict[str, float]) -> List[Dict[str, Any]]:
+    """Pure decision logic for one assurance cycle (unit tested)."""
+    checks = []
+
+    def add(name, state, detail, value=None):
+        checks.append({"check": name, "state": state, "detail": detail, "value": value})
+
+    down = risk.get("down_links") or []
+    add("adjacency", "VIOLATED" if down else "SATISFIED",
+        f"hop link(s) {', '.join(down)} down" if down else f"all {len(path) - 1} hop links up", down)
+
+    got = trace.get("routers") or []
+    if not trace.get("ok") and not got:
+        add("path", "AT_RISK", f"traceroute failed: {trace.get('error')}", got)
+    elif got == path:
+        add("path", "SATISFIED", "traceroute follows the policy path " + " → ".join(got), got)
+    else:
+        add("path", "VIOLATED", f"traceroute {' → '.join(got) or '-'} ≠ policy {' → '.join(path)}", got)
+
+    loss, rtt = sla.get("loss_pct"), sla.get("rtt_avg_ms")
+    max_lat, max_loss = constraints.get("max_latency_ms"), constraints.get("max_packet_loss_pct")
+    if loss is None or loss >= 100:
+        add("sla", "VIOLATED", "destination unreachable (100% loss)", sla)
+    elif max_loss is not None and loss > max_loss:
+        add("sla", "VIOLATED", f"loss {loss:g}% > {max_loss:g}%", sla)
+    elif max_lat is not None and rtt is not None and rtt > max_lat:
+        add("sla", "VIOLATED", f"RTT {rtt:g} ms > {max_lat:g} ms", sla)
+    elif max_lat is not None and rtt is not None and rtt > cfg["latency_risk_ratio"] * max_lat:
+        add("sla", "AT_RISK", f"RTT {rtt:g} ms is over {cfg['latency_risk_ratio']:.0%} of {max_lat:g} ms", sla)
+    elif loss > 0:
+        add("sla", "AT_RISK", f"{loss:g}% loss", sla)
+    else:
+        add("sla", "SATISFIED", f"RTT {rtt} ms, loss {loss:g}%" + (f" (limit {max_lat:g} ms)" if max_lat else ""), sla)
+
+    util = risk.get("bottleneck_utilization_pct")
+    lim = constraints.get("max_utilization_pct")
+    need = constraints.get("min_bandwidth_mbps")
+    cap = risk.get("bottleneck_capacity_mbps") or 0.0
+    free = cap - (risk.get("bottleneck_mbps") or 0.0)
+    if util is None:
+        add("utilization", "UNKNOWN", "no counter sample yet", None)
+    elif util >= cfg["util_violated_pct"] or (lim is not None and util > lim):
+        add("utilization", "VIOLATED", f"{risk.get('bottleneck_link')} at {util:g}%", util)
+    elif util >= cfg["util_at_risk_pct"] or (need is not None and free < need):
+        add("utilization", "AT_RISK", f"{risk.get('bottleneck_link')} at {util:g}% "
+            f"(threshold {cfg['util_at_risk_pct']:g}%, free {free:.1f} Mbps)", util)
+    else:
+        add("utilization", "SATISFIED", f"bottleneck {risk.get('bottleneck_link')} at {util:g}% of {cap:g} Mbps", util)
+
+    cong = risk.get("congestion_risk")
+    if not risk.get("features"):
+        add("ml_risk", "UNKNOWN", "model not available", None)
+    elif cong == "HIGH":
+        add("ml_risk", "AT_RISK", f"ML predicts HIGH congestion ({risk.get('congestion_confidence')}%)", cong)
+    else:
+        add("ml_risk", "SATISFIED", f"ML predicts {cong} congestion ({risk.get('congestion_confidence')}%)", cong)
+    return checks
+
+
+def should_reevaluate(history: List[str], now: float, last_reroute: float, cfg: Dict[str, float]) -> Optional[str]:
+    """'violated' / 'at_risk' when the recent statuses call for re-evaluation, else None (unit tested)."""
+    if now - last_reroute < cfg["cooldown_sec"]:
+        return None
+    v, a = int(cfg["violated_cycles"]), int(cfg["at_risk_cycles"])
+    if len(history) >= v and all(s == "VIOLATED" for s in history[-v:]):
+        return "violated"
+    if len(history) >= a and all(s in ("AT_RISK", "VIOLATED") for s in history[-a:]):
+        return "at_risk"
+    return None
+
+
+def default_config() -> Dict[str, float]:
+    env = os.environ.get
+    return {
+        "interval_sec": float(env("ASSURANCE_INTERVAL_SEC", 10)),
+        "util_at_risk_pct": float(env("ASSURANCE_UTIL_AT_RISK_PCT", 70)),   # demo-tunable
+        "util_violated_pct": float(env("ASSURANCE_UTIL_VIOLATED_PCT", 95)),
+        "latency_risk_ratio": 0.8,
+        "violated_cycles": float(env("ASSURANCE_VIOLATED_CYCLES", 2)),
+        "at_risk_cycles": float(env("ASSURANCE_AT_RISK_CYCLES", 3)),
+        "cooldown_sec": float(env("ASSURANCE_COOLDOWN_SEC", 45)),
+    }
+
+
+# -------------------------------------------------------------------- engine
+class AssuranceEngine:
+    def __init__(self, service, telemetry, cfg: Optional[Dict[str, float]] = None, routers: Optional[List[str]] = None):
+        self.service = service
+        self.deployer = service.deployer
+        self.telemetry = telemetry
+        self.cfg = cfg or default_config()
+        self.routers = routers or []
+        self.history: Dict[str, Deque[Dict[str, Any]]] = {}
+        self.reevaluations: Dict[str, Deque[Dict[str, Any]]] = {}
+        self.last_reroute: Dict[str, float] = {}
+        self.last_snapshot: Optional[Dict[str, Any]] = None
+        self.reconcile_report: Optional[Dict[str, Any]] = None
+        self._stop = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+        self._busy = threading.Lock()
+        self.enabled = os.environ.get("ASSURANCE_ENABLED", "1") != "0"
+
+    def start(self) -> None:
+        if self._thread or not self.enabled:
+            return
+        self._thread = threading.Thread(target=self._loop, name="assurance", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def _loop(self) -> None:
+        try:  # survive backend restarts: re-install recorded policies, drop orphans
+            self.reconcile_report = dict(self.deployer.reconcile(self.routers), ts=time.time())
+        except Exception as exc:  # pragma: no cover
+            self.reconcile_report = {"error": str(exc)}
+        while not self._stop.is_set():
+            t0 = time.time()
+            try:
+                self.run_cycle()
+            except Exception as exc:  # pragma: no cover - keep the loop alive
+                self.last_snapshot = {"error": str(exc), "ts": time.time()}
+            self._stop.wait(max(1.0, self.cfg["interval_sec"] - (time.time() - t0)))
+
+    # ------------------------------------------------------------------ cycle
+    def run_cycle(self) -> Dict[str, Any]:
+        with self._busy:
+            snap = self.telemetry.sample()
+            self.last_snapshot = snap
+            results = {}
+            for key, dep in self.deployer.deployments().items():
+                try:
+                    results[key] = self.assure(key, dep, snap)
+                except Exception as exc:
+                    results[key] = {"error": str(exc)}
+            return results
+
+    def assure(self, key: str, dep: Dict[str, Any], snap: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        snap = snap or self.telemetry.fresh()
+        try:
+            rec = self.service._get(key)
+        except Exception:
+            return {"skipped": "intent not found"}
+        analysis = IntentAnalysis(**rec["analysis"])
+        constraints = {k: v for k, v in analysis.normalized_constraints.model_dump().items() if v is not None}
+        path = dep["path"]
+        risk = self.telemetry.path_risk(path, snap, constraints.get("min_bandwidth_mbps"))
+        trace = self.deployer.probe_path(dep["src"], dep["dst"])
+        sla = self.deployer.probe_sla(dep["src"], dep["dst"])
+        checks = evaluate_checks(path, constraints, risk, trace, sla, self.cfg)
+        status = worst([c["state"] for c in checks if c["state"] != "UNKNOWN"])
+        hist = self.history.setdefault(key, deque(maxlen=120))
+        prev = hist[-1]["status"] if hist else None
+        now = time.time()
+        recent = [h["status"] for h in hist] + [status]
+        trigger = should_reevaluate(recent, now, self.last_reroute.get(key, 0.0), self.cfg)
+        satisfied = status == "SATISFIED" or (status == "AT_RISK" and trigger is None)
+        entry = {"ts": snap["ts"], "t": now, "status": status, "satisfied": satisfied, "path": path,
+                 "checks": checks, "risk": {k: risk.get(k) for k in (
+                     "bottleneck_link", "bottleneck_mbps", "bottleneck_utilization_pct", "congestion_risk",
+                     "congestion_confidence", "failure_risk", "down_links", "est_latency_ms")},
+                 "trace": trace.get("routers"), "sla": sla, "trigger": trigger}
+        hist.append(entry)
+        if status != prev:
+            self.service.repo.add_event(key, snap["ts"], f"ASSURANCE_{status}",
+                                        "; ".join(f"{c['check']}: {c['detail']}" for c in checks if c["state"] != "SATISFIED")
+                                        or "all checks satisfied")
+        if trigger:
+            self.last_reroute[key] = now
+            reason = "; ".join(f"{c['check']}: {c['detail']}" for c in checks if c["state"] in ("VIOLATED", "AT_RISK"))
+            try:
+                ev = self.service.reevaluate(key, reason=reason, trigger=trigger)
+            except Exception as exc:
+                ev = {"ts": snap["ts"], "trigger": trigger, "reason": reason, "outcome": "ERROR", "detail": str(exc)}
+            self.reevaluations.setdefault(key, deque(maxlen=50)).append(ev)
+            entry["reevaluation"] = ev
+        return entry
+
+    def reevaluate_now(self, key: str) -> Dict[str, Any]:
+        with self._busy:
+            ev = self.service.reevaluate(key, reason="operator requested re-evaluation", trigger="manual")
+            self.last_reroute[key] = time.time()
+            self.reevaluations.setdefault(key, deque(maxlen=50)).append(ev)
+            return ev
+
+    # --------------------------------------------------------------- workflow
+    def workflow(self, key: str) -> Dict[str, Any]:
+        rec = self.service._get(key)
+        a = rec["analysis"]
+        pc = rec.get("path_computation") or {}
+        dep_rec = rec.get("deployment") or {}
+        live = self.deployer.get(key)
+        hist = list(self.history.get(key, []))
+        last = hist[-1] if hist else None
+        sel = pc.get("selected") or {}
+        e, v, c = a["entities"], a["validation"], a["classification"]
+        snap = self.last_snapshot if self.last_snapshot and "links" in self.last_snapshot else None
+
+        def st(done, active=False, bad=False):
+            return "ERROR" if bad else ("DONE" if done else ("ACTIVE" if active else "PENDING"))
+
+        cands = pc.get("candidates") or []
+        stages = [
+            {"id": "input", "label": "User Input", "state": "DONE", "ts": rec["created_at"],
+             "output": {"text": rec["text"], "submitted_by": rec.get("submitted_by")}},
+            {"id": "translation", "label": "Intent Translation", "state": st(True, bad=not v["is_valid"]), "ts": rec["created_at"],
+             "output": {"source": e["source"], "destination": e["destination"], "excluded": e["excluded"],
+                        "excluded_links": e.get("excluded_links"), "waypoints": e["waypoints"],
+                        "named": [{"text": m["raw"], "role": m["role"], "router": m["router"], "kind": m.get("entity_kind")}
+                                  for m in e["routers"]],
+                        "constraints": {k: x for k, x in a["normalized_constraints"].items() if x is not None},
+                        "category": c["category"], "priority": c["priority"]["level"]}},
+            {"id": "telemetry", "label": "Telemetry", "state": st(bool(snap)), "ts": snap["ts"] if snap else None,
+             "output": {"method": snap.get("method"), "interval_sec": snap.get("interval_sec"),
+                        "links": {lid: {k: l.get(k) for k in ("state", "mbps", "utilization_pct", "rtt_ms", "loss_pct", "capacity_mbps")}
+                                  for lid, l in snap["links"].items()}} if snap else None},
+            {"id": "dataset", "label": "Dataset Preparation", "state": st(bool(sel.get("ml_risk"))),
+             "ts": pc.get("computed_at"),
+             "output": {"basis": "bottleneck link of the selected path → 20 trained features (compute_telemetry_features)",
+                        "bottleneck_link": (sel.get("ml_risk") or {}).get("bottleneck_link"),
+                        "features": (sel.get("ml_risk") or {}).get("features")}},
+            {"id": "ml", "label": "ML Traffic Prediction", "state": st(bool(pc.get("risk_scored"))), "ts": pc.get("computed_at"),
+             "output": [{"path": x["path"], "congestion": (x.get("ml_risk") or {}).get("congestion_risk"),
+                         "confidence": (x.get("ml_risk") or {}).get("congestion_confidence"),
+                         "failure": (x.get("ml_risk") or {}).get("failure_risk"),
+                         "bottleneck": (x.get("ml_risk") or {}).get("bottleneck_link"),
+                         "utilization_pct": (x.get("ml_risk") or {}).get("bottleneck_utilization_pct"),
+                         "models": (x.get("ml_risk") or {}).get("models")} for x in cands]},
+            {"id": "path", "label": "SR Path Computation", "state": st(bool(sel), bad=bool(pc) and not sel),
+             "ts": pc.get("computed_at"),
+             "output": {"status": pc.get("status"), "selected": sel.get("path"), "segment_list": sel.get("segment_list"),
+                        "selection": pc.get("selection"), "igp_path": (pc.get("igp_path") or {}).get("path"),
+                        "candidates": [{"path": x["path"], "links": x.get("links"), "isis_metric": x.get("isis_metric"),
+                                        "live_score": x.get("live_score"), "passed": x["constraint_check"]["passed"],
+                                        "violations": x["constraint_check"]["violations"],
+                                        "selected": x["path"] == sel.get("path")} for x in cands]}},
+            {"id": "validation", "label": "Policy Validation", "state": st(v["is_valid"] and bool(sel), bad=not v["is_valid"]),
+             "ts": rec["updated_at"],
+             "output": {"status": v["status"], "feasibility": v["feasibility"],
+                        "issues": [f"{i['severity']} {i['code']}: {i['message']}" for i in v["issues"]],
+                        "policy_id": rec.get("policy_id"), "policy_version": rec.get("policy_version")}},
+            {"id": "deployment", "label": "Route Deployment",
+             "state": st(bool(live), bad=dep_rec.get("status") == "FAILED"), "ts": dep_rec.get("attempted_at"),
+             "output": {"status": dep_rec.get("status"), "label": dep_rec.get("engine_status_label"),
+                        "path": dep_rec.get("path"), "table": dep_rec.get("table"),
+                        "entries": dep_rec.get("entries"), "verification": dep_rec.get("verification"),
+                        "mechanism_note": dep_rec.get("mechanism_note"), "live": bool(live)}},
+            {"id": "assurance", "label": "Assurance Engine", "state": st(bool(last), active=bool(live)),
+             "ts": last["ts"] if last else None, "output": last},
+            {"id": "decision", "label": "Policy still satisfied?",
+             "state": "DONE" if last and last["satisfied"] else ("ERROR" if last else "PENDING"),
+             "ts": last["ts"] if last else None,
+             "output": {"answer": None if not last else ("YES" if last["satisfied"] else "NO"),
+                        "status": last["status"] if last else None}},
+            {"id": "reevaluation", "label": "Continuous Re-evaluation",
+             "state": "DONE" if self.reevaluations.get(key) else "PENDING",
+             "ts": (self.reevaluations.get(key) or [{}])[-1].get("ts") if self.reevaluations.get(key) else None,
+             "output": list(self.reevaluations.get(key, []))},
+        ]
+        final = bool(live and last and last["satisfied"])
+        return {"intent_id": key, "status": rec["status"], "name": rec["name"], "stages": stages,
+                "final": {"state": "OPTIMIZED_AND_VALIDATED" if final else ("DEGRADED" if rec["status"] == "DEGRADED" else None),
+                          "path": live["path"] if live else None},
+                "assurance_config": self.cfg, "assurance_running": bool(self._thread and self._thread.is_alive()),
+                "history": [{k: h[k] for k in ("ts", "status", "satisfied", "path", "trigger")} for h in hist[-40:]]}
+
+
+def create_workflow_router(engine: AssuranceEngine) -> APIRouter:
+    router = APIRouter(tags=["Intent Workflow"])
+
+    def guard(fn, *a):
+        from .service import ConflictError, NotFoundError
+        try:
+            return fn(*a)
+        except NotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except ConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+
+    @router.get("/api/intents/{intent_id}/workflow")
+    def intent_workflow(intent_id: str):
+        return guard(engine.workflow, intent_id)
+
+    @router.get("/api/intents/{intent_id}/assurance")
+    def intent_assurance(intent_id: str, limit: int = 60):
+        guard(engine.service._get, intent_id)
+        return {"intent_id": intent_id, "history": list(engine.history.get(intent_id, []))[-limit:],
+                "reevaluations": list(engine.reevaluations.get(intent_id, [])),
+                "events": [x for x in engine.service.repo.events(intent_id, 200)
+                           if x["event"].startswith(("ASSURANCE_", "REEVALUATED_", "DEPLOY", "WITHDRAWN"))]}
+
+    @router.post("/api/intents/{intent_id}/reevaluate")
+    def intent_reevaluate(intent_id: str):
+        return guard(engine.reevaluate_now, intent_id)
+
+    @router.post("/api/intents/{intent_id}/assure")
+    def intent_assure_now(intent_id: str):
+        dep = engine.deployer.get(intent_id)
+        if not dep:
+            raise HTTPException(status_code=409, detail="Intent is not deployed")
+        with engine._busy:
+            return engine.assure(intent_id, dep, engine.telemetry.fresh())
+
+    @router.post("/api/intents/{intent_id}/withdraw")
+    def intent_withdraw(intent_id: str):
+        r = guard(engine.service.withdraw, intent_id)
+        engine.history.pop(intent_id, None)
+        return r
+
+    @router.get("/api/workflow/deployments")
+    def workflow_deployments():
+        out = []
+        for k, d in engine.deployer.deployments().items():
+            h = engine.history.get(k)
+            out.append({"intent_id": k, "path": d["path"], "table": d["table"], "installed_at": d["installed_at"],
+                        "status": h[-1]["status"] if h else None, "src": d["src"]["prefixes"], "dst": d["dst"]["prefixes"]})
+        return {"deployments": out, "reconcile": engine.reconcile_report, "config": engine.cfg}
+
+    @router.get("/api/workflow/telemetry")
+    def workflow_telemetry():
+        return engine.last_snapshot or {}
+
+    return router

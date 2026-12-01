@@ -1,0 +1,29 @@
+{
+  "name": "XGBoost + MLP Stacking Meta-Learner",
+  "architecture": "Cross-Validated Stacking Logistic Regression on [P_xgb(3), P_mlp(3)]",
+  "regularization_C": 500.0,
+  "training_samples": 75000,
+  "test_samples": 30000,
+  "test_accuracy": 97.2,
+  "test_macro_f1": 97.199,
+  "high_recall": 98.1,
+  "critical_high_as_low": 0,
+  "confusion_matrix": [
+    [
+      9983,
+      17,
+      0
+    ],
+    [
+      5,
+      9367,
+      628
+    ],
+    [
+      0,
+      190,
+      9810
+    ]
+  ],
+  "model_file": "xgb_mlp_stacking_meta.pkl"
+}

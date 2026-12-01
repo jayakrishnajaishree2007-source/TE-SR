@@ -36,6 +36,14 @@
   .glow-emerald {
     box-shadow: 0 0 25px rgba(52, 211, 153, 0.25);
   }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
 }
 
 /* Custom scrollbars */

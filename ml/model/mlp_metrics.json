@@ -1,0 +1,99 @@
+{
+  "model_name": "Multi-Layer Perceptron (MLP)",
+  "architecture": "MLPClassifier(hidden_layer_sizes=(64, 32), activation='relu', solver='adam')",
+  "features_count": 20,
+  "features": [
+    "traffic_demand_mbps",
+    "throughput_mbps",
+    "bandwidth_mbps",
+    "link_utilization_pct",
+    "packet_rate_pps",
+    "active_flow_count",
+    "flow_duration_sec",
+    "average_packet_size_bytes",
+    "latency_ms",
+    "rtt_ms",
+    "jitter_ms",
+    "packet_loss_pct",
+    "tx_errors",
+    "rx_errors",
+    "dropped_packets",
+    "queue_length_packets",
+    "queue_size_bytes",
+    "queue_utilization_pct",
+    "queue_delay_ms",
+    "traffic_growth_rate_pct"
+  ],
+  "classes": [
+    "LOW",
+    "MEDIUM",
+    "HIGH"
+  ],
+  "train_samples": 720,
+  "test_samples": 180,
+  "total_samples": 900,
+  "split_ratio": "80% Train / 20% Holdout Test (Stratified)",
+  "random_state": 42,
+  "max_iter": 500,
+  "iterations_completed": 500,
+  "training_time_sec": 0.805,
+  "inference_time_ms": 0.0044,
+  "accuracy": 95.0,
+  "accuracy_raw": 0.95,
+  "precision_macro": 95.09,
+  "precision_weighted": 95.46,
+  "recall_macro": 95.49,
+  "recall_weighted": 95.0,
+  "macro_f1": 95.05,
+  "weighted_f1": 94.98,
+  "confusion_matrix": [
+    [
+      60,
+      6,
+      2
+    ],
+    [
+      0,
+      55,
+      0
+    ],
+    [
+      0,
+      1,
+      56
+    ]
+  ],
+  "classification_report": {
+    "LOW": {
+      "precision": 1.0,
+      "recall": 0.8823529411764706,
+      "f1-score": 0.9375,
+      "support": 68.0
+    },
+    "MEDIUM": {
+      "precision": 0.8870967741935484,
+      "recall": 1.0,
+      "f1-score": 0.9401709401709402,
+      "support": 55.0
+    },
+    "HIGH": {
+      "precision": 0.9655172413793104,
+      "recall": 0.9824561403508771,
+      "f1-score": 0.9739130434782609,
+      "support": 57.0
+    },
+    "accuracy": 0.95,
+    "macro avg": {
+      "precision": 0.9508713385242863,
+      "recall": 0.9549363605091159,
+      "f1-score": 0.9505279945497337,
+      "support": 180.0
+    },
+    "weighted avg": {
+      "precision": 0.9545822518848103,
+      "recall": 0.95,
+      "f1-score": 0.9498469177092365,
+      "support": 180.0
+    }
+  }
+}

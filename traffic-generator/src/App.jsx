@@ -75,6 +75,17 @@ export default function App() {
       : findShortestPath(source, destination);
   }, [source, destination, pathMode, manualPath]);
 
+  // Synchronize flow selection with backend so Website 1 and Website 2 stay in sync
+  useEffect(() => {
+    if (source && destination && source !== destination && !isRunning) {
+      fetch(`${API_URL}/flow/select`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source, destination, path: nodePath })
+      }).catch(() => {});
+    }
+  }, [source, destination, nodePath, isRunning]);
+
   // Handle topology router node clicks without destroying existing selections
   const handleNodeClick = (nodeId) => {
     if (isRunning) return;
@@ -175,6 +186,10 @@ export default function App() {
         if (!isMounted) return;
 
         if (data.is_live && data.features) {
+          let predLabel = data.prediction || 'LOW';
+          let predProbs = data.probabilities || { LOW: 1.0, MEDIUM: 0.0, HIGH: 0.0 };
+          let multiModels = data.multi_model_predictions || null;
+
           try {
             const predRes = await fetch(`${API_URL}/predict`, {
               method: 'POST',
@@ -183,47 +198,53 @@ export default function App() {
             });
             if (predRes.ok) {
               const predData = await predRes.json();
-              if (isMounted) {
-                setTelemetryState({
-                  isLive: true,
-                  features: data.features,
-                  prediction: predData.prediction,
-                  probabilities: predData.probabilities,
-                  rate_mbps: data.rate_mbps,
-                  mode: data.mode,
-                  source: data.source || source,
-                  destination: data.destination || destination,
-                  path: data.path || nodePath,
-                  current_stage: currentJob?.current_stage || data.current_stage || 1,
-                  total_stages: currentJob?.total_stages || data.total_stages || 8
-                });
-
-                const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                const currentTarget = data.rate_mbps || (currentJob?.rate_mbps) || rateMbps;
-                const measured = data.features.throughput_mbps || (currentTarget * 0.98);
-
-                setTrafficTrendHistory(prev => {
-                  const updated = [...prev, { timeStr: nowStr, targetRate: currentTarget, measuredThroughput: measured }];
-                  return updated.slice(-40);
-                });
-
-                setPredictionTimeline(prev => {
-                  const updated = [...prev, {
-                    timeStr: nowStr,
-                    targetRate: currentTarget,
-                    measured,
-                    util: data.features.link_utilization_pct || 0,
-                    prediction: predData.prediction,
-                    probHigh: predData.probabilities?.HIGH || 0
-                  }];
-                  return updated.slice(-40);
-                });
+              if (predData?.prediction) {
+                predLabel = predData.prediction;
+                predProbs = predData.probabilities || predProbs;
               }
-              return;
             }
           } catch (e) {
-            console.error('Error fetching prediction:', e);
+            // fallback to telemetry data
           }
+
+          if (isMounted) {
+            setTelemetryState({
+              isLive: true,
+              features: data.features,
+              prediction: predLabel,
+              probabilities: predProbs,
+              models: multiModels,
+              rate_mbps: data.rate_mbps,
+              mode: data.mode,
+              source: data.source || source,
+              destination: data.destination || destination,
+              path: data.path || nodePath,
+              current_stage: currentJob?.current_stage || data.current_stage || 1,
+              total_stages: currentJob?.total_stages || data.total_stages || 8
+            });
+
+            const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const currentTarget = data.rate_mbps || (currentJob?.rate_mbps) || rateMbps;
+            const measured = data.features.throughput_mbps || (currentTarget * 0.98);
+
+            setTrafficTrendHistory(prev => {
+              const updated = [...prev, { timeStr: nowStr, targetRate: currentTarget, measuredThroughput: measured }];
+              return updated.slice(-40);
+            });
+
+            setPredictionTimeline(prev => {
+              const updated = [...prev, {
+                timeStr: nowStr,
+                targetRate: currentTarget,
+                measured,
+                util: data.features.link_utilization_pct || 0,
+                prediction: predLabel,
+                probHigh: predProbs?.HIGH || 0
+              }];
+              return updated.slice(-40);
+            });
+          }
+          return;
         }
 
         if (isMounted && !data.is_live && !isRunning) {
@@ -302,7 +323,8 @@ export default function App() {
         initial_rate: payloadRate,
         rate_increment_mbps: payloadInc,
         step_interval_sec: payloadInterval,
-        max_rate_mbps: payloadMax
+        max_rate_mbps: payloadMax,
+        path: nodePath
       };
 
       const res = await fetch(`${API_URL}/traffic/start`, {
