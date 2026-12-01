@@ -88,6 +88,9 @@ class Topology:
             r, label = h.get("router"), h.get("label") or hid
             add(re.escape(hid.lower()), r, "host", hid, label)
             add(re.escape(label.lower()), r, "host", hid, label)
+            short = re.sub(r"\s*\(.*?\)\s*", "", label).strip().lower()  # "DC servers pod A (app)" -> "dc servers pod a"
+            if short and short != label.lower():
+                add(re.escape(short), r, "host", hid, label)
             m = re.match(r"(br)-([ab])-users$", hid)
             if m:  # br-b-users -> "branch-b users", "branch b users"
                 add(rf"branch[- ]?{m.group(2)} (?:users?|clients?|lan|office)", r, "host", hid, label)
@@ -96,8 +99,8 @@ class Topology:
                 add(rf"hq (?:users? )?(?:floor )?{m.group(1)}", r, "host", hid, label)
             m = re.match(r"dc-srv-([ab])$", hid)
             if m:
-                add(rf"(?:dc )?(?:server )?pod {m.group(1)}", r, "host", hid, label)
-                add(rf"dc servers? {m.group(1)}", r, "host", hid, label)
+                add(rf"(?:(?:the )?dc )?(?:servers? )?(?:in )?pod {m.group(1)}", r, "host", hid, label)
+                add(rf"(?:the )?dc servers? {m.group(1)}", r, "host", hid, label)
         for r, info in self.node_info.items():
             role, label = info.get("role_key") or info.get("role"), info.get("label") or r
             if role:

@@ -70,6 +70,13 @@ def test_hosts_named_directly(eparser):
     assert kinds == {"host"}
 
 
+def test_host_label_with_site_word_is_one_endpoint(eparser, ent):
+    a = eparser.parse("Route traffic from branch-A users to DC servers pod A avoiding R8")[0]
+    assert (a.entities.source, a.entities.destination, a.entities.excluded) == ("R9", "R6", ["R8"])
+    assert "UNUSED_ROUTER" not in codes(a)
+    assert "R8" not in ent.shortest_path("R9", "R6", exclude=["R8"])
+
+
 def test_dc_traffic_off_r8_names_source_and_exclusion(eparser):
     a = eparser.parse("keep DC traffic off R8")[0]
     assert a.entities.source == "R7" and a.entities.excluded == ["R8"]
