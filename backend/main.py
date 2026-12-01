@@ -171,56 +171,33 @@ def compute_engineered_features(df):
 CLASS_NAMES = ["LOW", "MEDIUM", "HIGH"]
 
 # ==============================================================================
-# ENTERPRISE TOPOLOGY - single source of truth for the backend
-# Mirrors configs/gen_configs.py (lab) - design: docs/enterprise-design.md
-# Router names R1..R10 and links L1..L15 are unchanged (ML models trained on them).
+# LAB TOPOLOGY - single source of truth for the backend: backend/topologies/
+# TOPOLOGY=enterprise (default, 10 routers R1..R10) or TOPOLOGY=isp (ISP backbone).
+# The ENTERPRISE_* names are kept as aliases of the active topology's tables.
 # ==============================================================================
 import heapq as _heapq
 
-ROUTER_ROLES = {
-    "R1":  {"role": "internet-edge", "label": "Internet Edge",            "site": "hq-dmz",     "group": "internet-edge"},
-    "R2":  {"role": "core-1",        "label": "Core-1 (HQ core)",         "site": "hq",         "group": "core"},
-    "R3":  {"role": "hq-dist-a",     "label": "HQ Distribution A",        "site": "hq",         "group": "hq-distribution"},
-    "R4":  {"role": "hq-dist-b",     "label": "HQ Distribution B",        "site": "hq",         "group": "hq-distribution"},
-    "R5":  {"role": "dc-edge-b",     "label": "DC Edge B (server pod B)", "site": "datacenter", "group": "dc-edge"},
-    "R6":  {"role": "dc-edge-a",     "label": "DC Edge A (server pod A)", "site": "datacenter", "group": "dc-edge"},
-    "R7":  {"role": "core-2",        "label": "Core-2 (DC core)",         "site": "datacenter", "group": "core"},
-    "R8":  {"role": "wan-agg",       "label": "WAN Aggregation",          "site": "hq",         "group": "wan"},
-    "R9":  {"role": "branch-a",      "label": "Branch-A WAN Router",      "site": "branch-a",   "group": "wan"},
-    "R10": {"role": "branch-b",      "label": "Branch-B WAN Router",      "site": "branch-b",   "group": "wan"},
-}
+try:
+    from backend.topologies import ACTIVE as TOPO
+except ImportError:  # started from inside backend/ (uvicorn main:app)
+    from topologies import ACTIVE as TOPO
 
-# L1..L15 in the original order; source = .0 end of 10.1.k.0/31
-ENTERPRISE_LINKS = [
-    {"id": "L1",  "source": "R1",  "src_intf": "eth1", "target": "R2",  "tgt_intf": "eth1", "metric": 10,  "type": "edge-uplink",         "meaning": "Internet edge to Core-1",            "capacity_mbps": 1000},
-    {"id": "L2",  "source": "R2",  "src_intf": "eth2", "target": "R3",  "tgt_intf": "eth1", "metric": 10,  "type": "distribution-uplink", "meaning": "Core-1 to HQ dist A",                "capacity_mbps": 1000},
-    {"id": "L3",  "source": "R3",  "src_intf": "eth2", "target": "R6",  "tgt_intf": "eth1", "metric": 20,  "type": "dci",                 "meaning": "HQ dist A to DC edge A (DCI)",       "capacity_mbps": 1000},
-    {"id": "L4",  "source": "R6",  "src_intf": "eth2", "target": "R7",  "tgt_intf": "eth1", "metric": 10,  "type": "dc-uplink",           "meaning": "DC edge A to Core-2",                "capacity_mbps": 1000},
-    {"id": "L5",  "source": "R2",  "src_intf": "eth3", "target": "R4",  "tgt_intf": "eth1", "metric": 10,  "type": "distribution-uplink", "meaning": "Core-1 to HQ dist B",                "capacity_mbps": 1000},
-    {"id": "L6",  "source": "R4",  "src_intf": "eth2", "target": "R5",  "tgt_intf": "eth1", "metric": 20,  "type": "dci",                 "meaning": "HQ dist B to DC edge B (DCI)",       "capacity_mbps": 1000},
-    {"id": "L7",  "source": "R5",  "src_intf": "eth2", "target": "R7",  "tgt_intf": "eth2", "metric": 10,  "type": "dc-uplink",           "meaning": "DC edge B to Core-2",                "capacity_mbps": 1000},
-    {"id": "L8",  "source": "R2",  "src_intf": "eth4", "target": "R8",  "tgt_intf": "eth1", "metric": 10,  "type": "core-wan",            "meaning": "Core-1 to WAN aggregation",          "capacity_mbps": 1000},
-    {"id": "L9",  "source": "R8",  "src_intf": "eth2", "target": "R9",  "tgt_intf": "eth1", "metric": 100, "type": "wan-mpls",            "meaning": "MPLS WAN circuit to Branch-A",       "capacity_mbps": 100},
-    {"id": "L10", "source": "R9",  "src_intf": "eth2", "target": "R7",  "tgt_intf": "eth3", "metric": 150, "type": "wan-vpn",             "meaning": "Internet-VPN backup Branch-A to DC", "capacity_mbps": 50},
-    {"id": "L11", "source": "R8",  "src_intf": "eth3", "target": "R10", "tgt_intf": "eth1", "metric": 100, "type": "wan-mpls",            "meaning": "MPLS WAN circuit to Branch-B",       "capacity_mbps": 100},
-    {"id": "L12", "source": "R10", "src_intf": "eth2", "target": "R7",  "tgt_intf": "eth4", "metric": 150, "type": "wan-vpn",             "meaning": "Internet-VPN backup Branch-B to DC", "capacity_mbps": 50},
-    {"id": "L13", "source": "R3",  "src_intf": "eth3", "target": "R4",  "tgt_intf": "eth3", "metric": 10,  "type": "campus-cross",        "meaning": "HQ dist A to B cross-link",          "capacity_mbps": 1000},
-    {"id": "L14", "source": "R5",  "src_intf": "eth3", "target": "R6",  "tgt_intf": "eth3", "metric": 10,  "type": "dc-cross",            "meaning": "DC edge A to B cross-link",          "capacity_mbps": 1000},
-    {"id": "L15", "source": "R9",  "src_intf": "eth3", "target": "R10", "tgt_intf": "eth3", "metric": 250, "type": "branch-metro",        "meaning": "Branch-A to Branch-B metro backup",  "capacity_mbps": 50},
-]
-
-ENTERPRISE_HOSTS = [
-    {"id": "inet-host",  "label": "Internet host",          "role": "internet",     "site": "internet",   "router": "R1",  "router_intf": "eth2", "subnet": "198.51.100.0/24", "ip": "198.51.100.10", "gateway": "198.51.100.1", "mgmt_ip": "172.20.20.21"},
-    {"id": "hq-users-a", "label": "HQ users floor A",       "role": "hq-users",     "site": "hq",         "router": "R3",  "router_intf": "eth4", "subnet": "10.10.1.0/24",    "ip": "10.10.1.10",    "gateway": "10.10.1.1",    "mgmt_ip": "172.20.20.22"},
-    {"id": "hq-users-b", "label": "HQ users floor B",       "role": "hq-users",     "site": "hq",         "router": "R4",  "router_intf": "eth4", "subnet": "10.10.2.0/24",    "ip": "10.10.2.10",    "gateway": "10.10.2.1",    "mgmt_ip": "172.20.20.23"},
-    {"id": "dc-srv-a",   "label": "DC servers pod A (app)", "role": "dc-servers",   "site": "datacenter", "router": "R6",  "router_intf": "eth4", "subnet": "10.20.1.0/24",    "ip": "10.20.1.10",    "gateway": "10.20.1.1",    "mgmt_ip": "172.20.20.24"},
-    {"id": "dc-srv-b",   "label": "DC servers pod B (db)",  "role": "dc-servers",   "site": "datacenter", "router": "R5",  "router_intf": "eth4", "subnet": "10.20.2.0/24",    "ip": "10.20.2.10",    "gateway": "10.20.2.1",    "mgmt_ip": "172.20.20.25"},
-    {"id": "br-a-users", "label": "Branch-A users",         "role": "branch-users", "site": "branch-a",   "router": "R9",  "router_intf": "eth4", "subnet": "10.10.11.0/24",   "ip": "10.10.11.10",   "gateway": "10.10.11.1",   "mgmt_ip": "172.20.20.26"},
-    {"id": "br-b-users", "label": "Branch-B users",         "role": "branch-users", "site": "branch-b",   "router": "R10", "router_intf": "eth4", "subnet": "10.10.12.0/24",   "ip": "10.10.12.10",   "gateway": "10.10.12.1",   "mgmt_ip": "172.20.20.27"},
-]
+TOPOLOGY_NAME = TOPO.NAME
+ROUTER_ROLES = TOPO.ROUTER_ROLES
+ENTERPRISE_LINKS = TOPO.LINKS
+ENTERPRISE_HOSTS = TOPO.HOSTS
 HOSTS_BY_ID = {h["id"]: h for h in ENTERPRISE_HOSTS}
-ROUTER_IDS = [f"R{i}" for i in range(1, 11)]
-VALID_ENDPOINTS = set(ROUTER_IDS) | set(HOSTS_BY_ID)
+ROUTER_IDS = list(TOPO.ROUTER_IDS)
+LOOPBACKS = dict(TOPO.LOOPBACKS)
+DEFAULT_SRC, DEFAULT_DST = TOPO.DEFAULT_FLOW
+# Nodes that are pure L2 (the IXP bridge): in the path graph, but not routers
+L2_NODES = {r for r in ROUTER_IDS if ROUTER_ROLES[r].get("group") == "ixp"}
+# Route reflectors never carry transit traffic (IS-IS overload bit)
+NO_TRANSIT = {r for r in ROUTER_IDS if ROUTER_ROLES[r].get("role") == "route-reflector"}
+# eBGP neighbours / IXP: a path may leave the AS once, never come back
+EXTERNAL_NODES = {r for r in ROUTER_IDS if ROUTER_ROLES[r].get("group") in ("external", "ixp")}
+L3_NODES = [r for r in ROUTER_IDS if r not in L2_NODES]
+VALID_ENDPOINTS = set(ROUTER_IDS) - L2_NODES | set(HOSTS_BY_ID)
 
 ADJACENCY_MAP = {r: [] for r in ROUTER_IDS}
 LINK_METRIC = {}
@@ -229,6 +206,65 @@ for _l in ENTERPRISE_LINKS:
     ADJACENCY_MAP[_l["target"]].append(_l["source"])
     LINK_METRIC[(_l["source"], _l["target"])] = _l["metric"]
     LINK_METRIC[(_l["target"], _l["source"])] = _l["metric"]
+
+
+def _hop_allowed(path: List[str], nb: str, dst: str) -> bool:
+    """Path-graph rules: no transit through route reflectors; once a path has left the
+    AS (eBGP neighbour / IXP) it may not re-enter it."""
+    if nb in NO_TRANSIT and nb != dst:
+        return False
+    if nb not in EXTERNAL_NODES and path and path[-1] in EXTERNAL_NODES:
+        if any(n not in EXTERNAL_NODES for n in path):   # left the AS earlier -> no re-entry
+            return False
+    return True
+
+
+def _dijkstra(s: str, e: str, blocked_nodes=frozenset(), blocked_edges=frozenset(), prefix=()) -> List[str]:
+    """Metric-weighted shortest path honouring _hop_allowed (ties: hops, then name)."""
+    heap = [(0, len(prefix) + 1, list(prefix) + [s])]
+    settled = set()
+    while heap:
+        cost, hops, path = _heapq.heappop(heap)
+        node = path[-1]
+        if node == e:
+            return path[len(prefix):]
+        if node in settled:
+            continue
+        settled.add(node)
+        for nb in ADJACENCY_MAP.get(node, []):
+            if nb in blocked_nodes or nb in settled or nb in path or (node, nb) in blocked_edges:
+                continue
+            if not _hop_allowed(path, nb, e):
+                continue
+            _heapq.heappush(heap, (cost + LINK_METRIC[(node, nb)], hops + 1, path + [nb]))
+    return []
+
+
+def _k_shortest(start: str, end: str, k: int) -> List[List[str]]:
+    """Yen's k-shortest loop-free paths (IS-IS cost order) - used on the larger ISP graph."""
+    first = _dijkstra(start, end)
+    if not first:
+        return []
+    A, B = [first], []
+    while len(A) < k:
+        prev = A[-1]
+        for i in range(len(prev) - 1):
+            spur, root = prev[i], prev[:i + 1]
+            edges = {(p[i], p[i + 1]) for p in A if p[:i + 1] == root and len(p) > i + 1}
+            edges |= {(b, a) for a, b in edges}
+            spur_path = _dijkstra(spur, end, frozenset(root[:-1]), frozenset(edges), prefix=tuple(root[:-1]))
+            if spur_path:
+                cand = root[:-1] + spur_path
+                if cand not in A and all(cand != c for _, _, c in B):
+                    _heapq.heappush(B, (path_cost(cand), len(cand), cand))
+        if not B:
+            break
+        A.append(_heapq.heappop(B)[2])
+    return A
+
+
+def loopback_of(router: str) -> str:
+    return LOOPBACKS[router]
 
 
 def normalize_endpoint(name: str) -> str:
@@ -266,6 +302,8 @@ def find_candidate_paths(start: str, end: str, max_paths: int = 5, max_length: i
     start, end = endpoint_router(start), endpoint_router(end)
     if not start or not end or start == end:
         return [[start]] if start == end else []
+    if len(ROUTER_IDS) > 12:
+        return _k_shortest(start, end, max_paths)
     all_paths = []
     def dfs(current, destination, visited, current_path):
         if len(current_path) > max_length:
@@ -613,21 +651,10 @@ def find_shortest_path(start: str, end: str, avoid_nodes: List[str] = None) -> L
     s, e = endpoint_router(start), endpoint_router(end)
     if s == e:
         return [s]
-    avoid = set(avoid_nodes or []) - {s, e}
-    heap = [(0, 1, [s])]
-    settled = set()
-    while heap:
-        cost, hops, path = _heapq.heappop(heap)
-        node = path[-1]
-        if node == e:
-            return path
-        if node in settled:
-            continue
-        settled.add(node)
-        for nb in ADJACENCY_MAP.get(node, []):
-            if nb in avoid or nb in settled:
-                continue
-            _heapq.heappush(heap, (cost + LINK_METRIC[(node, nb)], hops + 1, path + [nb]))
+    avoid = frozenset(set(avoid_nodes or []) - {s, e})
+    path = _dijkstra(s, e, avoid)
+    if path:
+        return path
     if avoid_nodes:
         return find_shortest_path(start, end)
     return []
@@ -697,15 +724,8 @@ prediction_state = {
     "history": []
 }
 
-ROUTER_IPS = {
-    "R1": "172.20.20.10", "R2": "172.20.20.5", "R3": "172.20.20.3", "R4": "172.20.20.9", "R5": "172.20.20.6",
-    "R6": "172.20.20.7", "R7": "172.20.20.2", "R8": "172.20.20.4", "R9": "172.20.20.8", "R10": "172.20.20.11"
-}
-
-ROUTER_SIDS = {
-    "R1": 16001, "R2": 16002, "R3": 16003, "R4": 16004, "R5": 16005,
-    "R6": 16006, "R7": 16007, "R8": 16008, "R9": 16009, "R10": 16010
-}
+ROUTER_IPS = dict(TOPO.ROUTER_IPS)   # containerlab management addresses
+ROUTER_SIDS = dict(TOPO.ROUTER_SIDS)  # SR node SIDs (SRGB 16000 + index)
 
 INTENTS = [
     {
@@ -742,26 +762,28 @@ INTENTS = [
 
 active_intent = "AVOID_CONGESTION"
 
+_DEF_PATH = find_shortest_path(DEFAULT_SRC, DEFAULT_DST)
+_DEF_SIDS = [ROUTER_SIDS[n] for n in _DEF_PATH if n in ROUTER_SIDS]
 sr_policy_state = {
-    "policy_id": "sr-policy-R1-R10-opt",
-    "status": "FORWARDING_VERIFIED", # IDLE | PREDICTING | PATH_EVALUATION | POLICY_GENERATING | POLICY_APPLYING | FORWARDING_VERIFIED | FAILED
-    "status_label": "TRAFFIC STEERED SUCCESSFULLY",
-    "source": "R1",
-    "destination": "R10",
+    "policy_id": f"sr-policy-{DEFAULT_SRC}-{DEFAULT_DST}-opt",
+    "status": "IDLE",  # IDLE | PREDICTING | PATH_EVALUATION | POLICY_GENERATING | POLICY_APPLYING | FORWARDING_VERIFIED | FAILED
+    "status_label": "NO POLICY APPLIED YET",
+    "source": DEFAULT_SRC,
+    "destination": DEFAULT_DST,
     "intent": "AVOID_CONGESTION",
-    "selected_path": ["R1", "R2", "R8", "R10"],
-    "segment_list": [16001, 16002, 16008, 16010],
+    "selected_path": _DEF_PATH,
+    "segment_list": _DEF_SIDS,
     "color": 100,
-    "binding_sid": "16001:100",
-    "next_hop_node": "R2",
-    "next_hop_ip": "172.20.20.5",
-    "target_ip": "172.20.20.11",
-    "applied_at": time.strftime("%H:%M:%S"),
-    "verification_details": "172.20.20.11 via 172.20.20.5 dev eth0 src 172.20.20.10",
+    "binding_sid": None,
+    "next_hop_node": _DEF_PATH[1] if len(_DEF_PATH) > 1 else None,
+    "next_hop_ip": None,
+    "target_ip": None,
+    "applied_at": None,
+    "verification_details": None,
     "error_message": None,
     "event_logs": [
-        f"[{time.strftime('%H:%M:%S')}] Telemetry pipeline active on Containerlab topology (R1-R10)",
-        f"[{time.strftime('%H:%M:%S')}] SR Policy sr-policy-R1-R10-opt active with Node SIDs [16001, 16002, 16008, 16010]"
+        f"[{time.strftime('%H:%M:%S')}] Telemetry pipeline active on Containerlab topology '{TOPOLOGY_NAME}' "
+        f"({len(TOPO.ISIS_ROUTERS)} IS-IS routers, {len(ENTERPRISE_LINKS)} links)",
     ]
 }
 
@@ -772,7 +794,7 @@ def add_sr_event_log(msg: str):
         sr_policy_state["event_logs"].pop(0)
 
 def apply_sr_policy_to_frr(src: str, dst: str, next_hop_ip: str, target_ip: str) -> dict:
-    src_container = f"clab-sr-project-{src}"
+    src_container = f"{TOPO.CONTAINER_PREFIX}{src}"
     cmd = ["docker", "exec", src_container, "ip", "route", "replace", f"{target_ip}/32", "via", next_hop_ip, "dev", "eth0"]
     out = run_cmd_args(cmd)
     check_cmd = ["docker", "exec", src_container, "ip", "route", "show", f"{target_ip}/32"]
@@ -781,7 +803,7 @@ def apply_sr_policy_to_frr(src: str, dst: str, next_hop_ip: str, target_ip: str)
     return {"success": success, "output": check_out if success else out, "cmd": " ".join(cmd)}
 
 def verify_frr_forwarding(src: str, target_ip: str, next_hop_ip: str) -> dict:
-    src_container = f"clab-sr-project-{src}"
+    src_container = f"{TOPO.CONTAINER_PREFIX}{src}"
     cmd = ["docker", "exec", src_container, "ip", "route", "get", target_ip]
     out = run_cmd_args(cmd)
     verified = (next_hop_ip in out) or ("dev eth0" in out)
@@ -811,7 +833,7 @@ def get_ping_rtt(src_container: str, dst_ip: str) -> Optional[float]:
             pass
     return None
 
-def get_net_dev_stats(container_name="clab-sr-project-R1"):
+def get_net_dev_stats(container_name=TOPO.CONTAINER_PREFIX + TOPO.ISIS_ROUTERS[0]):
     output = run_cmd_args(["docker", "exec", container_name, "cat", "/proc/net/dev"])
     if not output:
         return 0, 0, 0, 0
@@ -827,11 +849,17 @@ def get_net_dev_stats(container_name="clab-sr-project-R1"):
             tot_tx_p += int(parts[9])
     return tot_rx_b, tot_rx_p, tot_tx_b, tot_tx_p
 
+_IF_CAPACITY = {}
+for _l in ENTERPRISE_LINKS:
+    _IF_CAPACITY[(_l["source"], _l["src_intf"])] = _l["capacity_mbps"]
+    _IF_CAPACITY[(_l["target"], _l["tgt_intf"])] = _l["capacity_mbps"]
+
+
 def get_lab_link_tx(router: str):
     """TX bytes/packets summed over the router's IS-IS link interfaces (not eth0 mgmt, not the host LAN)."""
     intfs = ({l["src_intf"] for l in ENTERPRISE_LINKS if l["source"] == router} |
              {l["tgt_intf"] for l in ENTERPRISE_LINKS if l["target"] == router})
-    output = run_cmd_args(["docker", "exec", f"clab-sr-project-{router}", "cat", "/proc/net/dev"])
+    output = run_cmd_args(["docker", "exec", f"{TOPO.CONTAINER_PREFIX}{router}", "cat", "/proc/net/dev"])
     tot_b, tot_p, per = 0, 0, {}
     for line in (output or "").splitlines():
         if ":" not in line:
@@ -866,8 +894,8 @@ def telemetry_sampler_thread():
             is_live = (active_job["status"] in ["RUNNING", "PAUSED"])
             
             if is_live:
-                src = active_job.get("source") or "R1"
-                dst = active_job.get("destination") or "R10"
+                src = active_job.get("source") or DEFAULT_SRC
+                dst = active_job.get("destination") or DEFAULT_DST
                 # Real lab-link counters: TX on the IS-IS link interfaces of the flow's first-hop
                 # router (host-sourced flows enter via the LAN and leave on these links).
                 meas_router = (active_job.get("path") or [endpoint_router(src)])[0]
@@ -903,7 +931,9 @@ def telemetry_sampler_thread():
                     measured_mbps = 0.0
 
                 duration_sec = max(1.0, now - (active_job.get("start_time") or now))
-                bandwidth_mbps = 1000.0
+                # capacity of the busiest lab link of the measuring router (lab-scale Mbps)
+                _busiest = max(per_if_mbps, key=per_if_mbps.get) if per_if_mbps else None
+                bandwidth_mbps = float(_IF_CAPACITY.get((meas_router, _busiest)) or 1000.0)
 
                 features = compute_telemetry_features(
                     target_rate_mbps=target_rate,
@@ -1141,12 +1171,12 @@ threading.Thread(target=telemetry_sampler_thread, daemon=True).start()
 def run_traffic_worker(job_id, source, destination, mode, initial_rate, increment, interval_sec, max_rate, total_duration, protocol):
     global active_job
     
-    src_container = f"clab-sr-project-{source}"
-    dst_container = f"clab-sr-project-{destination}"
+    src_container = f"{TOPO.CONTAINER_PREFIX}{source}"
+    dst_container = f"{TOPO.CONTAINER_PREFIX}{destination}"
     # Hosts use their LAN IP, routers their loopback (and bind to it), so iperf3 crosses the
     # IS-IS lab links - never the Docker management network.
-    dst_ip = HOSTS_BY_ID[destination]["ip"] if destination in HOSTS_BY_ID else f"10.0.0.{int(destination[1:])}"
-    src_ip = HOSTS_BY_ID[source]["ip"] if source in HOSTS_BY_ID else f"10.0.0.{int(source[1:])}"
+    dst_ip = HOSTS_BY_ID[destination]["ip"] if destination in HOSTS_BY_ID else loopback_of(destination)
+    src_ip = HOSTS_BY_ID[source]["ip"] if source in HOSTS_BY_ID else loopback_of(source)
     src_bind = [] if source in HOSTS_BY_ID else ["-B", src_ip]
     active_job["source_ip"] = src_ip
     active_job["destination_ip"] = dst_ip
@@ -1554,8 +1584,8 @@ def model_compare():
 
 
 class StartTrafficRequest(BaseModel):
-    source: str = "R1"
-    destination: str = "R10"
+    source: str = DEFAULT_SRC
+    destination: str = DEFAULT_DST
     protocol: str = "tcp"
     mode: str = "RAMP_UP"
     duration_sec: int = 180
@@ -1696,7 +1726,7 @@ def start_traffic(payload: StartTrafficRequest):
         "duration_sec": payload.duration_sec,
         "protocol": payload.protocol,
         "endpoint_path": active_job.get("endpoint_path"),
-        "destination_ip": HOSTS_BY_ID[payload.destination]["ip"] if payload.destination in HOSTS_BY_ID else f"10.0.0.{int(payload.destination[1:])}"
+        "destination_ip": HOSTS_BY_ID[payload.destination]["ip"] if payload.destination in HOSTS_BY_ID else loopback_of(payload.destination)
     }
 
 
@@ -1747,8 +1777,8 @@ def get_traffic_status():
             active_job["status"] = "COMPLETED"
 
     is_active = active_job["status"] in ["RUNNING", "PAUSED"]
-    src = active_job.get("source") or "R1"
-    dst = active_job.get("destination") or "R10"
+    src = active_job.get("source") or DEFAULT_SRC
+    dst = active_job.get("destination") or DEFAULT_DST
     path = active_job.get("primary_path") or active_job.get("path") or find_shortest_path(src, dst)
 
     return {
@@ -1782,8 +1812,8 @@ _LIVE_EVAL_CACHE = {}
 @app.get("/telemetry/live")
 def get_live_telemetry():
     is_live = (active_job["status"] in ["RUNNING", "PAUSED"])
-    src = active_job.get("source") or "R1"
-    dst = active_job.get("destination") or "R10"
+    src = active_job.get("source") or DEFAULT_SRC
+    dst = active_job.get("destination") or DEFAULT_DST
     primary_path = active_job.get("primary_path") or active_job.get("path") or find_shortest_path(src, dst)
     
     cur_pred = prediction_state.get("current") or {}
@@ -2455,21 +2485,25 @@ def predict_all_models(payload: PredictionRequest, w_xgb: float = 0.70, w_mlp: f
         raise HTTPException(status_code=500, detail=f"Multi-model inference error: {str(e)}")
 
 # SHARED AUTHORITATIVE TOPOLOGY METADATA (10 ROUTERS / 15 LINKS / 7 HOSTS) - built from ENTERPRISE_* constants
-_NODE_POS = {"R1": (80, 260), "R2": (230, 260), "R3": (230, 100), "R4": (420, 100), "R5": (600, 100),
-             "R6": (420, 260), "R7": (860, 260), "R8": (380, 420), "R9": (600, 420), "R10": (740, 420)}
+_NODE_POS = TOPO.NODE_POS
 TOPOLOGY_METADATA = {
+    "name": TOPOLOGY_NAME,
+    "title": TOPO.TITLE,
     "nodes": [
         {"id": r, "label": f"{r} ({ROUTER_ROLES[r]['label']})", "role": ROUTER_ROLES[r]["label"],
          "role_key": ROUTER_ROLES[r]["role"], "site": ROUTER_ROLES[r]["site"], "group": ROUTER_ROLES[r]["group"],
-         "x": _NODE_POS[r][0], "y": _NODE_POS[r][1], "loopback": f"10.0.0.{int(r[1:])}"}
+         "asn": ROUTER_ROLES[r].get("asn"), "sid": ROUTER_SIDS.get(r),
+         "x": _NODE_POS[r][0], "y": _NODE_POS[r][1], "loopback": LOOPBACKS.get(r)}
         for r in ROUTER_IDS
     ],
     "links": [
         {"id": l["id"], "source": l["source"], "target": l["target"], "cost": l["metric"], "metric": l["metric"],
-         "capacity_mbps": l["capacity_mbps"], "type": l["type"], "meaning": l["meaning"]}
+         "capacity_mbps": l["capacity_mbps"], "capacity": l.get("capacity"), "type": l["type"], "meaning": l["meaning"],
+         "isis": l.get("isis", True)}
         for l in ENTERPRISE_LINKS
     ],
     "hosts": [dict(h) for h in ENTERPRISE_HOSTS],
+    "pops": getattr(TOPO, "POPS", None),
 }
 
 @app.get("/topology")
@@ -2478,7 +2512,10 @@ def get_topology():
         "status": "SUCCESS",
         "nodes": TOPOLOGY_METADATA["nodes"],
         "links": TOPOLOGY_METADATA["links"],
-        "hosts": TOPOLOGY_METADATA["hosts"]
+        "hosts": TOPOLOGY_METADATA["hosts"],
+        "name": TOPOLOGY_METADATA["name"],
+        "title": TOPOLOGY_METADATA["title"],
+        "pops": TOPOLOGY_METADATA["pops"],
     }
 
 
@@ -2521,8 +2558,8 @@ class SRPolicyApplyRequest(BaseModel):
 
 @app.post("/sr-policy/apply")
 def trigger_sr_policy_apply(req: SRPolicyApplyRequest):
-    src = req.source or active_job.get("source") or sr_policy_state.get("source") or "R1"
-    dst = req.destination or active_job.get("destination") or sr_policy_state.get("destination") or "R10"
+    src = req.source or active_job.get("source") or sr_policy_state.get("source") or DEFAULT_SRC
+    dst = req.destination or active_job.get("destination") or sr_policy_state.get("destination") or DEFAULT_DST
     intent_choice = req.intent or active_intent
     
     if src == dst:
@@ -2543,7 +2580,7 @@ def trigger_sr_policy_apply(req: SRPolicyApplyRequest):
         eval_res = evaluate_candidate_paths(cand_paths, src, dst, cur_util, 0.0, cur_cong, pred_cong, intent_choice)
         selected_path = eval_res.get("selected_path") or cand_paths[0]
     
-    selected_sids = [ROUTER_SIDS.get(n, 16000 + idx) for idx, n in enumerate(selected_path)]
+    selected_sids = [ROUTER_SIDS[n] for n in selected_path if n in ROUTER_SIDS]
     next_hop = selected_path[1] if len(selected_path) > 1 else selected_path[0]
     next_hop_ip = ROUTER_IPS.get(next_hop, "172.20.20.5")
     target_ip = ROUTER_IPS.get(dst, "172.20.20.11")
@@ -2599,8 +2636,8 @@ def trigger_sr_policy_apply(req: SRPolicyApplyRequest):
 
 
 class PathAssessmentRequest(BaseModel):
-    source: str = "R1"
-    destination: str = "R10"
+    source: str = DEFAULT_SRC
+    destination: str = DEFAULT_DST
     selected_path: Optional[List[str]] = None
     target_rate_mbps: Optional[float] = 300.0
     intent: Optional[str] = "AVOID_CONGESTION"
@@ -2660,7 +2697,7 @@ def assess_path_endpoint(req: PathAssessmentRequest):
     }
 
 @app.get("/path/candidates")
-def get_path_candidates(source: str = "R1", destination: str = "R10", target_rate_mbps: float = 300.0, intent: str = "AVOID_CONGESTION"):
+def get_path_candidates(source: str = DEFAULT_SRC, destination: str = DEFAULT_DST, target_rate_mbps: float = 300.0, intent: str = "AVOID_CONGESTION"):
     src = normalize_endpoint(source)
     dst = normalize_endpoint(destination)
     valid_routers = VALID_ENDPOINTS
@@ -2706,31 +2743,33 @@ def get_path_candidates(source: str = "R1", destination: str = "R10", target_rat
 import re as _re
 from concurrent.futures import ThreadPoolExecutor as _ThreadPoolExecutor
 
-ISIS_ROUTERS = [f"R{i}" for i in range(1, 11)]
-CLAB_CONTAINER_PREFIX = "clab-sr-project-"
+ISIS_ROUTERS = list(TOPO.ISIS_ROUTERS)
+BGP_ROUTERS = list(TOPO.BGP_ROUTERS)
+CLAB_CONTAINER_PREFIX = TOPO.CONTAINER_PREFIX
 VTYSH_TIMEOUT_SEC = 5
-ISIS_EXPECTED_ADJACENCIES = 30  # 15 point-to-point links x 2 ends
-SR_DATAPLANE_STATUS = "disabled (no MPLS in WSL kernel)"
 
 # Router links come from ENTERPRISE_LINKS (defined with the path engine, mirrors configs/gen_configs.py)
 ISIS_LINKS_DETAILED = [
     {"id": l["id"], "source": l["source"], "target": l["target"], "src_intf": l["src_intf"], "tgt_intf": l["tgt_intf"],
-     "subnet": f"10.1.{k}.0/31", "src_ip": f"10.1.{k}.0", "tgt_ip": f"10.1.{k}.1",
+     "subnet": l["subnet"], "src_ip": l["src_ip"], "tgt_ip": l["tgt_ip"],
      "metric": l["metric"], "type": l["type"], "meaning": l["meaning"], "capacity_mbps": l["capacity_mbps"],
      "level": "Level-2", "state": "UNKNOWN"}
-    for k, l in enumerate(ENTERPRISE_LINKS, start=1)
+    for l in ENTERPRISE_LINKS if l.get("isis", True)
 ]
-HOST_LAN_PREFIXES = [h["subnet"] for h in ENTERPRISE_HOSTS]
-INTERNET_PREFIX = "203.0.113.0/24"
+# every lab link (IS-IS + eBGP + IXP ports): used by the policy-routing deployer and telemetry
+ALL_LINKS_DETAILED = [dict(l) for l in ENTERPRISE_LINKS]
+ISIS_EXPECTED_ADJACENCIES = 2 * len(ISIS_LINKS_DETAILED)   # point-to-point links x 2 ends
+HOST_LAN_PREFIXES = [h["subnet"] for h in ENTERPRISE_HOSTS if not h.get("vrf")]
+INTERNET_PREFIX = TOPO.INTERNET_PREFIX
 
 ISIS_ROUTER_PROFILES = {
     r: {"name": r, "role": ROUTER_ROLES[r]["label"], "role_key": ROUTER_ROLES[r]["role"],
         "site": ROUTER_ROLES[r]["site"], "group": ROUTER_ROLES[r]["group"],
         "lan": next(({"host": h["id"], "subnet": h["subnet"], "gateway": h["gateway"], "interface": h["router_intf"]}
                      for h in ENTERPRISE_HOSTS if h["router"] == r), None),
-        "net": f"49.0001.0000.0000.{int(r[1:]):04d}.00",
-        "system_id": f"0000.0000.{int(r[1:]):04d}",
-        "loopback": f"10.0.0.{int(r[1:])}",
+        "net": TOPO.isis_net(r),
+        "system_id": TOPO.isis_net(r)[len(TOPO.ISIS_AREA) + 1:-3],
+        "loopback": LOOPBACKS[r],
         "interfaces": sorted({l["src_intf"] for l in ISIS_LINKS_DETAILED if l["source"] == r} |
                              {l["tgt_intf"] for l in ISIS_LINKS_DETAILED if l["target"] == r},
                              key=lambda x: int(x[3:])) + ["lo"],
@@ -2750,6 +2789,11 @@ for _r, _p in ISIS_ROUTER_PROFILES.items():
     _IP_TO_ROUTER[_p["loopback"]] = _r
 for _h in ENTERPRISE_HOSTS:
     _IP_TO_ROUTER[_h["gateway"]] = _h["router"]
+for _l in ENTERPRISE_LINKS:   # eBGP / IXP interface addresses
+    if _l.get("src_ip"):
+        _IP_TO_ROUTER.setdefault(_l["src_ip"], _l["source"])
+    if _l.get("tgt_ip"):
+        _IP_TO_ROUTER.setdefault(_l["tgt_ip"], _l["target"])
 
 
 def _container(router: str) -> str:
@@ -2959,11 +3003,12 @@ def get_live_frr_status():
         lan_cnt = 0
         for pfx in HOST_LAN_PREFIXES:
             e = _best_route_entry(t["routes"].get(pfx, []))
-            if e and e.get("protocol") in ("isis", "connected") and e.get("installed"):
+            if e and e.get("protocol") in TOPO.LAN_ROUTE_PROTOCOLS and e.get("installed"):
                 lan_cnt += 1
         lan_routes[r] = lan_cnt
         # IS-IS default from the internet edge (R1 itself originates it, so it has none in its RIB)
-        default_route[r] = (r == "R1") or any(x.get("protocol") == "isis" for x in t["routes"].get("0.0.0.0/0", []))
+        default_route[r] = (r in TOPO.DEFAULT_ROUTE_ORIGINS) or any(
+            x.get("protocol") in ("isis", "bgp") for x in t["routes"].get("0.0.0.0/0", []))
         inet = _best_route_entry(t["routes"].get(INTERNET_PREFIX, []))
         internet_route[r] = bool(inet and inet.get("installed"))
     responding = len(ISIS_ROUTERS) - len(errors)
@@ -2994,16 +3039,17 @@ def get_live_frr_status():
         "convergence_status": ("CONVERGED" if full_reach else "CONVERGING") if converged else ("DEGRADED" if adj_up else "DOWN"),
         # VERIFIED additionally needs every host LAN reachable from every router
         "connectivity_status": "VERIFIED" if (converged and full_reach and lans_ok) else ("PARTIAL" if adj_up else "UNAVAILABLE"),
-        "segment_routing": "disabled",
-        "sr_dataplane": SR_DATAPLANE_STATUS,
+        "segment_routing": (f"IS-IS SR-MPLS (SRGB {TOPO.SRGB[0]}-{TOPO.SRGB[1]})" if hasattr(TOPO, "SRGB") else "disabled"),
+        "sr_dataplane": sr_dataplane_status(),
+        "topology": TOPOLOGY_NAME,
         "node_statuses": node_statuses,
         "errors": errors,
         "source": "live (vtysh)",
     }
 
 
-def get_frr_isis_config_text(router_id: str = "R1"):
-    profile = ISIS_ROUTER_PROFILES.get(router_id, ISIS_ROUTER_PROFILES["R1"])
+def get_frr_isis_config_text(router_id: str = ISIS_ROUTERS[0]):
+    profile = ISIS_ROUTER_PROFILES.get(router_id, ISIS_ROUTER_PROFILES[ISIS_ROUTERS[0]])
     ok, out, err = _vtysh(router_id, "show running-config")
     return {
         "router": router_id,
@@ -3025,8 +3071,8 @@ def generate_isis_neighbors(router_id: Optional[str] = None):
     return neighbors
 
 
-def generate_isis_routes(router_id: Optional[str] = "R1"):
-    r_id = router_id.upper() if router_id and router_id.upper() in ISIS_ROUTER_PROFILES else "R1"
+def generate_isis_routes(router_id: Optional[str] = ISIS_ROUTERS[0]):
+    r_id = router_id.upper() if router_id and router_id.upper() in ISIS_ROUTER_PROFILES else ISIS_ROUTERS[0]
     t = _query_routes(r_id)
     if "error" in t:
         return [], t["error"]
@@ -3034,11 +3080,11 @@ def generate_isis_routes(router_id: Optional[str] = "R1"):
     loop_owner = {f"{p['loopback']}/32": r for r, p in ISIS_ROUTER_PROFILES.items()}
     link_by_subnet = {l["subnet"]: l for l in ISIS_LINKS_DETAILED}
     for prefix, entries in t["routes"].items():
-        if not prefix.startswith("10."):
+        if prefix.startswith("172.20.20.") or prefix == "0.0.0.0/0":
             continue  # skip the management network / defaults
         for e in entries:
             proto = e.get("protocol")
-            if proto not in ("connected", "isis"):
+            if proto not in ("connected", "isis", "bgp"):
                 continue
             nh = next(iter(e.get("nexthops", [])), {})
             nh_ip = nh.get("ip")
@@ -3055,8 +3101,9 @@ def generate_isis_routes(router_id: Optional[str] = "R1"):
                 "destination": prefix,
                 "next_hop": f"{nh_ip} ({nh_node})" if nh_ip else "DIRECT",
                 "interface": nh.get("interfaceName", ""),
-                "protocol": "C" if proto == "connected" else "I L2",
-                "protocol_label": ("Connected (Loopback)" if tag == "LOCAL_LOOPBACK" else "Connected") if proto == "connected" else "IS-IS Level-2",
+                "protocol": {"connected": "C", "bgp": "B"}.get(proto, "I L2"),
+                "protocol_label": (("Connected (Loopback)" if tag == "LOCAL_LOOPBACK" else "Connected") if proto == "connected"
+                                   else ("BGP" if proto == "bgp" else "IS-IS Level-2")),
                 "metric": e.get("metric", 0),
                 "status": ("ACTIVE (FIB)" if proto == "connected" else "SELECTED (FIB >*)") if fib else
                           ("REJECTED" if e.get("selected") else "INACTIVE"),
@@ -3074,25 +3121,11 @@ def generate_isis_routes(router_id: Optional[str] = "R1"):
 
 
 # Predefined connectivity verification matrix
-CONNECTIVITY_PRESETS = [
-    {"source": "R1", "destination": "R7", "description": "Ingress Edge to Egress Edge Primary Path"},
-    {"source": "R1", "destination": "R10", "description": "Ingress Edge to Alternative Egress Edge"},
-    {"source": "R2", "destination": "R8", "description": "Core Upper Tier to Core Lower Tier"},
-    {"source": "R3", "destination": "R6", "description": "Core Primary Spine Link"},
-    {"source": "R4", "destination": "R5", "description": "Upper Alternate Transit Path"},
-    {"source": "R8", "destination": "R10", "description": "Lower Transit to Edge Destination"},
-    {"source": "R5", "destination": "R7", "description": "Upper Alternate Egress Handoff"},
-    {"source": "R9", "destination": "R10", "description": "Cross Core Spine Adjacency"}
-]
+CONNECTIVITY_PRESETS = list(TOPO.CONNECTIVITY_PRESETS)
 
 
-# Host-to-host checks over the enterprise LANs (fail honestly if a host container is missing)
-CONNECTIVITY_HOST_PRESETS = [
-    {"source": "br-b-users", "destination": "inet-host", "description": "Branch-B users to the internet"},
-    {"source": "hq-users-a", "destination": "dc-srv-b", "description": "HQ users to DC DB pod (across the DCI)"},
-    {"source": "br-a-users", "destination": "dc-srv-a", "description": "Branch-A users to DC app pod (MPLS WAN)"},
-    {"source": "br-a-users", "destination": "br-b-users", "description": "Branch to branch (via WAN hub)"},
-]
+# Host-to-host checks over the lab LANs (fail honestly if a host container is missing)
+CONNECTIVITY_HOST_PRESETS = list(TOPO.CONNECTIVITY_HOST_PRESETS)
 
 
 def _endpoint_addr(name: str):
@@ -3184,10 +3217,10 @@ def api_isis_status():
 
 @app.get("/isis/config")
 @app.get("/api/isis/config")
-def api_isis_config(router: str = "R1"):
+def api_isis_config(router: str = ISIS_ROUTERS[0]):
     router_clean = router.upper()
     if router_clean not in ISIS_ROUTER_PROFILES:
-        router_clean = "R1"
+        router_clean = ISIS_ROUTERS[0]
     config_data = get_frr_isis_config_text(router_clean)
     return {
         "status": "SUCCESS" if not config_data["error"] else "ERROR",
@@ -3214,8 +3247,8 @@ def api_isis_neighbors(router: Optional[str] = None):
 
 @app.get("/isis/routes")
 @app.get("/api/isis/routes")
-def api_isis_routes(router: str = "R1"):
-    router_clean = router.upper() if router and router.upper() in ISIS_ROUTER_PROFILES else "R1"
+def api_isis_routes(router: str = ISIS_ROUTERS[0]):
+    router_clean = router.upper() if router and router.upper() in ISIS_ROUTER_PROFILES else ISIS_ROUTERS[0]
     routes, error = generate_isis_routes(router_clean)
     return {
         "status": "SUCCESS" if not error else "ERROR",
@@ -3245,8 +3278,8 @@ def api_isis_connectivity():
     }
 
 class LivePingRequest(BaseModel):
-    source: str = "R1"
-    destination: str = "R7"
+    source: str = CONNECTIVITY_PRESETS[0]["source"]
+    destination: str = CONNECTIVITY_PRESETS[0]["destination"]
     count: int = 3
 
 @app.post("/isis/ping")
@@ -3290,8 +3323,75 @@ def api_isis_topology():
         "links": links,
         "hosts": hosts,
         "errors": errors,
-        "sr_dataplane": SR_DATAPLANE_STATUS,
+        "sr_dataplane": sr_dataplane_status(),
     }
+
+
+def sr_dataplane_status() -> Dict[str, Any]:
+    """How intents are forwarded right now: SR-MPLS label push (kernel MPLS present) or policy routing."""
+    d = globals().get("intent_deployer")
+    if d is not None and hasattr(d, "dataplane_status"):
+        return d.dataplane_status()
+    return {"mode": "linux-policy-routing", "mpls_kernel": False,
+            "detail": "this topology has no SR configuration" if not hasattr(TOPO, "SRGB")
+                      else "intent dataplane disabled (INTENT_DATAPLANE=0)"}
+
+
+def _bgp_summary(router: str) -> Dict[str, Any]:
+    ok, out, err = _vtysh(router, "show bgp ipv4 unicast summary json")
+    if not ok:
+        return {"error": err or "no response"}
+    try:
+        data = json.loads(out or "{}")
+    except Exception as exc:
+        return {"error": f"bad json: {exc}"}
+    sessions = []
+    for ip, p in (data.get("peers") or {}).items():
+        peer = _IP_TO_ROUTER.get(ip, ip)
+        sessions.append({"neighbor": ip, "peer": peer, "remote_as": p.get("remoteAs"), "state": p.get("state"),
+                         "uptime": p.get("peerUptime"), "pfx_received": p.get("pfxRcd"), "pfx_sent": p.get("pfxSnt"),
+                         "type": "iBGP" if p.get("remoteAs") == data.get("as") else "eBGP",
+                         "description": p.get("desc")})
+    return {"as": data.get("as"), "router_id": data.get("routerId"), "sessions": sessions}
+
+
+@app.get("/api/bgp/status")
+def api_bgp_status():
+    """Live BGP sessions on every BGP speaker (iBGP to the route reflectors, eBGP to transit/peers/customers)."""
+    if not BGP_ROUTERS:
+        return {"status": "SUCCESS", "enabled": False, "routers": {}, "topology": TOPOLOGY_NAME}
+    res = _parallel(_bgp_summary, BGP_ROUTERS)
+    sess = [dict(x, router=r) for r, v in res.items() for x in v.get("sessions", [])]
+    est = sum(1 for x in sess if x["state"] == "Established")
+    return {"status": "SUCCESS", "enabled": True, "topology": TOPOLOGY_NAME, "routers": res,
+            "sessions_total": len(sess), "sessions_established": est,
+            "ibgp": {"total": sum(1 for x in sess if x["type"] == "iBGP"),
+                     "established": sum(1 for x in sess if x["type"] == "iBGP" and x["state"] == "Established")},
+            "ebgp": {"total": sum(1 for x in sess if x["type"] == "eBGP"),
+                     "established": sum(1 for x in sess if x["type"] == "eBGP" and x["state"] == "Established")},
+            "errors": {r: v["error"] for r, v in res.items() if "error" in v}}
+
+
+def _sr_router_state(router: str) -> Dict[str, Any]:
+    ok, lfib, err = _run_live(["docker", "exec", _container(router), "ip", "-M", "route", "show"])
+    labels = [l for l in (lfib or "").splitlines() if l[:1].isdigit()]
+    ok2, frr, _ = _vtysh(router, "show isis route backup")
+    backups = len([l for l in (frr or "").splitlines() if "/" in l and "." in l])
+    ok3, plat, _ = _run_live(["docker", "exec", _container(router), "cat", "/proc/sys/net/mpls/platform_labels"])
+    return {"mpls_routes": len(labels), "platform_labels": int(plat.strip()) if ok3 and plat.strip().isdigit() else 0,
+            "tilfa_backup_routes": backups, "lfib_sample": labels[:6], "error": None if ok else err}
+
+
+@app.get("/api/sr/status")
+def api_sr_status():
+    """SR-MPLS dataplane state: kernel MPLS, LFIB size and TI-LFA backups per router, active SR policies."""
+    if not hasattr(TOPO, "SRGB"):
+        return {"status": "SUCCESS", "enabled": False, "topology": TOPOLOGY_NAME, "dataplane": sr_dataplane_status()}
+    res = _parallel(_sr_router_state, [r for r in ISIS_ROUTERS if r in ROUTER_SIDS])
+    deps = intent_deployer.deployments() if intent_deployer else {}
+    return {"status": "SUCCESS", "enabled": True, "topology": TOPOLOGY_NAME, "srgb": list(TOPO.SRGB),
+            "srlb": list(TOPO.SRLB), "node_sids": ROUTER_SIDS, "dataplane": sr_dataplane_status(), "routers": res,
+            "policies": [dict(p, intent_id=k) for k, d in deps.items() for p in ((d.get("sr") or {}).get("policies") or [])]}
 
 # ==============================================================
 # AI NETWORK COPILOT & OLLAMA / LLM SERVICE
@@ -3401,15 +3501,19 @@ def copilot_chat_endpoint(req: CopilotIntentRequest):
     except Exception:
         pass
 
+    _cands = find_candidate_paths(DEFAULT_SRC, DEFAULT_DST, max_paths=2)
+    _prim = _cands[0] if _cands else []
+    _prot = _cands[1] if len(_cands) > 1 else []
+    _sid = lambda p: [f"{n} ({ROUTER_SIDS[n]})" if n in ROUTER_SIDS else n for n in p]
     system_context = f"""You are the SR-TE AI Network Copilot in a carrier-grade Segment Routing autonomous network NOC.
 Network State:
-- Backbone Routers: R1 through R10
+- Topology: {TOPO.TITLE} - {len(ISIS_ROUTERS)} IS-IS routers, {len(ENTERPRISE_LINKS)} links
 - Active Traffic Intent: {curr_intent}
 - Live Core Link Utilization: {live_util:.1f}% ({live_bw} Mbps capacity)
 - Live Latency: {live_lat:.2f} ms | Packet Loss: {live_loss:.2f}% | Packet Rate: {live_pps:,.0f} pps
 - ML Early-Warning Prediction (XGBoost + Hybrid): {ml_pred} Congestion (Confidence: {ml_conf})
-- Primary Default Path: R1 -> R2 -> R3 -> R6 -> R7
-- Candidate Protection Path: R1 -> R2 -> R4 -> R5 -> R7
+- Primary Default Path ({DEFAULT_SRC} to {DEFAULT_DST}): {' -> '.join(_prim)}
+- Candidate Protection Path: {' -> '.join(_prot) or 'none'}
 - Active Policy Status: {curr_status}
 
 Answer the network engineer's request concisely, authoritatively, and accurately using Segment Routing (SR-MPLS / SRv6), IS-IS SPF, and ML predictive traffic engineering principles."""
@@ -3424,7 +3528,7 @@ Answer the network engineer's request concisely, authoritatively, and accurately
     if "reroute" in lower or "optimize" in lower or "congest" in lower or "avoid" in lower:
         action_result = {
             "policy_id": f"SR-POLICY-{int(time.time()) % 10000}",
-            "path": ["R1 (16001)", "R2 (16002)", "R4 (16004)", "R5 (16005)", "R7 (16007)"],
+            "path": _sid(_prot or _prim),
             "sla_status": f"PASSED (Latency: {live_lat:.2f}ms, Loss: {live_loss:.2f}%)",
             "action": "POLICY_APPLIED",
             "intent": curr_intent,
@@ -3434,22 +3538,22 @@ Answer the network engineer's request concisely, authoritatively, and accurately
             llm_output = (
                 f"Evaluated telemetry and predictive ML state. XGBoost & Dynamic Ensemble indicate {ml_pred} "
                 f"congestion risk (Utilization: {live_util:.1f}%, Latency: {live_lat:.2f}ms). "
-                f"Under active intent '{curr_intent}', computed dynamic SR candidate path [R1 -> R2 -> R4 -> R5 -> R7] "
-                f"with 0.0% packet drop and {live_bw:.0f} Mbps bandwidth headroom. Forwarding verified via FRR Segment Routing."
+                f"Under active intent '{curr_intent}', candidate SR path [{' -> '.join(_prot or _prim)}] "
+                f"(segment list computed from node SIDs). Deploy it from the Intent Workflow to steer traffic and verify forwarding."
             )
     elif "is-is" in lower or "shortest" in lower or "spf" in lower:
         action_result = {
-            "cost": 30,
-            "hops": 4,
+            "cost": path_cost(_prim),
+            "hops": max(0, len(_prim) - 1),
             "algorithm": "Dijkstra SPF Level-2",
-            "path": ["R1", "R2", "R3", "R6", "R7"],
+            "path": _prim,
             "area": "49.0001"
         }
         if not llm_output:
             llm_output = (
-                f"IS-IS Level-2 link-state database reports all 10 nodes (R1-R10) adjacent in Area 49.0001. "
-                f"The default IS-IS shortest path from R1 to R7 follows metric-10 links: "
-                f"R1 (16001) -> R2 (16002) -> R3 (16003) -> R6 (16006) -> R7 (16007) with aggregate cost 40."
+                f"Topology '{TOPOLOGY_NAME}': {len(ISIS_ROUTERS)} IS-IS Level-2 routers in area {TOPO.ISIS_AREA}. "
+                f"The metric-weighted shortest path from {DEFAULT_SRC} to {DEFAULT_DST} is "
+                f"{' -> '.join(_sid(_prim))} with cost {path_cost(_prim)} (from the configured IS-IS metrics)."
             )
     elif "predict" in lower or "xgboost" in lower or "ml" in lower or "model" in lower:
         action_result = {
@@ -3467,14 +3571,14 @@ Answer the network engineer's request concisely, authoritatively, and accurately
             )
     elif "status" in lower or "health" in lower or "topology" in lower:
         action_result = {
-            "topology": "Containerlab 10-Node SR Mesh",
-            "status": "HEALTHY",
-            "active_nodes": 10,
+            "topology": TOPO.TITLE,
+            "status": "SEE /api/isis/status",
+            "active_nodes": len(ISIS_ROUTERS),
             "live_links": len(ISIS_LINKS_DETAILED)
         }
         if not llm_output:
             llm_output = (
-                f"All 10 routers (R1 through R10) are operational. Core link utilization is stable at {live_util:.1f}%, "
+                f"The {len(ISIS_ROUTERS)}-router '{TOPOLOGY_NAME}' lab: link utilization {live_util:.1f}%, "
                 f"average RTT is {live_lat:.2f}ms, and telemetry streaming is active via Linux kernel netlink."
             )
     else:
@@ -3504,7 +3608,7 @@ try:
     from backend.intent_engine.repository import IntentRepository
     from backend.intent_engine.service import IntentService, PathEngineAdapter
     from backend.intent_engine.topology import load_enterprise_topology
-    from backend.intent_engine.dataplane import LabModel, PolicyRoutingDeployer
+    from backend.intent_engine.dataplane import LabModel, PolicyRoutingDeployer, SrMplsDeployer
     from backend.intent_engine.telemetry import LabTelemetry
     from backend.intent_engine.assurance import AssuranceEngine, create_workflow_router
 except ImportError:  # started from inside backend/ (uvicorn main:app)
@@ -3512,7 +3616,7 @@ except ImportError:  # started from inside backend/ (uvicorn main:app)
     from intent_engine.repository import IntentRepository
     from intent_engine.service import IntentService, PathEngineAdapter
     from intent_engine.topology import load_enterprise_topology
-    from intent_engine.dataplane import LabModel, PolicyRoutingDeployer
+    from intent_engine.dataplane import LabModel, PolicyRoutingDeployer, SrMplsDeployer
     from intent_engine.telemetry import LabTelemetry
     from intent_engine.assurance import AssuranceEngine, create_workflow_router
 
@@ -3538,16 +3642,33 @@ def _intent_apply(src: str, dst: str, path: List[str], intent: str) -> Dict[str,
 intent_topology = load_enterprise_topology(
     nodes=TOPOLOGY_METADATA["nodes"],
     links=ENTERPRISE_LINKS,
-    hosts=ENTERPRISE_HOSTS,
+    hosts=[h for h in ENTERPRISE_HOSTS if not h.get("vrf")],   # L3VPN sites are not steerable endpoints
     node_sids=ROUTER_SIDS,
+    vocabulary=TOPO,
 )
-# Closed loop: live telemetry -> features -> ML risk -> path selection -> policy-routing deployment -> assurance.
-intent_lab = LabModel.from_backend(ISIS_LINKS_DETAILED, ENTERPRISE_HOSTS, ROUTER_IDS)
+# Closed loop: live telemetry -> features -> ML risk -> path selection -> deployment -> assurance.
+intent_lab = LabModel.from_backend(ENTERPRISE_LINKS, ENTERPRISE_HOSTS, LOOPBACKS, l2_nodes=L2_NODES,
+                                   sids=ROUTER_SIDS if hasattr(TOPO, "SRGB") else {}, no_transit=NO_TRANSIT,
+                                   container_prefix=TOPO.CONTAINER_PREFIX)
 # INTENT_DATAPLANE=0 (used by the test suite) keeps the intent service off the live lab.
 INTENT_DATAPLANE_ON = os.environ.get("INTENT_DATAPLANE", "1") != "0"
-intent_deployer = PolicyRoutingDeployer(intent_lab) if INTENT_DATAPLANE_ON else None
 intent_telemetry = LabTelemetry(intent_lab, ROUTER_IDS, feature_fn=compute_telemetry_features,
                                 predict_fn=predict_features_vector)
+
+
+def _down_links() -> List[str]:
+    snap = intent_telemetry.latest or {}
+    return [lid for lid, l in (snap.get("links") or {}).items() if l.get("state") != "UP"]
+
+
+# SR-MPLS (segment list at the headend, label-switched core) when the topology runs SR and the kernel
+# forwards MPLS (checked at runtime); per-hop Linux policy routing otherwise.
+if not INTENT_DATAPLANE_ON:
+    intent_deployer = None
+elif hasattr(TOPO, "SRGB"):
+    intent_deployer = SrMplsDeployer(intent_lab, down_links=_down_links)
+else:
+    intent_deployer = PolicyRoutingDeployer(intent_lab)
 
 
 def _intent_path_risk(paths: List[List[str]], demand_mbps: Optional[float] = None) -> List[Dict[str, Any]]:
@@ -3568,7 +3689,8 @@ intent_service = IntentService(
     ),
     deployer=intent_deployer,
 )
-intent_assurance = AssuranceEngine(intent_service, intent_telemetry, routers=ROUTER_IDS) if intent_deployer else None
+intent_assurance = AssuranceEngine(intent_service, intent_telemetry, routers=L3_NODES,
+                                   bgp_routers=BGP_ROUTERS) if intent_deployer else None
 if intent_assurance:
     app.include_router(create_workflow_router(intent_assurance))
 app.include_router(create_intent_router(intent_service))

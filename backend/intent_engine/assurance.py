@@ -7,6 +7,10 @@ Every ``interval`` seconds, for each policy installed by the deployer:
 * sla         - end-to-end ping: latency / loss against the intent's limits
 * utilization - measured bottleneck utilisation (and bandwidth headroom)
 * ml_risk     - ML congestion class on the path's live feature vector
+* bgp         - (topologies with BGP) sessions of the path's routers: an eBGP session towards the next
+                hop of the path down -> VIOLATED, any other session of those routers down -> AT_RISK
+* labels      - (SR-MPLS deployments) the pushed label stack, followed through every router's MPLS
+                table (ip -M route), lands on the policy path
 
 Each check is SATISFIED / AT_RISK / VIOLATED; the policy status is the worst.
 "Policy still satisfied?" is Yes for SATISFIED (and for AT_RISK that has not
@@ -37,9 +41,15 @@ def worst(states: List[str]) -> str:
 
 # ----------------------------------------------------------------- decisions
 def evaluate_checks(path: List[str], constraints: Dict[str, Any], risk: Dict[str, Any], trace: Dict[str, Any],
-                    sla: Dict[str, Any], cfg: Dict[str, float]) -> List[Dict[str, Any]]:
-    """Pure decision logic for one assurance cycle (unit tested)."""
+                    sla: Dict[str, Any], cfg: Dict[str, float], trace_path: Optional[List[str]] = None,
+                    bgp: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """Pure decision logic for one assurance cycle (unit tested).
+
+    ``trace_path``: the path as traceroute can see it (L2 fabric nodes removed); defaults to ``path``.
+    ``bgp``: {"critical_down": [...], "other_down": [...], "established": n, "total": n} or None.
+    """
     checks = []
+    want = trace_path if trace_path is not None else path
 
     def add(name, state, detail, value=None):
         checks.append({"check": name, "state": state, "detail": detail, "value": value})
@@ -51,10 +61,19 @@ def evaluate_checks(path: List[str], constraints: Dict[str, Any], risk: Dict[str
     got = trace.get("routers") or []
     if not trace.get("ok") and not got:
         add("path", "AT_RISK", f"traceroute failed: {trace.get('error')}", got)
-    elif got == path:
+    elif got == want:
         add("path", "SATISFIED", "traceroute follows the policy path " + " → ".join(got), got)
     else:
-        add("path", "VIOLATED", f"traceroute {' → '.join(got) or '-'} ≠ policy {' → '.join(path)}", got)
+        add("path", "VIOLATED", f"traceroute {' → '.join(got) or '-'} ≠ policy {' → '.join(want)}", got)
+
+    walks = trace.get("label_walks")
+    if walks:
+        bad = [w for w in walks if not w.get("ok")]
+        if bad:
+            add("labels", "VIOLATED", "; ".join(w.get("error") or "label walk failed" for w in bad), walks)
+        else:
+            add("labels", "SATISFIED", "label stack switched along " +
+                "; ".join(" → ".join(w["routers"]) for w in walks), walks)
 
     loss, rtt = sla.get("loss_pct"), sla.get("rtt_avg_ms")
     max_lat, max_loss = constraints.get("max_latency_ms"), constraints.get("max_packet_loss_pct")
@@ -85,6 +104,16 @@ def evaluate_checks(path: List[str], constraints: Dict[str, Any], risk: Dict[str
             f"(threshold {cfg['util_at_risk_pct']:g}%, free {free:.1f} Mbps)", util)
     else:
         add("utilization", "SATISFIED", f"bottleneck {risk.get('bottleneck_link')} at {util:g}% of {cap:g} Mbps", util)
+
+    if bgp is not None:
+        crit, other = bgp.get("critical_down") or [], bgp.get("other_down") or []
+        if crit:
+            add("bgp", "VIOLATED", "eBGP/iBGP session on the path down: " + ", ".join(crit), bgp)
+        elif other:
+            add("bgp", "AT_RISK", "BGP session(s) down on path routers: " + ", ".join(other), bgp)
+        else:
+            add("bgp", "SATISFIED", f"{bgp.get('established', 0)}/{bgp.get('total', 0)} BGP sessions of the path "
+                                    f"routers established", bgp)
 
     cong = risk.get("congestion_risk")
     if not risk.get("features"):
@@ -123,12 +152,14 @@ def default_config() -> Dict[str, float]:
 
 # -------------------------------------------------------------------- engine
 class AssuranceEngine:
-    def __init__(self, service, telemetry, cfg: Optional[Dict[str, float]] = None, routers: Optional[List[str]] = None):
+    def __init__(self, service, telemetry, cfg: Optional[Dict[str, float]] = None, routers: Optional[List[str]] = None,
+                 bgp_routers: Optional[List[str]] = None):
         self.service = service
         self.deployer = service.deployer
         self.telemetry = telemetry
         self.cfg = cfg or default_config()
         self.routers = routers or []
+        self.bgp_routers = set(bgp_routers or [])
         self.history: Dict[str, Deque[Dict[str, Any]]] = {}
         self.reevaluations: Dict[str, Deque[Dict[str, Any]]] = {}
         self.last_reroute: Dict[str, float] = {}
@@ -186,7 +217,9 @@ class AssuranceEngine:
         risk = self.telemetry.path_risk(path, snap, constraints.get("min_bandwidth_mbps"))
         trace = self.deployer.probe_path(dep["src"], dep["dst"])
         sla = self.deployer.probe_sla(dep["src"], dep["dst"])
-        checks = evaluate_checks(path, constraints, risk, trace, sla, self.cfg)
+        l3 = self.deployer.lab.l3_path(path)
+        bgp = self.bgp_view(l3) if self.bgp_routers else None
+        checks = evaluate_checks(path, constraints, risk, trace, sla, self.cfg, trace_path=l3, bgp=bgp)
         status = worst([c["state"] for c in checks if c["state"] != "UNKNOWN"])
         hist = self.history.setdefault(key, deque(maxlen=120))
         prev = hist[-1]["status"] if hist else None
@@ -214,6 +247,28 @@ class AssuranceEngine:
             self.reevaluations.setdefault(key, deque(maxlen=50)).append(ev)
             entry["reevaluation"] = ev
         return entry
+
+    def bgp_view(self, l3_path: List[str]) -> Optional[Dict[str, Any]]:
+        """Session state of the BGP speakers on the path; a session to the next/previous hop is critical."""
+        routers = [r for r in l3_path if r in self.bgp_routers]
+        if not routers:
+            return None
+        state = self.deployer.probe_bgp(routers)
+        if not state:
+            return None
+        ip_to_node = self.deployer.lab.ip_to_node
+        crit, other, est, total = [], [], 0, 0
+        for i, r in enumerate(l3_path):
+            for ip, p in (state.get(r) or {}).items():
+                total += 1
+                peer = ip_to_node.get(ip, ip)
+                if p.get("state") == "Established":
+                    est += 1
+                    continue
+                label = f"{r}↔{peer} ({p.get('state')})"
+                neighbours = set(l3_path[max(0, i - 1):i + 2]) - {r}
+                (crit if peer in neighbours else other).append(label)
+        return {"routers": routers, "established": est, "total": total, "critical_down": crit, "other_down": other}
 
     def reevaluate_now(self, key: str) -> Dict[str, Any]:
         with self._busy:
