@@ -11,6 +11,21 @@ export default function NetworkTopology() {
   const [liveLinks, setLiveLinks] = useState({});
   const [liveHosts, setLiveHosts] = useState({});
 
+  const [intentDeps, setIntentDeps] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      try {
+        const r = await fetch('/api/workflow/deployments');
+        if (r.ok && alive) setIntentDeps((await r.json()).deployments || []);
+      } catch (e) { /* workflow API not available */ }
+    };
+    load();
+    const id = setInterval(load, 5000);
+    return () => { alive = false; clearInterval(id); };
+  }, []);
+  const intentDep = intentDeps.length ? intentDeps[intentDeps.length - 1] : null;
+
   useEffect(() => {
     let alive = true;
     const load = async () => {
@@ -36,11 +51,14 @@ export default function NetworkTopology() {
     ? (telemetry.features.link_utilization_pct || 0)
     : 0;
 
-  const activeSrc = telemetry.source || 'R1';
-  const activeDst = telemetry.destination || 'R10';
+  // A deployed intent policy (policy-routed path) takes the highlight when no traffic job is running.
+  const showIntent = !!intentDep && !isLive;
+  const activeSrc = showIntent ? intentDep.path[0] : (telemetry.source || 'R1');
+  const activeDst = showIntent ? intentDep.path[intentDep.path.length - 1] : (telemetry.destination || 'R10');
 
   // Strict Authoritative Active Path dynamically synced with injected flow
   const activePathNodes = useMemo(() => {
+    if (showIntent) return intentDep.path;
     if (telemetry.primaryPath && Array.isArray(telemetry.primaryPath) && telemetry.primaryPath.length >= 2) {
       return telemetry.primaryPath;
     }
@@ -48,7 +66,7 @@ export default function NetworkTopology() {
       return telemetry.path;
     }
     return findShortestPath(activeSrc, activeDst);
-  }, [telemetry.primaryPath, telemetry.path, activeSrc, activeDst]);
+  }, [showIntent, intentDep, telemetry.primaryPath, telemetry.path, activeSrc, activeDst]);
 
   // Dynamically computed alternate/reroute path from candidate paths or optimal detour
   const alternatePathNodes = useMemo(() => {
@@ -153,6 +171,22 @@ export default function NetworkTopology() {
           )}
         </div>
       </div>
+
+      {intentDeps.length > 0 && (
+        <div className="p-3 bg-indigo-950/40 rounded-xl border border-indigo-500/40 text-indigo-100 text-xs space-y-1">
+          {intentDeps.map(d => (
+            <div key={d.intent_id} className="flex flex-wrap items-center gap-2">
+              <span className="px-2 py-0.5 rounded text-[9.5px] font-bold bg-indigo-900/80 border border-indigo-500">INTENT POLICY</span>
+              <strong>{d.path.join(' → ')}</strong>
+              <span className="text-indigo-300">{d.src.join(', ')} → {d.dst.join(', ')} · table {d.table}</span>
+              <span className={`px-2 py-0.5 rounded text-[9.5px] font-bold border ${d.status === 'SATISFIED' ? 'text-emerald-300 border-emerald-600' : d.status === 'AT_RISK' ? 'text-amber-300 border-amber-600' : d.status === 'VIOLATED' ? 'text-rose-300 border-rose-600' : 'text-slate-300 border-slate-600'}`}>
+                {d.status || 'ASSURING'}
+              </span>
+              <span className="text-[10px] text-slate-400">policy routing (SR labels computed, MPLS dataplane unavailable)</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Alternate Detour Banner if Early Warning is Active */}
       {(isCongestedIn15M || telemetry.earlyWarningActive) && alternatePathNodes.length > 0 && (
