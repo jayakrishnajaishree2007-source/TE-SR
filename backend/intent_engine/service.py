@@ -263,6 +263,9 @@ class IntentService:
         return self.get(intent_id)
 
     REROUTE_MARGIN = 20.0  # live-score improvement needed to move a still-compliant policy (hysteresis)
+    # A measured bottleneck at/above this utilisation makes a candidate non-compliant (same default as the
+    # assurance engine's VIOLATED threshold; env ASSURANCE_UTIL_VIOLATED_PCT).
+    SATURATED_UTIL_PCT = float(__import__("os").environ.get("ASSURANCE_UTIL_VIOLATED_PCT", 95))
 
     def reevaluate(self, intent_id: str, reason: str = "manual re-evaluation", trigger: str = "manual") -> Dict[str, Any]:
         """Recompute with fresh telemetry + ML, re-validate and redeploy make-before-break if a better path exists."""
@@ -449,6 +452,9 @@ class IntentService:
                     v = cand["constraint_check"]["violations"]
                     if risk.get("down_links"):
                         v.append(f"link(s) {', '.join(risk['down_links'])} down")
+                    if util >= self.SATURATED_UTIL_PCT:
+                        v.append(f"bottleneck {risk.get('bottleneck_link')} saturated "
+                                 f"({util:g}% ≥ {self.SATURATED_UTIL_PCT:g}%)")
                     lim = n.max_utilization_pct
                     if lim is not None and util > lim:
                         v.append(f"measured utilisation {util:g}% > {lim:g}%")
