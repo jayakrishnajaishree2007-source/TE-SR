@@ -15,6 +15,7 @@ import {
   RefreshCw,
   SlidersHorizontal
 } from 'lucide-react';
+import { PageHeader, Badge, HeaderStat, HeaderStats } from '../components/ui';
 
 const FEATURE_CLASSIFICATION = [
   { name: 'traffic_demand_mbps', type: 'MEASURED', source: 'Control Rate Target', desc: 'Requested bandwidth demand in Mbps' },
@@ -62,68 +63,48 @@ export default function Telemetry() {
   }, [searchTerm, typeFilter]);
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto font-sans pb-12">
+    <div className="space-y-6 pb-12">
       
-      {/* HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-              TELEMETRY ENGINE
-            </span>
-            <span className="flex items-center gap-1.5 text-[11px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-              Streaming (1 Hz Polling)
-            </span>
-          </div>
-          <h1 className="text-2xl font-bold text-slate-100 font-['Outfit',sans-serif] tracking-tight">
-            Live Link Telemetry &amp; Feature Schema
-          </h1>
-          <p className="text-slate-400 text-xs mt-0.5">
-            20-feature real-time telemetry matrix sampled and ingested for XGBoost ML prediction.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <div className="text-right">
-            <span className="text-[10px] text-slate-400 block font-mono">Sampling Window</span>
-            <span className="text-lg font-black text-cyan-400 font-mono">1,000 ms</span>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Telemetry"
+        badges={<Badge tone="success" dot pulse>Streaming · 1 Hz</Badge>}
+        title="Live link telemetry & feature schema"
+        description="The 20-feature telemetry matrix sampled from the lab and fed to the congestion models."
+        actions={<HeaderStats><HeaderStat label="Sampling window" value="1,000 ms" tone="info" /></HeaderStats>}
+      />
 
       {/* TOP 4 LIVE TELEMETRY CARDS */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+        <div className="p-4 card">
           <span className="text-xs text-slate-400">Demand Rate</span>
           <div className="mt-1 text-2xl font-bold text-cyan-300 font-mono">{currentDemand.toFixed(1)} Mbps</div>
-          <span className="text-[10px] text-slate-500">Live target rate</span>
+          <span className="text-2xs text-slate-500">Live target rate</span>
         </div>
 
-        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+        <div className="p-4 card">
           <span className="text-xs text-slate-400">Link Utilization</span>
           <div className="mt-1 text-2xl font-bold text-slate-100 font-mono">{currentUtil.toFixed(1)}%</div>
-          <span className="text-[10px] text-emerald-400 font-medium">Capacity: 1,000 Mbps</span>
+          <span className="text-2xs text-emerald-400 font-medium">Capacity: 1,000 Mbps</span>
         </div>
 
-        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+        <div className="p-4 card">
           <span className="text-xs text-slate-400">RTT Latency</span>
           <div className="mt-1 text-2xl font-bold text-indigo-300 font-mono">{currentRtt.toFixed(2)} ms</div>
-          <span className="text-[10px] text-slate-500">ICMP / TCP Probing</span>
+          <span className="text-2xs text-slate-500">ICMP / TCP Probing</span>
         </div>
 
-        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+        <div className="p-4 card">
           <span className="text-xs text-slate-400">Packet Loss</span>
           <div className="mt-1 text-2xl font-bold text-emerald-400 font-mono">{currentLoss.toFixed(2)}%</div>
-          <span className="text-[10px] text-emerald-400 font-medium">Zero Drop Performance</span>
+          <span className="text-2xs text-emerald-400 font-medium">Zero Drop Performance</span>
         </div>
       </div>
 
       {/* FEATURE SCHEMA & SEARCH */}
-      <div className="rounded-2xl bg-slate-900/60 border border-slate-800 p-5 space-y-4 shadow-xl">
+      <div className="card p-5 space-y-4 shadow-xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
           <div>
-            <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
+            <h3 className="text-sm font-bold text-slate-200">
               20-Feature Model Telemetry Schema
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
@@ -182,7 +163,7 @@ export default function Telemetry() {
                     <td className="py-3 text-cyan-300 font-semibold">{f.name}</td>
                     <td className="py-3 font-bold text-slate-100">{displayVal}</td>
                     <td className="py-3">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                      <span className={`px-2 py-0.5 rounded text-2xs font-bold ${
                         f.type === 'MEASURED' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20' :
                         f.type === 'DERIVED' ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20' :
                         f.type === 'STATIC' ? 'bg-slate-800 text-slate-400' :
@@ -191,8 +172,8 @@ export default function Telemetry() {
                         {f.type}
                       </span>
                     </td>
-                    <td className="py-3 font-sans text-slate-400 text-[11px]">{f.source}</td>
-                    <td className="py-3 font-sans text-slate-500 text-[11px]">{f.desc}</td>
+                    <td className="py-3 font-sans text-slate-400 text-xs">{f.source}</td>
+                    <td className="py-3 font-sans text-slate-500 text-xs">{f.desc}</td>
                   </tr>
                 );
               })}

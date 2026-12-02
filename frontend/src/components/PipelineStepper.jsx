@@ -15,7 +15,7 @@ export default function PipelineStepper({ isRerouted }) {
 
   return (
     <div className="glass-panel p-3.5 rounded-xl border border-slate-800/80 mb-5">
-      <div className="text-[11px] font-mono text-slate-400 uppercase tracking-wider mb-2.5 flex items-center justify-between">
+      <div className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-2.5 flex items-center justify-between">
         <span className="font-bold text-cyan-400">End-to-End Predictive Traffic Engineering Pipeline</span>
         <span className="text-slate-500 font-normal">FRR Network → XGBoost ML → IBN → CSPF → Simulated SR Policy</span>
       </div>
@@ -35,17 +35,17 @@ export default function PipelineStepper({ isRerouted }) {
               }`}
             >
               <div className="flex items-center justify-between mb-1">
-                <span className="text-[10px] text-slate-500 font-bold">0{s.id}</span>
+                <span className="text-2xs text-slate-500 font-bold">0{s.id}</span>
                 <Icon className={`w-3.5 h-3.5 ${s.warning && !isRerouted ? 'text-rose-400' : (s.active ? 'text-cyan-400' : 'text-slate-600')}`} />
               </div>
 
               <div>
-                <div className="text-[11px] font-bold tracking-tight truncate">{s.label}</div>
-                <div className="text-[9.5px] text-slate-400 truncate">{s.detail}</div>
+                <div className="text-xs font-bold tracking-tight truncate">{s.label}</div>
+                <div className="text-2xs text-slate-400 truncate">{s.detail}</div>
               </div>
 
               {s.simulated && (
-                <span className="mt-1 text-[9px] px-1 py-0.2 rounded bg-purple-950 text-purple-300 border border-purple-800/50 w-fit">
+                <span className="mt-1 text-2xs px-1 py-0.2 rounded bg-purple-950 text-purple-300 border border-purple-800/50 w-fit">
                   SIMULATED
                 </span>
               )}

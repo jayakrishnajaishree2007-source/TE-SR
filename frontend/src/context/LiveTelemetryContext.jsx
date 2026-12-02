@@ -4,6 +4,7 @@ const LiveTelemetryContext = createContext();
 
 export const LiveTelemetryProvider = ({ children }) => {
   const [telemetryState, setTelemetryState] = useState({
+    backendOnline: null,
     isLive: false,
     status: 'WAITING_FOR_LIVE_TELEMETRY',
     jobId: null,
@@ -30,6 +31,7 @@ export const LiveTelemetryProvider = ({ children }) => {
           if (isMounted) {
             setTelemetryState(prev => ({
               ...prev,
+              backendOnline: true,
               loading: false,
               isLive: false,
               status: 'WAITING_FOR_LIVE_TELEMETRY'
@@ -51,6 +53,7 @@ export const LiveTelemetryProvider = ({ children }) => {
             const predData = predRes.ok ? await predRes.json() : null;
             if (isMounted) {
               setTelemetryState({
+                backendOnline: true,
                 isLive: true,
                 status: 'REAL_NETWORK_DATA',
                 jobId: data.job_id,
@@ -85,6 +88,7 @@ export const LiveTelemetryProvider = ({ children }) => {
 
         if (isMounted) {
           setTelemetryState({
+            backendOnline: true,
             isLive: false,
             status: 'WAITING_FOR_LIVE_TELEMETRY',
             jobId: null,
@@ -115,6 +119,7 @@ export const LiveTelemetryProvider = ({ children }) => {
         if (isMounted) {
           setTelemetryState(prev => ({
             ...prev,
+            backendOnline: false,
             loading: false,
             isLive: false,
             status: 'WAITING_FOR_LIVE_TELEMETRY'

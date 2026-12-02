@@ -21,6 +21,7 @@ import {
   Trees,
   Filter
 } from 'lucide-react';
+import { PageHeader, Badge, HeaderStat, HeaderStats, Tabs } from '../components/ui';
 
 const ENSEMBLES = {
   xgb_mlp_gated: {
@@ -258,48 +259,20 @@ export default function HybridModel() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto font-sans pb-12">
-      {/* TOP HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
-        <div>
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" />
-              SOTA ACCURACY HUB
-            </span>
-            <span className="text-[11px] text-slate-300 bg-slate-800 px-2.5 py-0.5 rounded border border-slate-700 font-medium">
-              XGBoost + MLP Accuracy: 97.33%
-            </span>
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-              30k Calibrated Balanced Benchmark
-            </span>
-          </div>
-          <h1 className="text-2xl font-bold text-slate-100 font-['Outfit',sans-serif] tracking-tight">
-            XGBoost + MLP High-Accuracy Ensemble Hub
-          </h1>
-          <p className="text-slate-400 text-xs mt-0.5 max-w-3xl">
-            Advanced multi-tier hybrid architectures: Dynamic Confidence Gating (97.33%), Stacking Meta-Learning (97.20%), and Late Probability Fusion (97.14%) delivering maximum classification accuracy and zero catastrophic false negatives.
-          </p>
-        </div>
-
-        {/* SUMMARY STATS BADGE */}
-        <div className="flex items-center gap-3">
-          <div className="text-right">
-            <span className="text-[10px] text-slate-400 block font-mono">XGB+MLP Peak Acc</span>
-            <span className="text-xl font-black text-emerald-400 font-mono">97.33%</span>
-          </div>
-          <div className="h-8 w-px bg-slate-800" />
-          <div className="text-right">
-            <span className="text-[10px] text-slate-400 block font-mono">Macro F1</span>
-            <span className="text-xl font-black text-cyan-400 font-mono">97.33%</span>
-          </div>
-          <div className="h-8 w-px bg-slate-800" />
-          <div className="text-right">
-            <span className="text-[10px] text-slate-400 block font-mono">High as Low</span>
-            <span className="text-xl font-black text-emerald-400 font-mono">0 (0.00%)</span>
-          </div>
-        </div>
-      </div>
+    <div className="space-y-6 pb-12">
+      <PageHeader
+        eyebrow="Hybrid ensembles"
+        badges={<Badge tone="brand">30k balanced benchmark</Badge>}
+        title="XGBoost + MLP hybrid ensembles"
+        description="Confidence gating (97.33%), stacking meta-learner (97.20%) and late probability fusion (97.14%), with zero high-as-low misclassifications."
+        actions={
+          <HeaderStats>
+            <HeaderStat label="Peak accuracy" value="97.33%" tone="success" />
+            <HeaderStat label="Macro F1" value="97.33%" />
+            <HeaderStat label="High as low" value="0" />
+          </HeaderStats>
+        }
+      />
 
       {/* ACCURACY UPGRADE PROGRESSION BANNER */}
       <div className="p-4 rounded-xl bg-gradient-to-r from-emerald-950/60 via-slate-900 to-slate-950 border border-emerald-500/30 space-y-2">
@@ -308,29 +281,29 @@ export default function HybridModel() {
             <Award className="w-4 h-4 text-emerald-400" />
             Accuracy Optimization Path for XGBoost + MLP
           </span>
-          <span className="text-[11px] font-mono text-emerald-400 font-bold">+0.19% Gain Over Prior Benchmark</span>
+          <span className="text-xs font-mono text-emerald-400 font-bold">+0.19% Gain Over Prior Benchmark</span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-1">
-          <div className="p-3 rounded-lg bg-slate-950/80 border border-slate-800">
+          <div className="p-3 rounded-lg bg-surface-2 border border-line">
             <div className="flex justify-between items-center mb-1">
-              <span className="text-[10px] font-bold text-slate-400">Level 1: Linear Fusion (70/30)</span>
+              <span className="text-2xs font-bold text-slate-400">Level 1: Linear Fusion (70/30)</span>
               <span className="font-mono text-slate-300 font-bold">97.14%</span>
             </div>
-            <p className="text-[11px] text-slate-500">Standard late probability combination</p>
+            <p className="text-xs text-slate-500">Standard late probability combination</p>
           </div>
           <div className="p-3 rounded-lg bg-slate-950/80 border border-cyan-500/30">
             <div className="flex justify-between items-center mb-1">
-              <span className="text-[10px] font-bold text-cyan-400">Level 2: Stacking Meta-Learner</span>
+              <span className="text-2xs font-bold text-cyan-400">Level 2: Stacking Meta-Learner</span>
               <span className="font-mono text-cyan-300 font-bold">97.20%</span>
             </div>
-            <p className="text-[11px] text-slate-400">Logistic meta-classifier resolves model disagreement</p>
+            <p className="text-xs text-slate-400">Logistic meta-classifier resolves model disagreement</p>
           </div>
           <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/40">
             <div className="flex justify-between items-center mb-1">
-              <span className="text-[10px] font-bold text-emerald-400">Level 3: Dynamic Confidence Gating</span>
+              <span className="text-2xs font-bold text-emerald-400">Level 3: Dynamic Confidence Gating</span>
               <span className="font-mono text-emerald-300 font-bold">97.33% 👑</span>
             </div>
-            <p className="text-[11px] text-emerald-300/80">4 boundary metrics + LayerNorm MLP + soft gating</p>
+            <p className="text-xs text-emerald-300/80">4 boundary metrics + LayerNorm MLP + soft gating</p>
           </div>
         </div>
       </div>
@@ -351,23 +324,23 @@ export default function HybridModel() {
             >
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <span className={`px-2 py-0.5 rounded text-[9px] font-bold border truncate max-w-[130px] ${ens.badgeColor}`}>
+                  <span className={`px-2 py-0.5 rounded text-2xs font-bold border truncate max-w-[130px] ${ens.badgeColor}`}>
                     {ens.badge}
                   </span>
                   {isSelected && (
-                    <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-400 font-mono">
+                    <span className="flex items-center gap-1 text-2xs font-bold text-emerald-400 font-mono">
                       <Check className="w-3 h-3" /> ACTIVE
                     </span>
                   )}
                 </div>
-                <h3 className="text-xs font-bold text-slate-100 font-['Outfit',sans-serif] line-clamp-1">
+                <h3 className="text-xs font-bold text-slate-100 line-clamp-1">
                   {ens.name}
                 </h3>
-                <p className="text-[10px] text-slate-400 mt-1 line-clamp-2">
+                <p className="text-2xs text-slate-400 mt-1 line-clamp-2">
                   {ens.description}
                 </p>
               </div>
-              <div className="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] font-mono">
+              <div className="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs font-mono">
                 <span className="text-slate-400">Acc: <strong className="text-emerald-400 font-bold">{ens.accuracy}</strong></span>
                 <span className="text-slate-400">F1: <strong className="text-cyan-400 font-bold">{ens.macro_f1}</strong></span>
               </div>
@@ -377,36 +350,36 @@ export default function HybridModel() {
       </div>
 
       {/* ACTIVE ARCHITECTURE STRIP */}
-      <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+      <div className="p-4 card">
         <div className="flex items-center justify-between mb-3">
-          <span className="text-xs font-semibold text-slate-300 font-['Outfit',sans-serif] flex items-center gap-2">
+          <span className="text-xs font-semibold text-slate-300 flex items-center gap-2">
             <Layers className="w-4 h-4 text-emerald-400" />
             Active Architecture: {ensemble.name}
           </span>
           <span className="text-xs font-mono text-slate-400">{ensemble.formula}</span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-5 gap-3 text-xs items-center">
-          <div className="p-3 rounded-lg bg-slate-950/70 border border-slate-800 text-center">
-            <span className="text-[10px] text-slate-500 block">Input Telemetry</span>
+          <div className="p-3 rounded-lg bg-surface-2 border border-line text-center">
+            <span className="text-2xs text-slate-500 block">Input Telemetry</span>
             <span className="font-bold text-slate-200 font-mono">
               {ensemble.id === 'xgb_mlp_gated' ? '24 Features (20 + 4 Boundary)' : '20 Canonical Features'}
             </span>
           </div>
           <div className="text-center text-slate-600 font-mono hidden md:block">→</div>
           <div className="grid grid-cols-2 gap-2">
-            <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-center">
-              <span className={`text-[10px] font-bold block ${ensemble.model1_color}`}>{ensemble.model1_name}</span>
-              <span className="text-[10px] text-slate-300 font-mono">P_1 (Priors)</span>
+            <div className="p-2.5 rounded-lg bg-surface-2 border border-line text-center">
+              <span className={`text-2xs font-bold block ${ensemble.model1_color}`}>{ensemble.model1_name}</span>
+              <span className="text-2xs text-slate-300 font-mono">P_1 (Priors)</span>
             </div>
-            <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-center">
-              <span className={`text-[10px] font-bold block ${ensemble.model2_color}`}>{ensemble.model2_name}</span>
-              <span className="text-[10px] text-slate-300 font-mono">P_2 (Priors)</span>
+            <div className="p-2.5 rounded-lg bg-surface-2 border border-line text-center">
+              <span className={`text-2xs font-bold block ${ensemble.model2_color}`}>{ensemble.model2_name}</span>
+              <span className="text-2xs text-slate-300 font-mono">P_2 (Priors)</span>
             </div>
           </div>
           <div className="text-center text-slate-600 font-mono hidden md:block">→</div>
           <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-center">
-            <span className="text-[10px] text-emerald-400 font-bold block">Ensemble Fusion Logic</span>
-            <span className="text-[10px] text-slate-200 font-mono">
+            <span className="text-2xs text-emerald-400 font-bold block">Ensemble Fusion Logic</span>
+            <span className="text-2xs text-slate-200 font-mono">
               {ensemble.id === 'xgb_mlp_gated' ? 'Soft Gating (θ=0.85) + Neural Smoothing' : (ensemble.id === 'xgb_mlp_stacking' ? 'Stacking Logistic Meta-Classifier' : '(W1 × P1) + (W2 × P2)')}
             </span>
           </div>
@@ -414,34 +387,19 @@ export default function HybridModel() {
       </div>
 
       {/* TABS */}
-      <div className="flex border-b border-slate-800 gap-2">
-        {[
-          { id: 'overview', label: 'Weight & Gating Grid', icon: Sliders },
-          { id: 'interactive', label: 'Live Telemetry Simulation', icon: Cpu },
-          { id: 'comparison', label: 'Complete 8-Model Benchmark (30k)', icon: BarChart2 }
-        ].map(t => (
-          <button
-            key={t.id}
-            onClick={() => setActiveTab(t.id)}
-            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition ${
-              activeTab === t.id
-                ? 'border-emerald-500 text-emerald-400 bg-emerald-500/5'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <t.icon className="w-3.5 h-3.5" />
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        tabs={[{ id: 'overview', label: 'Weight & Gating Grid', icon: Sliders }, { id: 'interactive', label: 'Live Telemetry Simulation', icon: Cpu }, { id: 'comparison', label: 'Complete 8-Model Benchmark (30k)', icon: BarChart2 }]}
+        active={activeTab}
+        onChange={setActiveTab}
+      />
 
       {/* TAB 1: WEIGHT EVALUATION GRID */}
       {activeTab === 'overview' && (
         <div className="space-y-6">
-          <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-5 space-y-4">
+          <div className="card p-5 space-y-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
+                <h3 className="text-sm font-bold text-slate-200">
                   Experimental Performance Across Configurations ({ensemble.name})
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
@@ -484,11 +442,11 @@ export default function HybridModel() {
                         <td className="py-3 px-3 text-emerald-400 font-bold">0 (0.00%)</td>
                         <td className="py-3 px-3">
                           {cfg.recommended ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                            <span className="px-2 py-0.5 rounded text-2xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                               RECOMMENDED
                             </span>
                           ) : (
-                            <span className="text-[10px] text-slate-500 font-mono">VALIDATED</span>
+                            <span className="text-2xs text-slate-500 font-mono">VALIDATED</span>
                           )}
                         </td>
                       </tr>
@@ -498,7 +456,7 @@ export default function HybridModel() {
               </table>
             </div>
 
-            <div className="p-3.5 rounded-lg bg-slate-950/60 border border-slate-800 text-xs text-slate-400 space-y-1.5">
+            <div className="p-3.5 rounded-lg bg-surface-2 border border-line text-xs text-slate-400 space-y-1.5">
               <div className="text-slate-200 font-semibold">How XGBoost + MLP Accuracy Was Elevated to 97.33%:</div>
               <p>
                 1. <strong>Boundary Pressure Engineering:</strong> Added 4 physical queue transition features (<code>queue_congestion_pressure</code>, <code>drop_intensity</code>, <code>flow_density</code>, <code>queue_pressure_index</code>) enabling models to anticipate buffer growth before packet drops begin.
@@ -518,8 +476,8 @@ export default function HybridModel() {
       {activeTab === 'interactive' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* CONTROL PANEL */}
-          <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-5 space-y-4">
-            <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif] flex items-center gap-2">
+          <div className="card p-5 space-y-4">
+            <h3 className="text-sm font-bold text-slate-200 flex items-center gap-2">
               <Sliders className="w-4 h-4 text-emerald-400" />
               Live Telemetry Simulation ({ensemble.name})
             </h3>
@@ -559,7 +517,7 @@ export default function HybridModel() {
                 onChange={handleTrafficChange}
                 className="w-full accent-emerald-500 cursor-pointer"
               />
-              <div className="flex justify-between text-[10px] text-slate-500 font-mono mt-0.5">
+              <div className="flex justify-between text-2xs text-slate-500 font-mono mt-0.5">
                 <span>100 Mbps (Idle)</span>
                 <span>500 Mbps</span>
                 <span>1000 Mbps (Saturated)</span>
@@ -593,10 +551,10 @@ export default function HybridModel() {
           </div>
 
           {/* REAL-TIME PREDICTION RESULT CARD */}
-          <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-5 space-y-4 flex flex-col justify-between">
+          <div className="card p-5 space-y-4 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
+                <h3 className="text-sm font-bold text-slate-200">
                   Ensemble Classification Output
                 </h3>
                 {isInferring ? (
@@ -611,9 +569,9 @@ export default function HybridModel() {
               {livePrediction && (
                 <div className="mt-4 space-y-4">
                   {/* Primary Classification Result */}
-                  <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between">
+                  <div className="p-4 rounded-lg bg-surface-2 border border-line flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-mono tracking-wider block">
+                      <span className="text-2xs text-slate-400 uppercase font-mono tracking-wider block">
                         Predicted Congestion Class
                       </span>
                       <div className={`text-2xl font-black font-mono mt-0.5 ${
@@ -622,18 +580,18 @@ export default function HybridModel() {
                       }`}>
                         {livePrediction.prediction} CONGESTION
                       </div>
-                      <span className="text-[10px] text-slate-400 font-mono block mt-0.5">
+                      <span className="text-2xs text-slate-400 font-mono block mt-0.5">
                         {livePrediction.architecture || livePrediction.model}
                       </span>
                       {livePrediction.gating_status && (
-                        <span className="text-[10px] text-emerald-400 font-mono font-semibold block mt-1">
+                        <span className="text-2xs text-emerald-400 font-mono font-semibold block mt-1">
                           ⚡ {livePrediction.gating_status}
                         </span>
                       )}
                     </div>
 
                     <div className="text-right">
-                      <span className="text-[10px] text-slate-400 block font-mono">Confidence</span>
+                      <span className="text-2xs text-slate-400 block font-mono">Confidence</span>
                       <span className="text-2xl font-bold text-slate-100 font-mono">
                         {livePrediction.confidence_pct}%
                       </span>
@@ -662,22 +620,22 @@ export default function HybridModel() {
 
                   {/* Component Model Priors */}
                   <div className="pt-2 border-t border-slate-800 grid grid-cols-2 gap-3 text-xs font-mono">
-                    <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
-                      <span className={`text-[10px] font-bold block mb-1 ${ensemble.model1_color}`}>
+                    <div className="p-2.5 rounded-lg bg-surface-2 border border-line">
+                      <span className={`text-2xs font-bold block mb-1 ${ensemble.model1_color}`}>
                         {ensemble.model1_name}
                       </span>
-                      <div className="text-[11px] text-slate-300 space-y-0.5">
+                      <div className="text-xs text-slate-300 space-y-0.5">
                         <div>LOW: {((livePrediction[ensemble.model1_prior_key]?.LOW || 0) * 100).toFixed(1)}%</div>
                         <div>MED: {((livePrediction[ensemble.model1_prior_key]?.MEDIUM || 0) * 100).toFixed(1)}%</div>
                         <div>HIGH: {((livePrediction[ensemble.model1_prior_key]?.HIGH || 0) * 100).toFixed(1)}%</div>
                       </div>
                     </div>
 
-                    <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
-                      <span className={`text-[10px] font-bold block mb-1 ${ensemble.model2_color}`}>
+                    <div className="p-2.5 rounded-lg bg-surface-2 border border-line">
+                      <span className={`text-2xs font-bold block mb-1 ${ensemble.model2_color}`}>
                         {ensemble.model2_name}
                       </span>
-                      <div className="text-[11px] text-slate-300 space-y-0.5">
+                      <div className="text-xs text-slate-300 space-y-0.5">
                         <div>LOW: {((livePrediction[ensemble.model2_prior_key]?.LOW || 0) * 100).toFixed(1)}%</div>
                         <div>MED: {((livePrediction[ensemble.model2_prior_key]?.MEDIUM || 0) * 100).toFixed(1)}%</div>
                         <div>HIGH: {((livePrediction[ensemble.model2_prior_key]?.HIGH || 0) * 100).toFixed(1)}%</div>
@@ -693,10 +651,10 @@ export default function HybridModel() {
 
       {/* TAB 3: COMPLETE 8-MODEL BENCHMARK */}
       {activeTab === 'comparison' && (
-        <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-5 space-y-4">
+        <div className="card p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
+              <h3 className="text-sm font-bold text-slate-200">
                 Complete Benchmark Across 30,000 Balanced Holdout Samples
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
@@ -742,7 +700,7 @@ export default function HybridModel() {
             </table>
           </div>
 
-          <div className="p-3.5 rounded-lg bg-slate-950/60 border border-slate-800 text-xs text-slate-400 space-y-1.5">
+          <div className="p-3.5 rounded-lg bg-surface-2 border border-line text-xs text-slate-400 space-y-1.5">
             <div className="text-slate-200 font-semibold">Empirical Audit Conclusions:</div>
             <p>
               • <strong>Undisputed #1 Accuracy:</strong> <strong>Proposed XGBoost + MLP Dynamic Gated Ensemble</strong> leads all candidates with <strong>97.33% Accuracy</strong> and <strong>97.33% Macro F1</strong>, achieving 29,199 correct predictions out of 30,000.

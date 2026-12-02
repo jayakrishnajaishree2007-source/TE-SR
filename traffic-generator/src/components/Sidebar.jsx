@@ -1,126 +1,73 @@
 import React from 'react';
-import { 
-  Zap, 
-  Radio, 
-  Activity,
-  Cpu,
-  Layers,
-  Sliders,
-  Server,
-  Sparkles
-} from 'lucide-react';
+import { Zap, Radio, Activity, ExternalLink } from 'lucide-react';
+
+const NAV = [
+  { id: 'generator', label: 'Traffic generator', icon: Zap, desc: 'Ramp controls' },
+  { id: 'live', label: 'Live flow runner', icon: Radio, desc: 'Stages and live chart' },
+  { id: 'telemetry', label: 'Network telemetry', icon: Activity, desc: 'Interface counters' },
+];
+
+const CONSOLE_URL = import.meta.env.VITE_CONSOLE_URL || 'http://localhost:3000';
 
 export default function Sidebar({ activeTab, setActiveTab }) {
-  const mainNavItems = [
-    { 
-      id: 'generator', 
-      label: 'TRAFFIC GENERATOR', 
-      icon: Zap, 
-      desc: 'Progressive Ramp Controls',
-      badge: 'STAGES 1-8'
-    },
-    { 
-      id: 'live', 
-      label: 'LIVE FLOW RUNNER', 
-      icon: Radio, 
-      desc: 'Real-time Chart & Stages',
-      badge: 'LIVE IPERF3'
-    },
-    { 
-      id: 'telemetry', 
-      label: 'REAL TELEMETRY', 
-      icon: Activity, 
-      desc: '20 Interface Metrics',
-      badge: 'SAMPLER'
-    },
-  ];
-
   return (
-    <aside className="w-64 bg-[#070b14] border-r border-slate-800/80 flex flex-col justify-between flex-shrink-0 h-screen sticky top-0 font-mono select-none z-40">
-      
-      <div>
-        {/* Top Logo / Brand Header */}
-        <div className="p-4 border-b border-slate-800/80 flex items-center space-x-3 bg-gradient-to-r from-amber-950/30 via-slate-900/40 to-transparent">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 via-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/25 flex-shrink-0">
-            <Zap className="w-5 h-5 text-slate-950 stroke-[2.5]" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-bold text-slate-100 tracking-wider flex items-center gap-1.5">
-              <span>TRAFFIC ENGINE</span>
-            </div>
-            <div className="text-[10px] text-amber-400 font-sans font-medium flex items-center gap-1">
-              <Sparkles className="w-2.5 h-2.5 text-amber-400" />
-              <span>Predictive Generator</span>
-            </div>
-          </div>
+    <aside className="w-[248px] shrink-0 h-screen flex flex-col border-r border-line bg-[#0c111a] select-none z-40">
+      <div className="h-14 px-4 flex items-center gap-3 border-b border-line">
+        <div className="w-8 h-8 rounded-lg bg-amber-500 flex items-center justify-center">
+          <Zap className="w-[18px] h-[18px] text-slate-950" strokeWidth={2.25} />
         </div>
+        <div className="min-w-0">
+          <div className="text-sm font-semibold text-slate-100 leading-tight">Traffic Engine</div>
+          <div className="text-2xs text-slate-500 leading-tight">TE-SR predictive generator</div>
+        </div>
+      </div>
 
-        {/* Navigation Links */}
-        <nav className="p-3 space-y-2">
-          <div className="text-[9.5px] font-bold text-slate-500 px-3 py-1 uppercase tracking-widest flex items-center justify-between">
-            <span>Control Modules</span>
-            <span className="text-[8px] bg-slate-900 text-slate-400 px-1.5 py-0.5 rounded border border-slate-800">W2-NOC</span>
-          </div>
-          
-          {mainNavItems.map((item) => {
+      <nav className="flex-1 px-3 py-4">
+        <div className="px-3 mb-1.5 eyebrow text-slate-500">Control</div>
+        <div className="space-y-0.5">
+          {NAV.map((item) => {
             const Icon = item.icon;
-            const isActive = activeTab === item.id;
-
+            const active = activeTab === item.id;
             return (
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center space-x-3 px-3.5 py-3 rounded-2xl text-xs font-semibold transition-all group ${
-                  isActive
-                    ? 'bg-gradient-to-r from-amber-950/90 via-slate-900 to-slate-950 text-amber-300 border border-amber-500/50 shadow-xl shadow-amber-950/40'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 border border-transparent'
+                aria-current={active ? 'page' : undefined}
+                className={`group relative w-full flex items-center gap-3 h-11 px-3 rounded-lg text-left transition-colors ${
+                  active ? 'bg-[rgba(79,118,240,0.14)] text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]'
                 }`}
               >
-                <div className={`p-2 rounded-xl transition-all ${
-                  isActive 
-                    ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40 shadow-sm' 
-                    : 'bg-slate-900/80 text-slate-500 group-hover:text-slate-300 border border-slate-800/80'
-                }`}>
-                  <Icon className="w-4 h-4" />
+                {active && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-brand-400" />}
+                <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-brand-300' : 'text-slate-500 group-hover:text-slate-300'}`} strokeWidth={1.75} />
+                <div className="min-w-0">
+                  <div className={`text-[13px] leading-tight truncate ${active ? 'font-medium' : ''}`}>{item.label}</div>
+                  <div className="text-2xs text-slate-500 leading-tight truncate">{item.desc}</div>
                 </div>
-                
-                <div className="text-left min-w-0 flex-1">
-                  <div className="flex items-center justify-between">
-                    <div className="font-bold text-[11.5px] truncate">{item.label}</div>
-                  </div>
-                  <div className="text-[9.5px] text-slate-500 font-sans truncate">{item.desc}</div>
-                </div>
-
-                {isActive && (
-                  <span className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_10px_#f59e0b] flex-shrink-0" />
-                )}
               </button>
             );
           })}
-        </nav>
-      </div>
+        </div>
+      </nav>
 
-      {/* Footer / Environment Status Capsule */}
-      <div className="p-4 border-t border-slate-800/80 space-y-2 bg-[#050811]/90">
-        <div className="bg-slate-950/80 rounded-xl p-2.5 border border-slate-800/80 space-y-1.5">
-          <div className="flex items-center justify-between text-[10px] text-slate-400">
-            <span className="flex items-center gap-1">
-              <Server className="w-3 h-3 text-cyan-400" />
-              <span>CONTAINERLAB</span>
-            </span>
-            <span className="text-emerald-400 font-bold flex items-center space-x-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span>10 ROUTERS</span>
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between text-[9px] text-slate-500 font-sans border-t border-slate-900 pt-1">
-            <span>FastAPI Controller:</span>
-            <span className="font-mono text-cyan-400">localhost:8000</span>
-          </div>
+      <div className="px-3 py-3 border-t border-line space-y-2">
+        <a
+          href={CONSOLE_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="group flex items-center gap-3 h-9 px-3 rounded-lg text-[13px] text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]"
+        >
+          <svg viewBox="0 0 24 24" className="w-[18px] h-[18px] text-slate-500" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+            <circle cx="5" cy="6" r="2" /><circle cx="19" cy="6" r="2" /><circle cx="12" cy="18" r="2" />
+            <path d="M7 6h10M6 8l5 8.5M18 8l-5 8.5" />
+          </svg>
+          <span className="flex-1">TE-SR Console</span>
+          <ExternalLink className="w-3.5 h-3.5 text-slate-600" />
+        </a>
+        <div className="mx-1 px-3 py-2.5 rounded-lg bg-surface-2 border border-line text-2xs text-slate-400 space-y-1">
+          <div className="flex justify-between"><span>Containerlab</span><span className="text-slate-200">10 routers</span></div>
+          <div className="flex justify-between"><span>Controller</span><span className="font-mono text-slate-300">localhost:8000</span></div>
         </div>
       </div>
-
     </aside>
   );
 }

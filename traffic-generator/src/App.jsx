@@ -407,49 +407,43 @@ export default function App() {
 
   // Titles mapping for persistent header
   const titles = {
-    generator: { title: 'TRAFFIC GENERATION CONTROL CENTER', sub: 'Realistic Progressive Traffic Ramp, Live Metrics & Stage Execution' },
-    live: { title: 'LIVE TRAFFIC FLOW RUNNER', sub: 'Active Progressive Execution Runner, Real-Time Chart & Stages' },
-    telemetry: { title: 'REAL NETWORK TELEMETRY', sub: 'Interface Diagnostics, Bandwidth Counters & Link Performance' }
+    generator: { title: 'Traffic generator', sub: 'Pick a source and destination, shape the ramp, then start the flow.' },
+    live: { title: 'Live flow runner', sub: 'Stage-by-stage progress and real-time throughput of the active flow.' },
+    telemetry: { title: 'Network telemetry', sub: 'Interface counters, bandwidth and link performance from the lab.' }
   };
 
   const currentHeader = titles[activeTab] || titles.generator;
 
   return (
-    <div className="flex h-screen bg-[#060913] text-slate-100 font-mono overflow-hidden">
-      
-      {/* Persistent Left Sidebar Navigation */}
+    <div className="flex h-screen bg-canvas text-slate-100 overflow-hidden">
       <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
 
-      {/* Main Right Content Area */}
-      <div className="flex-1 flex flex-col h-screen overflow-y-auto">
-        
-        {/* Top Header Bar */}
-        <header className="p-5 border-b border-slate-800/80 bg-[#090d17]/80 backdrop-blur-md sticky top-0 z-30 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-base font-bold tracking-wider text-slate-100 uppercase">
-              {currentHeader.title}
-            </h1>
-            <p className="text-xs text-slate-400 font-sans">
-              {currentHeader.sub}
-            </p>
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="h-14 shrink-0 flex items-center gap-3 px-6 border-b border-line bg-[#0c111a]">
+          <div className="flex items-center gap-1.5 text-sm min-w-0">
+            <span className="text-slate-500 hidden sm:inline">Traffic engine</span>
+            <span className="text-slate-600 hidden sm:inline">/</span>
+            <span className="text-slate-100 font-medium truncate">{currentHeader.title}</span>
           </div>
-
-          <div className="flex items-center space-x-3 text-xs">
-            <span className={`px-3 py-1.5 rounded-full border font-bold flex items-center space-x-1.5 ${
-              isRunning 
-                ? isPaused 
-                  ? 'bg-amber-950 text-amber-300 border-amber-800'
-                  : 'bg-emerald-950 text-emerald-300 border-emerald-800 animate-pulse' 
-                : 'bg-slate-900 text-slate-400 border-slate-800'
-            }`}>
-              <Radio className={`w-3.5 h-3.5 ${isRunning && !isPaused ? 'text-emerald-400 animate-pulse' : 'text-slate-500'}`} />
-              <span>{isRunning ? (isPaused ? `RAMP PAUSED: ${source} → ${destination}` : `RAMP ACTIVE: ${source} → ${destination}`) : (source && destination ? `SELECTED: ${source} → ${destination}` : 'STANDBY')}</span>
+          <div className="ml-auto">
+            <span className={isRunning ? (isPaused ? 'badge-warning' : 'badge-success') : 'badge-neutral'}>
+              <span className={`dot bg-current ${isRunning && !isPaused ? 'animate-pulse' : ''}`} />
+              {isRunning
+                ? `${isPaused ? 'Paused' : 'Running'} · ${source} → ${destination}`
+                : (source && destination ? `Selected · ${source} → ${destination}` : 'Idle')}
             </span>
           </div>
         </header>
 
+        <div className="flex-1 overflow-y-auto">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <div className="pb-6 mb-6 border-b border-line">
+            <h1 className="text-2xl font-semibold text-slate-50">{currentHeader.title}</h1>
+            <p className="mt-1.5 text-sm text-slate-400">{currentHeader.sub}</p>
+          </div>
+
         {/* Dynamic Main Section Rendering */}
-        <main className="p-6 flex-1 space-y-6">
+        <main className="space-y-6">
           {activeTab === 'generator' && (
             <TrafficGeneratorPage
               source={source}
@@ -517,7 +511,8 @@ export default function App() {
             <TelemetryPage telemetryState={telemetryState} />
           )}
         </main>
-
+        </div>
+        </div>
       </div>
 
     </div>

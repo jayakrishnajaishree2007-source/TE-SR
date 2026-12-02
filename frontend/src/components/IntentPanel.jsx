@@ -22,18 +22,18 @@ export default function IntentPanel({ intents, isRerouted }) {
   };
 
   return (
-    <div className="glass-panel rounded-2xl p-5 flex flex-col justify-between h-full">
+    <div className="glass-panel rounded-xl p-5 flex flex-col justify-between h-full">
       
       <div>
         {/* Header */}
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center space-x-2">
             <Target className="w-5 h-5 text-cyan-400" />
-            <h3 className="text-sm font-bold text-slate-100 tracking-wide">
+            <h3 className="text-sm font-bold text-slate-100">
               Intent-Based Networking (IBN)
             </h3>
           </div>
-          <span className="px-2.5 py-0.5 text-[11px] font-mono rounded-full bg-cyan-950/80 text-cyan-300 border border-cyan-800/60">
+          <span className="px-2.5 py-0.5 text-xs font-mono rounded-full bg-cyan-950/80 text-cyan-300 border border-cyan-800/60">
             4 Active Constraints
           </span>
         </div>
@@ -60,11 +60,11 @@ export default function IntentPanel({ intents, isRerouted }) {
                   )}
                   <div>
                     <div className="font-semibold text-slate-200">{intent.name}</div>
-                    <div className="text-[11px] text-slate-400">{intent.constraint}</div>
+                    <div className="text-xs text-slate-400">{intent.constraint}</div>
                   </div>
                 </div>
 
-                <span className={`px-2 py-0.5 text-[10px] font-bold rounded ${
+                <span className={`px-2 py-0.5 text-2xs font-bold rounded ${
                   isTriggered 
                     ? 'bg-amber-900/80 text-amber-300'
                     : 'bg-emerald-950/80 text-emerald-400 border border-emerald-800/60'

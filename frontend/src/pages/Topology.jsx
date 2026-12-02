@@ -11,6 +11,7 @@ import {
   Zap,
   Info
 } from 'lucide-react';
+import { PageHeader, Badge } from '../components/ui';
 
 export default function Topology({ nodes = [], links = [], isRerouted = false, onToggleReroute }) {
   const [selectedNode, setSelectedNode] = useState(null);
@@ -21,85 +22,60 @@ export default function Topology({ nodes = [], links = [], isRerouted = false, o
   const congestedLinks = links.filter(l => (l.predicted_congestion_level || l.congestion_level) === 'HIGH').length;
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto font-sans pb-12">
+    <div className="space-y-6 pb-12">
       
-      {/* HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-              TOPOLOGY CONSOLE
-            </span>
-            <span className="flex items-center gap-1.5 text-[11px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-              IS-IS Mesh Active
-            </span>
-          </div>
-          <h1 className="text-2xl font-bold text-slate-100 font-['Outfit',sans-serif] tracking-tight">
-            Network Topology &amp; Segment Routing Overlay
-          </h1>
-          <p className="text-slate-400 text-xs mt-0.5">
-            Interactive link-state visualization, telemetry status, and autonomous SR-TE path enforcement.
-          </p>
-        </div>
-
-        {/* CONTROLS */}
-        <div className="flex items-center gap-3">
-          {onToggleReroute && (
-            <button
-              onClick={onToggleReroute}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition border ${
-                isRerouted 
-                  ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-600/30' 
-                  : 'bg-indigo-600 hover:bg-indigo-500 text-white border-transparent'
-              }`}
-            >
-              <Zap className="w-3.5 h-3.5" />
-              {isRerouted ? 'SR Policy Active (Rerouted)' : 'Trigger SR Policy'}
-            </button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Topology console"
+        badges={<Badge tone="success" dot pulse>IS-IS mesh active</Badge>}
+        title="Network topology & SR overlay"
+        description="Interactive link-state map with live link status and the SR-TE path currently enforced."
+        actions={onToggleReroute && (
+          <button onClick={onToggleReroute} className={isRerouted ? 'btn-secondary text-emerald-300' : 'btn-primary'}>
+            <Zap className="w-3.5 h-3.5" />
+            {isRerouted ? 'SR policy active (rerouted)' : 'Trigger SR policy'}
+          </button>
+        )}
+      />
 
       {/* TOPOLOGY METRIC RIBBON */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+        <div className="p-4 card">
           <span className="text-xs text-slate-400">Backbone Routers</span>
           <div className="mt-1 text-2xl font-bold text-slate-100 font-mono">{totalNodes} Nodes</div>
-          <span className="text-[10px] text-emerald-400 font-medium">Area 49.0001 (Level-2)</span>
+          <span className="text-2xs text-emerald-400 font-medium">Area 49.0001 (Level-2)</span>
         </div>
 
-        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+        <div className="p-4 card">
           <span className="text-xs text-slate-400">Core Links</span>
           <div className="mt-1 text-2xl font-bold text-slate-100 font-mono">{totalLinks} Interfaces</div>
-          <span className="text-[10px] text-slate-400 font-medium">10 Gbps Backbone Capacity</span>
+          <span className="text-2xs text-slate-400 font-medium">10 Gbps Backbone Capacity</span>
         </div>
 
-        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+        <div className="p-4 card">
           <span className="text-xs text-slate-400">Congestion Status</span>
           <div className={`mt-1 text-2xl font-bold font-mono ${congestedLinks > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
             {congestedLinks > 0 ? `${congestedLinks} Hotspots` : 'Optimal (0 High)'}
           </div>
-          <span className="text-[10px] text-slate-400 font-medium">Auto-protection enabled</span>
+          <span className="text-2xs text-slate-400 font-medium">Auto-protection enabled</span>
         </div>
 
-        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+        <div className="p-4 card">
           <span className="text-xs text-slate-400">SR Steering Mode</span>
           <div className="mt-1 text-2xl font-bold text-indigo-300 font-mono">
             {isRerouted ? 'EXPLICIT SR' : 'SHORTEST SPF'}
           </div>
-          <span className="text-[10px] text-indigo-400 font-medium">Prefix SIDs 16001–16006</span>
+          <span className="text-2xs text-indigo-400 font-medium">Prefix SIDs 16001–16006</span>
         </div>
       </div>
 
       {/* TOPOLOGY CANVAS CONTAINER */}
-      <div className="rounded-2xl bg-slate-900/60 border border-slate-800 p-4 relative overflow-hidden backdrop-blur-sm shadow-xl">
+      <div className="card p-4 relative overflow-hidden shadow-xl">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800/80 mb-2">
           <div className="flex items-center gap-2 text-xs text-slate-300 font-medium">
             <Server className="w-4 h-4 text-cyan-400" />
             <span>Interactive Node &amp; Link Canvas</span>
           </div>
-          <span className="text-[11px] text-slate-500 font-sans flex items-center gap-1">
+          <span className="text-xs text-slate-500 font-sans flex items-center gap-1">
             <Info className="w-3.5 h-3.5" />
             Click any router or link to inspect live telemetry
           </span>

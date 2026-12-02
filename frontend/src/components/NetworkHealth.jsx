@@ -25,7 +25,7 @@ export default function NetworkHealth({ isRerouted }) {
               <div className={`text-lg font-bold font-mono tracking-tight ${m.color}`}>
                 {m.value}
               </div>
-              <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+              <div className="text-2xs font-mono text-slate-500 mt-0.5">
                 {m.sub}
               </div>
             </div>

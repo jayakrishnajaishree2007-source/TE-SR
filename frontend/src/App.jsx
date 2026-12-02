@@ -43,8 +43,6 @@ export default function App() {
       <MainLayout
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        isRerouted={isRerouted}
-        onResetDemo={handleResetDemo}
       >
         {activeTab === 'overview' && (
           <Overview

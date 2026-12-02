@@ -57,23 +57,23 @@ export default function PredictionPage({ jobStatus, predictionTimeline = [] }) {
   return (
     <div className="space-y-6">
       {/* Top Header Panel */}
-      <div className="glass-panel p-5 rounded-2xl border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xl">
+      <div className="glass-panel p-5 rounded-xl border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xl">
         <div className="flex items-center space-x-3">
           <div className="p-3 bg-purple-950/60 rounded-xl border border-purple-800 text-purple-400">
             <Cpu className="w-6 h-6 animate-pulse" />
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <h2 className="text-lg font-black tracking-tight text-slate-100 uppercase">
+              <h2 className="text-lg font-black tracking-tight text-slate-100">
                 Proactive 15-Minute XGBoost Congestion Forecast
               </h2>
               {isProactive && (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-950 text-amber-300 border border-amber-800 animate-pulse">
+                <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-950 text-amber-300 border border-amber-800 animate-pulse">
                   PROACTIVE REROUTE ACTIVE
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-xs text-slate-400">
               Evaluates live rolling 20-feature telemetry trends to predict future SLA violations before congestion occurs.
             </p>
           </div>
@@ -81,7 +81,7 @@ export default function PredictionPage({ jobStatus, predictionTimeline = [] }) {
 
         <div className="flex items-center space-x-3">
           <div className="text-right">
-            <div className="text-[10px] text-slate-400 uppercase font-bold">Horizon Window</div>
+            <div className="text-2xs text-slate-400 uppercase font-bold">Horizon Window</div>
             <div className="text-xs font-mono font-bold text-cyan-400">NOW → +15 MINUTES</div>
           </div>
           <span className={`px-3 py-1.5 text-xs font-black rounded-lg uppercase border shadow-lg ${
@@ -100,8 +100,8 @@ export default function PredictionPage({ jobStatus, predictionTimeline = [] }) {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         
         {/* NOW CARD */}
-        <div className="glass-panel p-4 rounded-2xl border border-slate-800 space-y-2 relative overflow-hidden shadow-lg">
-          <div className="flex items-center justify-between text-slate-400 font-bold text-[10.5px]">
+        <div className="glass-panel p-4 rounded-xl border border-slate-800 space-y-2 relative overflow-hidden shadow-lg">
+          <div className="flex items-center justify-between text-slate-400 font-bold text-2xs">
             <span>1. CURRENT STATE (NOW)</span>
             <Activity className="w-3.5 h-3.5 text-emerald-400" />
           </div>
@@ -109,29 +109,29 @@ export default function PredictionPage({ jobStatus, predictionTimeline = [] }) {
             {predData ? `${(predData.current_utilization || predData.utilization_pct || 0).toFixed(1)}%` : '0.0%'}
           </div>
           <div className="flex items-center space-x-2">
-            <span className={`px-2 py-0.5 text-[9.5px] font-bold rounded uppercase ${
+            <span className={`px-2 py-0.5 text-2xs font-bold rounded uppercase ${
               currentCongestion === 'HIGH' ? 'bg-rose-950 text-rose-300 border border-rose-800' :
               currentCongestion === 'MEDIUM' ? 'bg-amber-950 text-amber-300 border border-amber-800' :
               'bg-emerald-950 text-emerald-300 border border-emerald-800'
             }`}>
               {currentCongestion} CONGESTION
             </span>
-            <span className="text-[10px] text-slate-400 font-mono">
+            <span className="text-2xs text-slate-400 font-mono">
               {predData?.timestamp || 'IDLE'}
             </span>
           </div>
         </div>
 
         {/* TREND CARD */}
-        <div className="glass-panel p-4 rounded-2xl border border-slate-800 space-y-2 shadow-lg">
-          <div className="flex items-center justify-between text-slate-400 font-bold text-[10.5px]">
+        <div className="glass-panel p-4 rounded-xl border border-slate-800 space-y-2 shadow-lg">
+          <div className="flex items-center justify-between text-slate-400 font-bold text-2xs">
             <span>2. TELEMETRY TREND</span>
             <TrendingUp className="w-3.5 h-3.5 text-amber-400" />
           </div>
           <div className="text-2xl font-black text-amber-400 flex items-center space-x-1">
             <span>↑ RAMPING</span>
           </div>
-          <div className="text-[10.5px] text-slate-300 flex items-center justify-between">
+          <div className="text-2xs text-slate-300 flex items-center justify-between">
             <span>Growth Rate:</span>
             <span className="font-mono font-bold text-amber-300">
               +{predData ? Math.abs(predData.traffic_growth_rate_pct).toFixed(1) : '25.0'}% / step
@@ -140,16 +140,16 @@ export default function PredictionPage({ jobStatus, predictionTimeline = [] }) {
         </div>
 
         {/* FORECAST CARD (+15 MIN) */}
-        <div className="glass-panel p-4 rounded-2xl border border-slate-800 space-y-2 shadow-lg relative overflow-hidden">
-          <div className="flex items-center justify-between text-slate-400 font-bold text-[10.5px]">
+        <div className="glass-panel p-4 rounded-xl border border-slate-800 space-y-2 shadow-lg relative overflow-hidden">
+          <div className="flex items-center justify-between text-slate-400 font-bold text-2xs">
             <span>3. FORECAST (+15 MIN)</span>
             <Clock className="w-3.5 h-3.5 text-cyan-400" />
           </div>
           <div className="text-2xl font-black text-rose-400">
             {predData ? `${(predData.predicted_utilization || ((predData.utilization_pct || 0) * 1.15) || 0).toFixed(1)}%` : '0.0%'}
           </div>
-          <div className="flex items-center justify-between text-[10.5px]">
-            <span className={`px-2 py-0.5 text-[9.5px] font-bold rounded uppercase ${
+          <div className="flex items-center justify-between text-2xs">
+            <span className={`px-2 py-0.5 text-2xs font-bold rounded uppercase ${
               predictedCongestion === 'HIGH' ? 'bg-rose-950 text-rose-300 border border-rose-800' : 'bg-slate-900 text-slate-300'
             }`}>
               PREDICTED {predictedCongestion}
@@ -161,17 +161,17 @@ export default function PredictionPage({ jobStatus, predictionTimeline = [] }) {
         </div>
 
         {/* REROUTE CARD */}
-        <div className={`glass-panel p-4 rounded-2xl border space-y-2 shadow-lg ${
+        <div className={`glass-panel p-4 rounded-xl border space-y-2 shadow-lg ${
           isProactive ? 'border-amber-700 bg-amber-950/20' : 'border-slate-800'
         }`}>
-          <div className="flex items-center justify-between font-bold text-[10.5px]">
+          <div className="flex items-center justify-between font-bold text-2xs">
             <span className={isProactive ? 'text-amber-300' : 'text-slate-400'}>4. PATH ENGINE DECISION</span>
             <ShieldCheck className={`w-3.5 h-3.5 ${isProactive ? 'text-amber-400' : 'text-slate-500'}`} />
           </div>
           <div className="text-xs font-bold text-slate-200 uppercase tracking-wide">
             {isProactive ? 'PROACTIVE SR-TE TUNNEL' : 'PRIMARY SHORTEST PATH'}
           </div>
-          <div className="text-[10px] text-slate-300 font-mono truncate">
+          <div className="text-2xs text-slate-300 font-mono truncate">
             {predData?.active_path ? predData.active_path.join(' → ') : (predData?.path ? predData.path.join(' → ') : 'Select Flow to Inspect Path')}
           </div>
         </div>
@@ -180,13 +180,13 @@ export default function PredictionPage({ jobStatus, predictionTimeline = [] }) {
 
       {/* PROACTIVE BANNER ALERT */}
       {isProactive && (
-        <div className="p-4 rounded-2xl bg-amber-950/50 border border-amber-800 text-amber-200 flex items-start space-x-3 shadow-xl">
+        <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-800 text-amber-200 flex items-start space-x-3 shadow-xl">
           <Zap className="w-5 h-5 text-amber-400 shrink-0 mt-0.5 animate-bounce" />
           <div className="space-y-1">
             <div className="text-xs font-bold uppercase tracking-wide text-amber-300">
               Proactive Traffic Rerouting Active (Executing Before Congestion)
             </div>
-            <div className="text-[11px] text-amber-200/90 leading-relaxed">
+            <div className="text-xs text-amber-200/90 leading-relaxed">
               {predData?.reroute_reason || 'Proactive early reroute path computed.'}
             </div>
           </div>
@@ -196,8 +196,8 @@ export default function PredictionPage({ jobStatus, predictionTimeline = [] }) {
       {/* Class Probabilities Distribution Row */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         
-        <div className="glass-panel p-4 rounded-2xl border border-slate-800 space-y-2 text-center shadow-lg">
-          <div className="text-slate-400 font-bold text-[10.5px]">LOW CONGESTION PROBABILITY</div>
+        <div className="glass-panel p-4 rounded-xl border border-slate-800 space-y-2 text-center shadow-lg">
+          <div className="text-slate-400 font-bold text-2xs">LOW CONGESTION PROBABILITY</div>
           <div className="text-2xl font-black text-emerald-400">
             {((probabilities?.LOW || 0) * 100).toFixed(1)}%
           </div>
@@ -206,8 +206,8 @@ export default function PredictionPage({ jobStatus, predictionTimeline = [] }) {
           </div>
         </div>
 
-        <div className="glass-panel p-4 rounded-2xl border border-slate-800 space-y-2 text-center shadow-lg">
-          <div className="text-slate-400 font-bold text-[10.5px]">MEDIUM CONGESTION PROBABILITY</div>
+        <div className="glass-panel p-4 rounded-xl border border-slate-800 space-y-2 text-center shadow-lg">
+          <div className="text-slate-400 font-bold text-2xs">MEDIUM CONGESTION PROBABILITY</div>
           <div className="text-2xl font-black text-amber-400">
             {((probabilities?.MEDIUM || 0) * 100).toFixed(1)}%
           </div>
@@ -216,8 +216,8 @@ export default function PredictionPage({ jobStatus, predictionTimeline = [] }) {
           </div>
         </div>
 
-        <div className="glass-panel p-4 rounded-2xl border border-slate-800 space-y-2 text-center shadow-lg">
-          <div className="text-slate-400 font-bold text-[10.5px]">HIGH CONGESTION PROBABILITY</div>
+        <div className="glass-panel p-4 rounded-xl border border-slate-800 space-y-2 text-center shadow-lg">
+          <div className="text-slate-400 font-bold text-2xs">HIGH CONGESTION PROBABILITY</div>
           <div className="text-2xl font-black text-rose-400">
             {((probabilities?.HIGH || 0) * 100).toFixed(1)}%
           </div>
@@ -229,19 +229,19 @@ export default function PredictionPage({ jobStatus, predictionTimeline = [] }) {
       </div>
 
       {/* Prediction Audit History Table */}
-      <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-3 shadow-xl">
+      <div className="glass-panel p-5 rounded-xl border border-slate-800 space-y-3 shadow-xl">
         <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-          <h3 className="text-xs font-bold text-purple-400 uppercase tracking-wider flex items-center space-x-2">
+          <h3 className="text-xs font-bold text-purple-400 flex items-center space-x-2">
             <Clock className="w-4 h-4" />
             <span>Authoritative Prediction Audit History & Horizon Verification</span>
           </h3>
-          <span className="text-[10px] text-slate-400 font-mono">
+          <span className="text-2xs text-slate-400 font-mono">
             Records: {historyRecords.length}
           </span>
         </div>
 
         <div className="overflow-x-auto max-h-64 overflow-y-auto rounded-xl border border-slate-900 bg-slate-950/90">
-          <table className="w-full text-left border-collapse text-[10.5px]">
+          <table className="w-full text-left border-collapse text-2xs">
             <thead>
               <tr className="border-b border-slate-800 bg-slate-900 text-slate-400 uppercase font-bold">
                 <th className="p-2.5">Time</th>
@@ -271,7 +271,7 @@ export default function PredictionPage({ jobStatus, predictionTimeline = [] }) {
                       <span className="text-slate-300 font-bold uppercase">{row.current_congestion}</span>
                     </td>
                     <td className="p-2.5">
-                      <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase ${
+                      <span className={`px-2 py-0.5 rounded text-2xs font-bold uppercase ${
                         row.predicted_congestion === 'HIGH' 
                           ? 'bg-rose-950 text-rose-300 border border-rose-800' 
                           : row.predicted_congestion === 'MEDIUM' 
@@ -284,11 +284,11 @@ export default function PredictionPage({ jobStatus, predictionTimeline = [] }) {
                     <td className="p-2.5 text-cyan-300 font-bold">{row.confidence_pct}%</td>
                     <td className="p-2.5">
                       {row.proactive ? (
-                        <span className="px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-amber-950 text-amber-300 border border-amber-800">
+                        <span className="px-2 py-0.5 rounded text-2xs font-bold uppercase bg-amber-950 text-amber-300 border border-amber-800">
                           PROACTIVE REROUTE
                         </span>
                       ) : (
-                        <span className="text-slate-500 font-bold text-[9.5px]">NORMAL</span>
+                        <span className="text-slate-500 font-bold text-2xs">NORMAL</span>
                       )}
                     </td>
                     <td className="p-2.5">

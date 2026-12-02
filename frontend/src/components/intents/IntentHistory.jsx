@@ -113,7 +113,7 @@ export default function IntentHistory({ catalog, refreshKey, selectedId, onSelec
 
       {data.items.length > 0 && (
         <div className="overflow-x-auto -mx-4">
-          <table className="w-full text-[11px] min-w-[900px]">
+          <table className="w-full text-xs min-w-[900px]">
             <thead>
               <tr className="text-left text-slate-500 border-b border-slate-800">
                 <th className="py-2 px-4 font-semibold">Intent</th>
@@ -134,14 +134,14 @@ export default function IntentHistory({ catalog, refreshKey, selectedId, onSelec
                   <td className="py-2.5 px-4 max-w-[280px]">
                     <div className="font-semibold text-slate-100 truncate">{it.name}</div>
                     <div className="text-slate-400 truncate" title={it.text}>{it.text}</div>
-                    <div className="text-[10px] text-slate-600 font-mono">{it.id}{it.revision > 1 ? ` · rev ${it.revision}` : ''}{it.reviewed ? ' · reviewed' : ''}</div>
+                    <div className="text-2xs text-slate-600 font-mono">{it.id}{it.revision > 1 ? ` · rev ${it.revision}` : ''}{it.reviewed ? ' · reviewed' : ''}</div>
                   </td>
                   <td className="py-2.5 pr-3 font-mono whitespace-nowrap text-slate-200">
                     {it.source || <span className="text-rose-400">?</span>} <ArrowRight className="inline w-3 h-3 text-slate-500" /> {it.destination || <span className="text-rose-400">?</span>}
                   </td>
                   <td className="py-2.5 pr-3">
                     <div className="font-mono text-indigo-200">{it.category}</div>
-                    {it.confidence != null && <div className="text-[10px] text-slate-500">{Math.round(it.confidence * 100)}% evidence</div>}
+                    {it.confidence != null && <div className="text-2xs text-slate-500">{Math.round(it.confidence * 100)}% evidence</div>}
                   </td>
                   <td className="py-2.5 pr-3"><PriorityBadge level={it.priority} /></td>
                   <td className="py-2.5 pr-3 space-y-1">
@@ -175,7 +175,7 @@ export default function IntentHistory({ catalog, refreshKey, selectedId, onSelec
         </div>
       )}
 
-      <div className="flex items-center justify-between mt-3 text-[11px] text-slate-400">
+      <div className="flex items-center justify-between mt-3 text-xs text-slate-400">
         <span>{loading ? <Spinner label="Loading…" /> : `${data.total} intent(s)`}</span>
         {pages > 1 && (
           <span className="flex items-center gap-2">

@@ -44,9 +44,9 @@ export function EntitiesView({ analysis }) {
   const valid = (name) => !name || e.routers.some(r => r.router === name && r.in_topology);
   return (
     <div className="space-y-4">
-      <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-3">
+      <div className="rounded-lg bg-surface-2 border border-line p-3">
         <HighlightedText text={analysis.text} routers={e.routers} />
-        <div className="flex flex-wrap gap-2 mt-2 text-[10px] text-slate-500">
+        <div className="flex flex-wrap gap-2 mt-2 text-2xs text-slate-500">
           {Object.keys(ROLE_STYLE).map(r => <span key={r} className="flex items-center gap-1"><span className={cx('w-2 h-2 rounded-sm border', ROLE_STYLE[r])} />{r}</span>)}
         </div>
       </div>
@@ -59,7 +59,7 @@ export function EntitiesView({ analysis }) {
         <ArrowRight className="w-3 h-3 text-slate-500" />
         <RouterChip name={e.destination} role="destination" valid={valid(e.destination)} />
         {e.excluded.length > 0 && (
-          <span className="flex items-center gap-1 ml-2 text-[10px] text-slate-400">
+          <span className="flex items-center gap-1 ml-2 text-2xs text-slate-400">
             <Ban className="w-3 h-3 text-rose-400" /> avoid {e.excluded.map(x => <RouterChip key={x} name={x} role="excluded" valid={valid(x)} />)}
           </span>
         )}
@@ -73,7 +73,7 @@ export function EntitiesView({ analysis }) {
         <Field label="Traffic class">{e.application ? humanize(e.application.traffic_class) : null}</Field>
       </dl>
       {e.applications.length > 1 && (
-        <p className="text-[11px] text-slate-400">Also mentioned: {e.applications.slice(1).map(a => a.label).join(', ')} (the first one is used).</p>
+        <p className="text-xs text-slate-400">Also mentioned: {e.applications.slice(1).map(a => a.label).join(', ')} (the first one is used).</p>
       )}
     </div>
   );
@@ -87,7 +87,7 @@ export function ConstraintsView({ analysis }) {
       <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
         {Object.entries(CONSTRAINT_LABELS).map(([key, meta]) => (
           <div key={key} className={cx('rounded-xl border p-2.5', n[key] != null ? 'border-indigo-500/40 bg-indigo-950/30' : 'border-slate-800 bg-slate-950/40')}>
-            <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">{meta.label}</div>
+            <div className="text-2xs uppercase tracking-wider text-slate-400 font-semibold">{meta.label}</div>
             <div className={cx('font-mono text-sm font-bold mt-0.5', n[key] != null ? 'text-indigo-200' : 'text-slate-600')}>
               {n[key] != null ? `${meta.op} ${n[key]} ${meta.unit}` : 'not set'}
             </div>
@@ -96,7 +96,7 @@ export function ConstraintsView({ analysis }) {
       </div>
       {cons.length > 0 ? (
         <div className="overflow-x-auto">
-          <table className="w-full text-[11px]">
+          <table className="w-full text-xs">
             <thead className="text-slate-500 text-left">
               <tr className="border-b border-slate-800">
                 <th className="py-1.5 pr-3 font-semibold">From the text</th>
@@ -135,13 +135,13 @@ export function ClassificationView({ analysis }) {
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-3">
-          <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold flex items-center gap-1"><Target className="w-3 h-3" />Intent category</div>
+          <div className="text-2xs uppercase tracking-wider text-slate-400 font-semibold flex items-center gap-1"><Target className="w-3 h-3" />Intent category</div>
           <div className="font-mono text-sm font-bold text-indigo-200 mt-1">{c.category}</div>
-          <div className="text-[11px] text-slate-400">{c.category_name}</div>
-          {c.secondary_categories?.length > 0 && <div className="text-[10px] text-slate-500 mt-1">Also: {c.secondary_categories.join(', ')}</div>}
+          <div className="text-xs text-slate-400">{c.category_name}</div>
+          {c.secondary_categories?.length > 0 && <div className="text-2xs text-slate-500 mt-1">Also: {c.secondary_categories.join(', ')}</div>}
         </div>
         <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-3">
-          <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold flex items-center gap-1"><Scale className="w-3 h-3" />Confidence</div>
+          <div className="text-2xs uppercase tracking-wider text-slate-400 font-semibold flex items-center gap-1"><Scale className="w-3 h-3" />Confidence</div>
           {c.confidence != null ? (
             <>
               <div className="font-mono text-sm font-bold text-slate-100 mt-1">{Math.round(c.confidence * 100)}%</div>
@@ -150,20 +150,20 @@ export function ClassificationView({ analysis }) {
           ) : (
             <div className="text-xs text-slate-400 mt-1">Not calculated</div>
           )}
-          <p className="text-[10px] text-slate-500 mt-1.5 leading-snug">{c.confidence_method}</p>
+          <p className="text-2xs text-slate-500 mt-1.5 leading-snug">{c.confidence_method}</p>
           {c.evidence_basis === 'application_defaults_only' && (
             <Pill className="mt-1.5 text-amber-300 border-amber-500/30 bg-amber-500/10">inferred from application only</Pill>
           )}
         </div>
         <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-3">
-          <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold flex items-center gap-1"><Radio className="w-3 h-3" />Priority</div>
-          <div className="mt-1 flex items-center gap-2"><PriorityBadge level={c.priority.level} /><span className="text-[10px] font-mono text-slate-500">{c.priority.rule}</span></div>
-          <p className="text-[11px] text-slate-400 mt-1.5 leading-snug">{c.priority.rationale}</p>
+          <div className="text-2xs uppercase tracking-wider text-slate-400 font-semibold flex items-center gap-1"><Radio className="w-3 h-3" />Priority</div>
+          <div className="mt-1 flex items-center gap-2"><PriorityBadge level={c.priority.level} /><span className="text-2xs font-mono text-slate-500">{c.priority.rule}</span></div>
+          <p className="text-xs text-slate-400 mt-1.5 leading-snug">{c.priority.rationale}</p>
         </div>
       </div>
 
       <div>
-        <h4 className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-2">Objectives and evidence</h4>
+        <h4 className="text-2xs text-slate-400 font-semibold mb-2">Objectives and evidence</h4>
         {c.objectives.length === 0 ? (
           <p className="text-xs text-slate-500">No objective found.</p>
         ) : (
@@ -175,14 +175,14 @@ export function ClassificationView({ analysis }) {
                     {o.label}
                     {o.objective === c.primary_objective && <Pill className="ml-2 text-indigo-200 border-indigo-500/40 bg-indigo-500/10">primary</Pill>}
                   </span>
-                  <span className="text-[10px] font-mono text-slate-400">score {o.score} → {o.category}</span>
+                  <span className="text-2xs font-mono text-slate-400">score {o.score} → {o.category}</span>
                 </div>
                 <div className="flex h-1.5 rounded-full bg-slate-800 mt-1.5 overflow-hidden" style={{ width: `${(o.score / maxScore) * 100}%` }}>
                   {o.evidence.map((ev, i) => <div key={i} className={EVIDENCE_COLOR[ev.source]} style={{ width: `${(ev.weight / o.score) * 100}%` }} />)}
                 </div>
                 <div className="flex flex-wrap gap-1.5 mt-1.5">
                   {o.evidence.map((ev, i) => (
-                    <span key={i} className="text-[10px] text-slate-400 flex items-center gap-1">
+                    <span key={i} className="text-2xs text-slate-400 flex items-center gap-1">
                       <span className={cx('w-1.5 h-1.5 rounded-full', EVIDENCE_COLOR[ev.source])} />{ev.source}: “{ev.text}”
                     </span>
                   ))}
@@ -195,10 +195,10 @@ export function ClassificationView({ analysis }) {
 
       {c.conflicts.length > 0 && (
         <div>
-          <h4 className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-2 flex items-center gap-1"><GitMerge className="w-3 h-3" />Conflicting objectives</h4>
+          <h4 className="text-2xs text-slate-400 font-semibold mb-2 flex items-center gap-1"><GitMerge className="w-3 h-3" />Conflicting objectives</h4>
           <ul className="space-y-1.5">
             {c.conflicts.map((cf, i) => (
-              <li key={i} className={cx('text-[11px] p-2 rounded-lg border', cf.type === 'CONTRADICTION' ? 'border-rose-800/60 bg-rose-950/30 text-rose-200' : 'border-amber-800/50 bg-amber-950/20 text-amber-100')}>
+              <li key={i} className={cx('text-xs p-2 rounded-lg border', cf.type === 'CONTRADICTION' ? 'border-rose-800/60 bg-rose-950/30 text-rose-200' : 'border-amber-800/50 bg-amber-950/20 text-amber-100')}>
                 <span className="font-mono font-bold mr-1">{cf.type === 'CONTRADICTION' ? 'Contradiction' : 'Trade-off'}:</span>{cf.message}
               </li>
             ))}
@@ -206,7 +206,7 @@ export function ClassificationView({ analysis }) {
         </div>
       )}
       {c.source === 'admin' && (
-        <p className="text-[11px] text-amber-300">Corrected by an administrator: {c.overridden_fields.join(', ')}.</p>
+        <p className="text-xs text-amber-300">Corrected by an administrator: {c.overridden_fields.join(', ')}.</p>
       )}
     </div>
   );
@@ -220,9 +220,9 @@ export function ValidationReportView({ validation }) {
       <div className="flex flex-wrap items-center gap-2">
         <ValidationBadge status={v.status} />
         <FeasibilityBadge value={v.feasibility} />
-        <span className="text-[11px] text-slate-400 font-mono">{v.error_count} error(s) · {v.warning_count} warning(s) · {v.info_count} note(s)</span>
+        <span className="text-xs text-slate-400 font-mono">{v.error_count} error(s) · {v.warning_count} warning(s) · {v.info_count} note(s)</span>
       </div>
-      <p className="text-[11px] text-slate-400 leading-snug">
+      <p className="text-xs text-slate-400 leading-snug">
         <ShieldAlert className="w-3 h-3 inline mr-1 text-slate-500" />
         <strong className="text-slate-300">Validity</strong> means the request is well formed and supported.
         <strong className="text-slate-300"> Feasibility</strong> says whether this topology can satisfy a valid request.
@@ -230,7 +230,7 @@ export function ValidationReportView({ validation }) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
         {v.checks.map((ch, i) => (
-          <div key={i} className="flex items-start gap-2 text-[11px] p-2 rounded-lg bg-slate-950/40 border border-slate-800">
+          <div key={i} className="flex items-start gap-2 text-xs p-2 rounded-lg bg-surface-2 border border-line">
             <CheckIcon passed={ch.passed} />
             <div><div className="text-slate-200 font-semibold">{ch.name}</div><div className="text-slate-400 font-mono break-words">{ch.detail}</div></div>
           </div>
@@ -239,17 +239,17 @@ export function ValidationReportView({ validation }) {
 
       {groups.map(([sev, items]) => items.length > 0 && (
         <div key={sev}>
-          <h4 className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">
+          <h4 className="text-2xs text-slate-400 font-semibold mb-1.5">
             {sev === 'ERROR' ? 'Errors (request invalid)' : sev === 'WARNING' ? 'Warnings' : 'Notes'}
           </h4>
           <ul className="space-y-1.5">
             {items.map((iss, i) => (
-              <li key={i} className="flex items-start gap-2 p-2.5 rounded-lg bg-slate-950/50 border border-slate-800">
+              <li key={i} className="flex items-start gap-2 p-2.5 rounded-lg bg-surface-2 border border-line">
                 <SeverityIcon severity={iss.severity} className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
-                <div className="text-[11px] min-w-0">
+                <div className="text-xs min-w-0">
                   <div className="text-slate-200">{iss.message}</div>
                   {iss.suggestion && <div className="text-slate-400 mt-0.5">→ {iss.suggestion}</div>}
-                  <div className="text-[10px] text-slate-600 font-mono mt-0.5">{iss.code} · {humanize(iss.category)}{iss.field ? ` · ${iss.field}` : ''}</div>
+                  <div className="text-2xs text-slate-600 font-mono mt-0.5">{iss.code} · {humanize(iss.category)}{iss.field ? ` · ${iss.field}` : ''}</div>
                 </div>
               </li>
             ))}
@@ -258,8 +258,8 @@ export function ValidationReportView({ validation }) {
       ))}
 
       {v.feasibility_notes.length > 0 && (
-        <div className="text-[11px] text-slate-400 space-y-1">
-          <h4 className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Feasibility notes</h4>
+        <div className="text-xs text-slate-400 space-y-1">
+          <h4 className="text-2xs text-slate-400 font-semibold">Feasibility notes</h4>
           {v.feasibility_notes.map((n, i) => <p key={i}><MapPin className="w-3 h-3 inline mr-1 text-slate-500" />{n}</p>)}
         </div>
       )}
@@ -277,11 +277,11 @@ export function AnalysisCard({ analysis, index, total }) {
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3 space-y-2">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <span className="text-[10px] font-mono text-slate-500">Request {index + 1} of {total}</span>
+        <span className="text-2xs font-mono text-slate-500">Request {index + 1} of {total}</span>
         <div className="flex gap-1.5"><ValidationBadge status={v.status} /><FeasibilityBadge value={v.feasibility} /><PriorityBadge level={c.priority.level} /></div>
       </div>
       <HighlightedText text={analysis.text} routers={e.routers} />
-      <div className="flex flex-wrap gap-1.5 text-[10px]">
+      <div className="flex flex-wrap gap-1.5 text-2xs">
         <Pill className="text-indigo-200 border-indigo-500/40 bg-indigo-500/10">{c.category}</Pill>
         {e.application && <Pill className="text-slate-200 border-slate-600 bg-slate-800/60">{e.application.label}</Pill>}
         {c.objectives.map(o => <Pill key={o.objective} className="text-slate-300 border-slate-700">{o.label}</Pill>)}
@@ -292,7 +292,7 @@ export function AnalysisCard({ analysis, index, total }) {
       {topIssues.length > 0 && (
         <ul className="space-y-1">
           {topIssues.map((i, k) => (
-            <li key={k} className="flex items-start gap-1.5 text-[11px] text-slate-300"><SeverityIcon severity={i.severity} className="w-3 h-3 mt-0.5 flex-shrink-0" />{i.message}</li>
+            <li key={k} className="flex items-start gap-1.5 text-xs text-slate-300"><SeverityIcon severity={i.severity} className="w-3 h-3 mt-0.5 flex-shrink-0" />{i.message}</li>
           ))}
         </ul>
       )}

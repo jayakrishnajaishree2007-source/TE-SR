@@ -96,7 +96,7 @@ export default function ConfusionMatrixHeatmap({
   };
 
   return (
-    <div className="rounded-3xl border border-indigo-500/30 bg-gradient-to-br from-[#0c1224] via-[#090e1c] to-[#050813] p-5 lg:p-7 shadow-2xl shadow-indigo-950/30 space-y-6 font-mono text-slate-100">
+    <div className="rounded-xl border border-indigo-500/30 bg-gradient-to-br from-[#0c1224] via-[#090e1c] to-[#050813] p-5 lg:p-7 shadow-2xl shadow-indigo-950/30 space-y-6 font-mono text-slate-100">
       
       {/* Header with Title & Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800/90">
@@ -107,10 +107,10 @@ export default function ConfusionMatrixHeatmap({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm lg:text-base font-bold text-slate-100 uppercase tracking-wider font-['Outfit',sans-serif]">
+                <h3 className="text-sm lg:text-base font-bold text-slate-100">
                   {modelName}
                 </h3>
-                <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 font-bold uppercase tracking-wider shadow-sm flex items-center gap-1">
+                <span className="text-2xs px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 font-bold uppercase tracking-wider shadow-sm flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3 text-emerald-400" />
                   <span>3×3 Confusion Matrix</span>
                 </span>
@@ -164,61 +164,61 @@ export default function ConfusionMatrixHeatmap({
 
       {/* Primary Metrics Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <div className="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800/80 flex flex-col justify-between hover:border-emerald-500/40 transition-all">
-          <span className="text-[10px] text-slate-400 font-sans uppercase">Overall Accuracy</span>
+        <div className="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800/80 flex flex-col justify-between hover:border-emerald-500/40 transition-all">
+          <span className="text-2xs text-slate-400 font-sans uppercase">Overall Accuracy</span>
           <div className="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-300 font-mono">
             {accuracy.toFixed(2)}%
           </div>
-          <span className="text-[9px] text-emerald-400 font-bold font-mono">{correctCount.toLocaleString()} hits</span>
+          <span className="text-2xs text-emerald-400 font-bold font-mono">{correctCount.toLocaleString()} hits</span>
         </div>
 
-        <div className="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800/80 flex flex-col justify-between hover:border-indigo-500/40 transition-all">
-          <span className="text-[10px] text-slate-400 font-sans uppercase">Macro Precision</span>
+        <div className="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800/80 flex flex-col justify-between hover:border-indigo-500/40 transition-all">
+          <span className="text-2xs text-slate-400 font-sans uppercase">Macro Precision</span>
           <div className="text-xl font-black text-indigo-300 font-mono">
             {precision.toFixed(2)}%
           </div>
-          <span className="text-[9px] text-slate-500 font-sans">Unweighted avg</span>
+          <span className="text-2xs text-slate-500 font-sans">Unweighted avg</span>
         </div>
 
-        <div className="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800/80 flex flex-col justify-between hover:border-cyan-500/40 transition-all">
-          <span className="text-[10px] text-slate-400 font-sans uppercase">Macro Recall</span>
+        <div className="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800/80 flex flex-col justify-between hover:border-cyan-500/40 transition-all">
+          <span className="text-2xs text-slate-400 font-sans uppercase">Macro Recall</span>
           <div className="text-xl font-black text-cyan-300 font-mono">
             {recall.toFixed(2)}%
           </div>
-          <span className="text-[9px] text-slate-500 font-sans">Sensitivity rate</span>
+          <span className="text-2xs text-slate-500 font-sans">Sensitivity rate</span>
         </div>
 
-        <div className="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800/80 flex flex-col justify-between hover:border-purple-500/40 transition-all">
-          <span className="text-[10px] text-slate-400 font-sans uppercase">Macro F1</span>
+        <div className="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800/80 flex flex-col justify-between hover:border-purple-500/40 transition-all">
+          <span className="text-2xs text-slate-400 font-sans uppercase">Macro F1</span>
           <div className="text-xl font-black text-purple-300 font-mono">
             {macroF1.toFixed(2)}%
           </div>
-          <span className="text-[9px] text-slate-500 font-sans">Harmonic mean</span>
+          <span className="text-2xs text-slate-500 font-sans">Harmonic mean</span>
         </div>
 
-        <div className="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800/80 flex flex-col justify-between hover:border-emerald-500/40 transition-all">
-          <span className="text-[10px] text-slate-400 font-sans uppercase">Weighted F1</span>
+        <div className="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800/80 flex flex-col justify-between hover:border-emerald-500/40 transition-all">
+          <span className="text-2xs text-slate-400 font-sans uppercase">Weighted F1</span>
           <div className="text-xl font-black text-emerald-300 font-mono">
             {weightedF1.toFixed(2)}%
           </div>
-          <span className="text-[9px] text-slate-500 font-sans">Support-weighted</span>
+          <span className="text-2xs text-slate-500 font-sans">Support-weighted</span>
         </div>
 
-        <div className="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800/80 flex flex-col justify-between hover:border-rose-500/40 transition-all">
-          <span className="text-[10px] text-slate-400 font-sans uppercase">Misclassifications</span>
+        <div className="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800/80 flex flex-col justify-between hover:border-rose-500/40 transition-all">
+          <span className="text-2xs text-slate-400 font-sans uppercase">Misclassifications</span>
           <div className="text-xl font-black text-rose-400 font-mono">
             {errorCount.toLocaleString()}
           </div>
-          <span className="text-[9px] text-rose-400/80 font-bold font-mono">{errorPct}% error rate</span>
+          <span className="text-2xs text-rose-400/80 font-bold font-mono">{errorPct}% error rate</span>
         </div>
       </div>
 
       {/* Main Heatmap Matrix Container */}
-      <div className="bg-slate-950/90 rounded-3xl p-5 lg:p-6 border border-slate-800 relative overflow-hidden shadow-inner space-y-4">
+      <div className="bg-slate-950/90 rounded-xl p-5 lg:p-6 border border-slate-800 relative overflow-hidden shadow-inner space-y-4">
         
         {/* Axis Orientation Banner */}
         <div className="text-center">
-          <span className="text-[11px] font-bold text-indigo-300 tracking-widest uppercase bg-indigo-950/70 px-4 py-1.5 rounded-full border border-indigo-500/30 inline-flex items-center gap-1.5 shadow-sm">
+          <span className="text-xs font-bold text-indigo-300 tracking-widest uppercase bg-indigo-950/70 px-4 py-1.5 rounded-full border border-indigo-500/30 inline-flex items-center gap-1.5 shadow-sm">
             <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
             <span>PREDICTED CONGESTION CLASS (COLUMNS)</span>
           </span>
@@ -230,47 +230,47 @@ export default function ConfusionMatrixHeatmap({
             
             {/* Column Header Titles */}
             <div className="grid grid-cols-12 gap-2.5 text-center text-xs font-bold items-end pb-1">
-              <div className="col-span-3 text-[10px] text-slate-500 uppercase tracking-wider text-left pl-3">
+              <div className="col-span-3 text-2xs text-slate-500 uppercase tracking-wider text-left pl-3">
                 ACTUAL CLASS (ROWS)
               </div>
               <div className="col-span-2">
-                <span className="px-2.5 py-1.5 rounded-xl bg-emerald-950/80 text-emerald-400 border border-emerald-500/40 text-[11px] block truncate">
+                <span className="px-2.5 py-1.5 rounded-xl bg-emerald-950/80 text-emerald-400 border border-emerald-500/40 text-xs block truncate">
                   PRED LOW
                 </span>
-                <span className="text-[9px] text-slate-500 font-mono mt-0.5 block">
+                <span className="text-2xs text-slate-500 font-mono mt-0.5 block">
                   {colSums[0]?.toLocaleString()} total
                 </span>
               </div>
               <div className="col-span-2">
-                <span className="px-2.5 py-1.5 rounded-xl bg-amber-950/80 text-amber-400 border border-amber-500/40 text-[11px] block truncate">
+                <span className="px-2.5 py-1.5 rounded-xl bg-amber-950/80 text-amber-400 border border-amber-500/40 text-xs block truncate">
                   PRED MEDIUM
                 </span>
-                <span className="text-[9px] text-slate-500 font-mono mt-0.5 block">
+                <span className="text-2xs text-slate-500 font-mono mt-0.5 block">
                   {colSums[1]?.toLocaleString()} total
                 </span>
               </div>
               <div className="col-span-2">
-                <span className="px-2.5 py-1.5 rounded-xl bg-rose-950/80 text-rose-400 border border-rose-500/40 text-[11px] block truncate">
+                <span className="px-2.5 py-1.5 rounded-xl bg-rose-950/80 text-rose-400 border border-rose-500/40 text-xs block truncate">
                   PRED HIGH
                 </span>
-                <span className="text-[9px] text-slate-500 font-mono mt-0.5 block">
+                <span className="text-2xs text-slate-500 font-mono mt-0.5 block">
                   {colSums[2]?.toLocaleString()} total
                 </span>
               </div>
-              <div className="col-span-3 text-[10px] text-slate-400 uppercase tracking-wider text-right pr-3">
+              <div className="col-span-3 text-2xs text-slate-400 uppercase tracking-wider text-right pr-3">
                 ACTUAL SUPPORT & RECALL
               </div>
             </div>
 
             {/* Row 1: ACTUAL LOW */}
             <div className="grid grid-cols-12 gap-2.5 items-center">
-              <div className="col-span-3 bg-slate-900/90 rounded-2xl p-3 border border-emerald-500/30 flex items-center justify-between">
+              <div className="col-span-3 bg-slate-900/90 rounded-xl p-3 border border-emerald-500/30 flex items-center justify-between">
                 <div>
                   <div className="flex items-center gap-1.5 font-bold text-emerald-400 text-xs">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
                     <span>ACTUAL LOW</span>
                   </div>
-                  <div className="text-[9px] text-slate-400 font-sans">Normal Traffic Flow</div>
+                  <div className="text-2xs text-slate-400 font-sans">Normal Traffic Flow</div>
                 </div>
                 <span className="text-xs font-black text-slate-200 font-mono">{rowSums[0]?.toLocaleString()}</span>
               </div>
@@ -284,21 +284,21 @@ export default function ConfusionMatrixHeatmap({
                     key={colIdx}
                     onMouseEnter={() => setHoveredCell({ row: 0, col: colIdx, val, act: "LOW", pred: classes[colIdx] })}
                     onMouseLeave={() => setHoveredCell(null)}
-                    className={`col-span-2 rounded-2xl p-3 border text-center transition-all cursor-pointer flex flex-col justify-center min-h-[75px] ${getCellBg(0, colIdx)} ${
+                    className={`col-span-2 rounded-xl p-3 border text-center transition-all cursor-pointer flex flex-col justify-center min-h-[75px] ${getCellBg(0, colIdx)} ${
                       isDiag ? "ring-2 ring-emerald-400/50 scale-[1.01]" : "hover:scale-[1.03]"
                     }`}
                   >
                     <span className={`text-base lg:text-lg font-black font-mono ${isDiag ? "text-emerald-300" : "text-slate-200"}`}>
                       {getCellFormat(val, 0, colIdx)}
                     </span>
-                    <span className="text-[9px] opacity-80 font-sans mt-0.5">
+                    <span className="text-2xs opacity-80 font-sans mt-0.5">
                       {isDiag ? "✓ True Low (Hits)" : colIdx === 1 ? "Mild False Pos" : "High False Alarm"}
                     </span>
                   </div>
                 );
               })}
 
-              <div className="col-span-3 bg-slate-900/70 rounded-2xl p-3 border border-slate-800 flex items-center justify-between text-xs">
+              <div className="col-span-3 bg-slate-900/70 rounded-xl p-3 border border-slate-800 flex items-center justify-between text-xs">
                 <span className="text-slate-400 font-sans">Recall:</span>
                 <span className="font-black text-emerald-400 font-mono">{metrics.LOW?.recall?.toFixed(2) || "98.65"}%</span>
               </div>
@@ -306,13 +306,13 @@ export default function ConfusionMatrixHeatmap({
 
             {/* Row 2: ACTUAL MEDIUM */}
             <div className="grid grid-cols-12 gap-2.5 items-center">
-              <div className="col-span-3 bg-slate-900/90 rounded-2xl p-3 border border-amber-500/30 flex items-center justify-between">
+              <div className="col-span-3 bg-slate-900/90 rounded-xl p-3 border border-amber-500/30 flex items-center justify-between">
                 <div>
                   <div className="flex items-center gap-1.5 font-bold text-amber-400 text-xs">
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]" />
                     <span>ACTUAL MEDIUM</span>
                   </div>
-                  <div className="text-[9px] text-slate-400 font-sans">Elevated Link Load</div>
+                  <div className="text-2xs text-slate-400 font-sans">Elevated Link Load</div>
                 </div>
                 <span className="text-xs font-black text-slate-200 font-mono">{rowSums[1]?.toLocaleString()}</span>
               </div>
@@ -326,21 +326,21 @@ export default function ConfusionMatrixHeatmap({
                     key={colIdx}
                     onMouseEnter={() => setHoveredCell({ row: 1, col: colIdx, val, act: "MEDIUM", pred: classes[colIdx] })}
                     onMouseLeave={() => setHoveredCell(null)}
-                    className={`col-span-2 rounded-2xl p-3 border text-center transition-all cursor-pointer flex flex-col justify-center min-h-[75px] ${getCellBg(1, colIdx)} ${
+                    className={`col-span-2 rounded-xl p-3 border text-center transition-all cursor-pointer flex flex-col justify-center min-h-[75px] ${getCellBg(1, colIdx)} ${
                       isDiag ? "ring-2 ring-amber-400/50 scale-[1.01]" : "hover:scale-[1.03]"
                     }`}
                   >
                     <span className={`text-base lg:text-lg font-black font-mono ${isDiag ? "text-amber-300" : "text-slate-200"}`}>
                       {getCellFormat(val, 1, colIdx)}
                     </span>
-                    <span className="text-[9px] opacity-80 font-sans mt-0.5">
+                    <span className="text-2xs opacity-80 font-sans mt-0.5">
                       {isDiag ? "✓ True Medium (Hits)" : colIdx === 0 ? "Under-predicted" : "Over-predicted"}
                     </span>
                   </div>
                 );
               })}
 
-              <div className="col-span-3 bg-slate-900/70 rounded-2xl p-3 border border-slate-800 flex items-center justify-between text-xs">
+              <div className="col-span-3 bg-slate-900/70 rounded-xl p-3 border border-slate-800 flex items-center justify-between text-xs">
                 <span className="text-slate-400 font-sans">Recall:</span>
                 <span className="font-black text-amber-400 font-mono">{metrics.MEDIUM?.recall?.toFixed(2) || "82.54"}%</span>
               </div>
@@ -348,13 +348,13 @@ export default function ConfusionMatrixHeatmap({
 
             {/* Row 3: ACTUAL HIGH */}
             <div className="grid grid-cols-12 gap-2.5 items-center">
-              <div className="col-span-3 bg-slate-900/90 rounded-2xl p-3 border border-rose-500/30 flex items-center justify-between">
+              <div className="col-span-3 bg-slate-900/90 rounded-xl p-3 border border-rose-500/30 flex items-center justify-between">
                 <div>
                   <div className="flex items-center gap-1.5 font-bold text-rose-400 text-xs">
                     <span className="w-2.5 h-2.5 rounded-full bg-rose-400 shadow-[0_0_8px_#f43f5e]" />
                     <span>ACTUAL HIGH</span>
                   </div>
-                  <div className="text-[9px] text-slate-400 font-sans">Critical Congestion</div>
+                  <div className="text-2xs text-slate-400 font-sans">Critical Congestion</div>
                 </div>
                 <span className="text-xs font-black text-slate-200 font-mono">{rowSums[2]?.toLocaleString()}</span>
               </div>
@@ -368,21 +368,21 @@ export default function ConfusionMatrixHeatmap({
                     key={colIdx}
                     onMouseEnter={() => setHoveredCell({ row: 2, col: colIdx, val, act: "HIGH", pred: classes[colIdx] })}
                     onMouseLeave={() => setHoveredCell(null)}
-                    className={`col-span-2 rounded-2xl p-3 border text-center transition-all cursor-pointer flex flex-col justify-center min-h-[75px] ${getCellBg(2, colIdx)} ${
+                    className={`col-span-2 rounded-xl p-3 border text-center transition-all cursor-pointer flex flex-col justify-center min-h-[75px] ${getCellBg(2, colIdx)} ${
                       isDiag ? "ring-2 ring-rose-400/50 scale-[1.01]" : "hover:scale-[1.03]"
                     }`}
                   >
                     <span className={`text-base lg:text-lg font-black font-mono ${isDiag ? "text-rose-300" : "text-slate-200"}`}>
                       {getCellFormat(val, 2, colIdx)}
                     </span>
-                    <span className="text-[9px] opacity-80 font-sans mt-0.5">
+                    <span className="text-2xs opacity-80 font-sans mt-0.5">
                       {isDiag ? "✓ True High (Hits)" : colIdx === 0 ? "Critical Miss (89)" : "Delayed Warning"}
                     </span>
                   </div>
                 );
               })}
 
-              <div className="col-span-3 bg-slate-900/70 rounded-2xl p-3 border border-slate-800 flex items-center justify-between text-xs">
+              <div className="col-span-3 bg-slate-900/70 rounded-xl p-3 border border-slate-800 flex items-center justify-between text-xs">
                 <span className="text-slate-400 font-sans">Recall:</span>
                 <span className="font-black text-rose-400 font-mono">{metrics.HIGH?.recall?.toFixed(2) || "78.58"}%</span>
               </div>
@@ -392,7 +392,7 @@ export default function ConfusionMatrixHeatmap({
         </div>
 
         {/* Hover Inspection Tooltip Banner */}
-        <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+        <div className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
           {hoveredCell ? (
             <div className="flex items-center gap-2">
               <span className="text-indigo-400 font-bold">Cell Inspection:</span>
@@ -408,7 +408,7 @@ export default function ConfusionMatrixHeatmap({
             </div>
           )}
 
-          <span className="text-[10px] text-slate-500 font-mono self-end sm:self-auto">
+          <span className="text-2xs text-slate-500 font-mono self-end sm:self-auto">
             199,997 Tested Vectors
           </span>
         </div>
@@ -426,18 +426,18 @@ export default function ConfusionMatrixHeatmap({
           const bgGlow = isLow ? "from-emerald-950/40 to-slate-950" : isMed ? "from-amber-950/40 to-slate-950" : "from-rose-950/40 to-slate-950";
 
           return (
-            <div key={cls} className={`bg-gradient-to-b ${bgGlow} rounded-2xl p-4 border ${borderCol} space-y-3 shadow-lg`}>
+            <div key={cls} className={`bg-gradient-to-b ${bgGlow} rounded-xl p-4 border ${borderCol} space-y-3 shadow-lg`}>
               <div className="flex items-center justify-between">
                 <span className={`font-bold ${textCol} text-xs flex items-center gap-1.5`}>
                   <span className={`w-2.5 h-2.5 rounded-full ${isLow ? "bg-emerald-400" : isMed ? "bg-amber-400" : "bg-rose-400"}`} />
                   {cls} CONGESTION CLASS
                 </span>
-                <span className="text-[10px] text-slate-400 font-mono">
+                <span className="text-2xs text-slate-400 font-mono">
                   {m.support?.toLocaleString() || 0} Records
                 </span>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 text-center text-[10px]">
+              <div className="grid grid-cols-3 gap-2 text-center text-2xs">
                 <div className="bg-slate-900/80 p-2.5 rounded-xl border border-slate-800">
                   <div className="text-slate-500">Precision</div>
                   <div className="font-bold text-slate-100 text-xs mt-0.5">{m.precision?.toFixed(2)}%</div>

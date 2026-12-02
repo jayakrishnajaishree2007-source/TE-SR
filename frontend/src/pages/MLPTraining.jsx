@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Cpu
 } from 'lucide-react';
+import { PageHeader, Badge, HeaderStat, HeaderStats, Tabs } from '../components/ui';
 
 export default function MLPTraining() {
   const [activeTab, setActiveTab] = useState('metrics');
@@ -97,105 +98,64 @@ export default function MLPTraining() {
   }, []);
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto font-sans pb-12">
-      {/* HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 flex items-center gap-1.5">
-              <Brain className="w-3 h-3" />
-              NEURAL NETWORK
-            </span>
-            <span className="text-[11px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded border border-slate-700 font-medium">
-              Multi-Layer Perceptron (MLP)
-            </span>
-            {liveInfo?.model_loaded && (
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                API ACTIVE
-              </span>
-            )}
-          </div>
-          <h1 className="text-2xl font-bold text-slate-100 font-['Outfit',sans-serif] tracking-tight">
-            Multi-Layer Perceptron (MLP) Classifier
-          </h1>
-          <p className="text-slate-400 text-xs mt-0.5">
-            Feed-forward artificial neural network trained on 20 standardized network telemetry features for 15-minute congestion forecasting.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <div className="text-right">
-            <span className="text-[10px] text-slate-400 block font-mono">Test Accuracy</span>
-            <span className="text-lg font-black text-cyan-400 font-mono">{metrics.accuracy}</span>
-          </div>
-          <div className="h-8 w-px bg-slate-800" />
-          <div className="text-right">
-            <span className="text-[10px] text-slate-400 block font-mono">Architecture</span>
-            <span className="text-lg font-black text-slate-200 font-mono">64 x 32 Dense</span>
-          </div>
-        </div>
-      </div>
+    <div className="space-y-6 pb-12">
+      <PageHeader
+        eyebrow="Neural network"
+        badges={liveInfo?.model_loaded && <Badge tone="success" dot pulse>API active</Badge>}
+        title="Multi-layer perceptron (MLP) classifier"
+        description="Feed-forward neural network trained on 20 standardized telemetry features for 15-minute congestion forecasting."
+        actions={
+          <HeaderStats>
+            <HeaderStat label="Test accuracy" value={metrics.accuracy} tone="brand" />
+            <HeaderStat label="Architecture" value="64 × 32" />
+          </HeaderStats>
+        }
+      />
 
       {/* KPI METRIC CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+        <div className="p-4 card">
           <span className="text-xs text-slate-400">Test Accuracy</span>
           <div className="mt-1 text-2xl font-bold text-slate-100 font-mono">{metrics.accuracy}</div>
-          <span className="text-[10px] text-slate-400 font-medium">171 / 180 Holdout Hits</span>
+          <span className="text-2xs text-slate-400 font-medium">171 / 180 Holdout Hits</span>
         </div>
 
-        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+        <div className="p-4 card">
           <span className="text-xs text-slate-400">Macro F1-Score</span>
           <div className="mt-1 text-2xl font-bold text-cyan-400 font-mono">{metrics.macroF1}</div>
-          <span className="text-[10px] text-slate-400 font-medium">Weighted F1: {metrics.weightedF1}</span>
+          <span className="text-2xs text-slate-400 font-medium">Weighted F1: {metrics.weightedF1}</span>
         </div>
 
-        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+        <div className="p-4 card">
           <span className="text-xs text-slate-400">High-Congestion Recall</span>
           <div className="mt-1 text-2xl font-bold text-rose-400 font-mono">98.25%</div>
-          <span className="text-[10px] text-emerald-400 font-medium">56 / 57 High Events Caught</span>
+          <span className="text-2xs text-emerald-400 font-medium">56 / 57 High Events Caught</span>
         </div>
 
-        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+        <div className="p-4 card">
           <span className="text-xs text-slate-400">Inference Latency</span>
           <div className="mt-1 text-2xl font-bold text-slate-200 font-mono">{metrics.latency}</div>
-          <span className="text-[10px] text-slate-400 font-medium">~227,000 predictions/sec</span>
+          <span className="text-2xs text-slate-400 font-medium">~227,000 predictions/sec</span>
         </div>
       </div>
 
       {/* TABS */}
-      <div className="flex border-b border-slate-800 gap-2">
-        {[
-          { id: 'metrics', label: 'Architecture & Hyperparameters', icon: Sliders },
-          { id: 'report', label: 'Classification Report', icon: ShieldCheck },
-          { id: 'matrix', label: 'Confusion Matrix Heatmap', icon: BarChart2 }
-        ].map(t => (
-          <button
-            key={t.id}
-            onClick={() => setActiveTab(t.id)}
-            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition ${
-              activeTab === t.id
-                ? 'border-cyan-500 text-cyan-400 bg-cyan-500/5'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <t.icon className="w-3.5 h-3.5" />
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        tabs={[{ id: 'metrics', label: 'Architecture & Hyperparameters', icon: Sliders }, { id: 'report', label: 'Classification Report', icon: ShieldCheck }, { id: 'matrix', label: 'Confusion Matrix Heatmap', icon: BarChart2 }]}
+        active={activeTab}
+        onChange={setActiveTab}
+      />
 
       {/* TAB 1: ARCHITECTURE & HYPERPARAMETERS */}
       {activeTab === 'metrics' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-5 space-y-4">
-            <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif] flex items-center gap-2">
+          <div className="card p-5 space-y-4">
+            <h3 className="text-sm font-bold text-slate-200 flex items-center gap-2">
               <Layers className="w-4 h-4 text-cyan-400" />
               Neural Network Topology
             </h3>
             
-            <div className="p-4 rounded-lg bg-slate-950/70 border border-slate-800 text-xs space-y-3">
+            <div className="p-4 rounded-lg bg-surface-2 border border-line text-xs space-y-3">
               <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
                 <span className="text-slate-400">Input Layer:</span>
                 <span className="font-mono font-bold text-slate-200">20 Input Features (StandardScaler normalized)</span>
@@ -216,24 +176,24 @@ export default function MLPTraining() {
 
             <div className="grid grid-cols-2 gap-2.5">
               {hyperparams.map((h, i) => (
-                <div key={i} className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800 text-xs flex flex-col justify-between">
+                <div key={i} className="p-2.5 rounded-lg bg-surface-2 border border-line text-xs flex flex-col justify-between">
                   <div className="flex justify-between items-center mb-1">
-                    <span className="text-slate-400 font-mono text-[11px]">{h.label}</span>
-                    <span className="font-bold text-cyan-300 font-mono text-[11px]">{h.value}</span>
+                    <span className="text-slate-400 font-mono text-xs">{h.label}</span>
+                    <span className="font-bold text-cyan-300 font-mono text-xs">{h.value}</span>
                   </div>
-                  <span className="text-[10px] text-slate-500">{h.desc}</span>
+                  <span className="text-2xs text-slate-500">{h.desc}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-5 space-y-4">
-            <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif] flex items-center gap-2">
+          <div className="card p-5 space-y-4">
+            <h3 className="text-sm font-bold text-slate-200 flex items-center gap-2">
               <Activity className="w-4 h-4 text-cyan-400" />
               Pipeline Overview
             </h3>
 
-            <div className="p-4 rounded-lg bg-slate-950/70 border border-slate-800 text-xs space-y-3">
+            <div className="p-4 rounded-lg bg-surface-2 border border-line text-xs space-y-3">
               <div className="flex items-center gap-2 text-cyan-400 font-mono font-semibold">
                 <span>1. Telemetry Ingestion</span>
                 <span className="text-slate-600">→</span>
@@ -250,12 +210,12 @@ export default function MLPTraining() {
 
             <div className="space-y-2.5">
               {classMetrics.map((row, i) => (
-                <div key={i} className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 text-xs flex items-center justify-between">
+                <div key={i} className="p-3 rounded-lg bg-surface-2 border border-line text-xs flex items-center justify-between">
                   <div>
                     <span className={`font-semibold font-mono ${row.color}`}>{row.name}</span>
-                    <span className="text-[10px] text-slate-500 block">Hits: {row.hits} ({row.support} samples)</span>
+                    <span className="text-2xs text-slate-500 block">Hits: {row.hits} ({row.support} samples)</span>
                   </div>
-                  <div className="flex gap-3 font-mono text-[11px]">
+                  <div className="flex gap-3 font-mono text-xs">
                     <span className="text-slate-400">P: <strong className="text-slate-200">{row.precision}</strong></span>
                     <span className="text-slate-400">R: <strong className="text-slate-200">{row.recall}</strong></span>
                     <span className="text-slate-400">F1: <strong className="text-cyan-300">{row.f1}</strong></span>
@@ -269,9 +229,9 @@ export default function MLPTraining() {
 
       {/* TAB 2: CLASSIFICATION REPORT */}
       {activeTab === 'report' && (
-        <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-5 space-y-4">
+        <div className="card p-5 space-y-4">
           <div className="flex justify-between items-center">
-            <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
+            <h3 className="text-sm font-bold text-slate-200">
               Detailed Classification Report (Holdout Test Set N = 180)
             </h3>
             <span className="text-xs text-slate-400 font-mono">Stratified 80/20 Split (Seed: 42)</span>
@@ -300,7 +260,7 @@ export default function MLPTraining() {
                     <td className="py-3 px-3 text-slate-200">{c.recall}</td>
                     <td className="py-3 px-3 font-bold text-cyan-300">{c.f1}</td>
                     <td className="py-3 px-3 text-slate-400">{c.support}</td>
-                    <td className="py-3 px-3 text-slate-400 text-[11px]">Correct: {c.hits}</td>
+                    <td className="py-3 px-3 text-slate-400 text-xs">Correct: {c.hits}</td>
                   </tr>
                 ))}
                 <tr className="bg-slate-950/60 font-bold border-t-2 border-slate-700">
@@ -309,7 +269,7 @@ export default function MLPTraining() {
                   <td className="py-3 px-3 text-slate-400">-</td>
                   <td className="py-3 px-3 text-cyan-400">{metrics.accuracy}</td>
                   <td className="py-3 px-3 text-slate-300">{metrics.testSamples}</td>
-                  <td className="py-3 px-3 text-slate-400 text-[11px]">171 / 180 total hits</td>
+                  <td className="py-3 px-3 text-slate-400 text-xs">171 / 180 total hits</td>
                 </tr>
                 <tr className="bg-slate-950/40">
                   <td className="py-2.5 px-3 text-slate-400">Macro Average</td>
@@ -317,7 +277,7 @@ export default function MLPTraining() {
                   <td className="py-2.5 px-3 text-slate-300">{metrics.macroRecall}</td>
                   <td className="py-2.5 px-3 text-cyan-300">{metrics.macroF1}</td>
                   <td className="py-2.5 px-3 text-slate-400">{metrics.testSamples}</td>
-                  <td className="py-2.5 px-3 text-slate-500 text-[11px]">Unweighted class mean</td>
+                  <td className="py-2.5 px-3 text-slate-500 text-xs">Unweighted class mean</td>
                 </tr>
                 <tr className="bg-slate-950/40">
                   <td className="py-2.5 px-3 text-slate-400">Weighted Average</td>
@@ -325,7 +285,7 @@ export default function MLPTraining() {
                   <td className="py-2.5 px-3 text-slate-300">{metrics.weightedRecall}</td>
                   <td className="py-2.5 px-3 text-cyan-300">{metrics.weightedF1}</td>
                   <td className="py-2.5 px-3 text-slate-400">{metrics.testSamples}</td>
-                  <td className="py-2.5 px-3 text-slate-500 text-[11px]">Support-weighted average</td>
+                  <td className="py-2.5 px-3 text-slate-500 text-xs">Support-weighted average</td>
                 </tr>
               </tbody>
             </table>
@@ -335,9 +295,9 @@ export default function MLPTraining() {
 
       {/* TAB 3: CONFUSION MATRIX */}
       {activeTab === 'matrix' && (
-        <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-5 space-y-4">
+        <div className="card p-5 space-y-4">
           <div className="flex justify-between items-center">
-            <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
+            <h3 className="text-sm font-bold text-slate-200">
               Holdout Confusion Matrix (N = 180)
             </h3>
             <span className="text-xs text-slate-400 font-mono">Row: Actual Class | Column: Predicted Class</span>
@@ -384,7 +344,7 @@ export default function MLPTraining() {
             </table>
           </div>
 
-          <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 text-xs text-slate-400 leading-relaxed">
+          <div className="p-3 rounded-lg bg-surface-2 border border-line text-xs text-slate-400 leading-relaxed">
             <strong className="text-slate-200">Matrix Breakdown:</strong> The MLP model correctly identified <strong>60 of 68 LOW</strong> samples (with 6 predicted as MEDIUM and 2 as HIGH), <strong>55 of 55 MEDIUM</strong> samples (100% recall), and <strong>56 of 57 HIGH</strong> samples (98.25% recall, only 1 predicted as MEDIUM). Zero critical HIGH congestion events were misclassified as LOW.
           </div>
         </div>

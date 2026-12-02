@@ -41,7 +41,7 @@ export default function LinkDetailDrawer({ link, onClose }) {
             <Network className="w-4 h-4 text-cyan-400" />
             <span>Link: {link.id} ({link.source} → {link.target})</span>
           </span>
-          <div className="text-[10px] text-slate-400">Interface Pair: {link.sPort} / {link.tPort}</div>
+          <div className="text-2xs text-slate-400">Interface Pair: {link.sPort} / {link.tPort}</div>
         </div>
         <button 
           onClick={onClose} 
@@ -72,7 +72,7 @@ export default function LinkDetailDrawer({ link, onClose }) {
         </div>
         <div className="flex justify-between border-b border-slate-900 pb-1">
           <span className="text-slate-500">Early Warning Forecast:</span> 
-          <span className={`font-bold px-1.5 py-0.5 rounded text-[10px] ${forecastStyle}`}>
+          <span className={`font-bold px-1.5 py-0.5 rounded text-2xs ${forecastStyle}`}>
             {forecastText}
           </span>
         </div>
