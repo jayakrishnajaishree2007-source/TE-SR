@@ -1332,7 +1332,7 @@ export default function ModelComparison() {
                   3. Fused Decision Surface
                 </span>
                 <p className="text-slate-300 leading-relaxed">
-                  Eliminates over-confident tree leaf artifacts while retaining microsecond inference ($&lt;0.05\text{ ms}$). Successfully catches boundary transition edge cases without false alarms.
+                  Eliminates over-confident tree leaf artifacts while retaining microsecond inference (&lt; 0.05 ms). Successfully catches boundary transition edge cases without false alarms.
                 </p>
               </div>
             </div>
