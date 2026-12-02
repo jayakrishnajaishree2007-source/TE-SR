@@ -23,7 +23,8 @@ import {
   CheckCircle2,
   Sparkles,
   ShieldCheck,
-  Command
+  Command,
+  Workflow
 } from 'lucide-react';
 
 const THEMES = [
@@ -161,6 +162,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
         { id: 'overview', label: 'Overview', icon: LayoutDashboard, shortcut: '1' },
         { id: 'copilot', label: 'AI Copilot (Ollama)', icon: Bot, badge: 'Ollama AI', badgeType: 'purple', shortcut: '2' },
         { id: 'intents', label: 'Intent Translation', icon: Bot, badge: 'NLP', badgeType: 'cyan', shortcut: '0' },
+        { id: 'workflow', label: 'Intent Workflow', icon: Workflow, badge: 'Loop', badgeType: 'green' },
         { id: 'topology', label: 'Topology Console', icon: Server, shortcut: '3' },
         { id: 'telemetry', label: 'Live Telemetry', icon: Activity, badge: 'Live', badgeType: 'green', shortcut: '4' }
       ]

@@ -3,6 +3,7 @@ import MainLayout from './layouts/MainLayout';
 
 import Overview from './pages/Overview';
 import Intents from './pages/Intents';
+import IntentWorkflow from './pages/IntentWorkflow';
 import AICopilot from './pages/AICopilot';
 import XGBoostTraining from './pages/XGBoostTraining';
 import RandomForestTraining from './pages/RandomForestTraining';
@@ -58,6 +59,7 @@ export default function App() {
         )}
 
         {activeTab === 'intents' && <Intents />}
+        {activeTab === 'workflow' && <IntentWorkflow onOpenIntents={() => setActiveTab('intents')} />}
         {(activeTab === 'copilot' || activeTab === 'agent') && (
           <AICopilot />
         )}
