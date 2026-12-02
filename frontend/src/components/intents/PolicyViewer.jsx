@@ -89,7 +89,7 @@ export default function PolicyViewer({ intent, onChanged }) {
           <span className="font-mono text-xs text-slate-200">{intent.policy_id}</span>
           {doc && <Pill className={doc.enforceable ? 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10' : 'text-rose-300 border-rose-500/30 bg-rose-500/10'}>{doc.state}</Pill>}
           <select value={version || ''} onChange={(e) => setVersion(e.target.value ? Number(e.target.value) : null)}
-                  className="bg-slate-950/70 border border-slate-700/80 rounded-lg px-2 py-1 text-xs text-slate-200">
+                  className="bg-slate-950/70 border border-slate-700/80 rounded-lg px-2 py-1 text-[11px] text-slate-200">
             <option value="">Latest (v{intent.policy_version})</option>
             {versions.map(v => (
               <option key={v.version} value={v.version}>v{v.version} · {formatTime(v.created_at)} · {v.deployment_status !== 'NOT_DEPLOYED' ? v.deployment_status : v.path_computation_status}</option>
@@ -106,11 +106,11 @@ export default function PolicyViewer({ intent, onChanged }) {
       </div>
       <ErrorNote error={error} />
       {loading && !doc ? <Spinner label="Loading policy…" /> : doc && (
-        <pre className="text-xs leading-relaxed font-mono bg-slate-950/80 border border-slate-800 rounded-xl p-3 overflow-auto max-h-[28rem]"
+        <pre className="text-[11px] leading-relaxed font-mono bg-slate-950/80 border border-slate-800 rounded-xl p-3 overflow-auto max-h-[28rem]"
              dangerouslySetInnerHTML={{ __html: highlight(json) }} />
       )}
       {versions.length > 1 && (
-        <div className="text-2xs text-slate-500">
+        <div className="text-[10px] text-slate-500">
           {versions.length} versions. A new version is created whenever the policy content changes (edit, review, path computation or deployment attempt).
         </div>
       )}

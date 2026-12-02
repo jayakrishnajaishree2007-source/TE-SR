@@ -94,7 +94,7 @@ export default function TrafficControlPanel({
   const canStart = source && destination && !sameEndpoint && !loading;
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/60 backdrop-blur p-6 shadow-2xl space-y-6 font-mono text-xs text-slate-100">
+    <div className="rounded-3xl border border-slate-800 bg-slate-900/60 backdrop-blur p-6 shadow-2xl space-y-6 font-mono text-xs text-slate-100">
       
       {/* Panel Header */}
       <div className="flex items-center justify-between pb-3 border-b border-slate-800">
@@ -103,10 +103,10 @@ export default function TrafficControlPanel({
             <Zap className="w-4 h-4 text-amber-400" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-100">
+            <h2 className="text-sm font-bold text-slate-100 uppercase tracking-wider font-['Outfit',sans-serif]">
               Traffic Injection Control Deck
             </h2>
-            <div className="text-2xs text-slate-400 font-sans">
+            <div className="text-[10px] text-slate-400 font-sans">
               Authoritative Endpoints & Progressive Ramp-Up Configuration
             </div>
           </div>
@@ -115,7 +115,7 @@ export default function TrafficControlPanel({
         <button
           onClick={onClearSelection}
           disabled={isRunning}
-          className="text-2xs text-slate-400 hover:text-slate-200 hover:underline flex items-center space-x-1 disabled:opacity-50"
+          className="text-[10px] text-slate-400 hover:text-slate-200 hover:underline flex items-center space-x-1 disabled:opacity-50"
         >
           <RotateCcw className="w-3 h-3" />
           <span>Reset Endpoints</span>
@@ -124,9 +124,9 @@ export default function TrafficControlPanel({
 
       {/* 1. Quick Pair Chips */}
       <div className="space-y-1.5">
-        <div className="text-2xs text-slate-400 font-sans font-medium flex items-center justify-between">
+        <div className="text-[10px] text-slate-400 font-sans font-medium flex items-center justify-between">
           <span>Quick Endpoint Pairs:</span>
-          <span className="text-2xs text-amber-400 font-mono">1-Click Fast Setup</span>
+          <span className="text-[9px] text-amber-400 font-mono">1-Click Fast Setup</span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {quickPairs.map(qp => (
@@ -139,7 +139,7 @@ export default function TrafficControlPanel({
                 }
               }}
               disabled={isRunning}
-              className={`p-2 rounded-xl text-left border text-2xs transition-all ${
+              className={`p-2 rounded-xl text-left border text-[10px] transition-all ${
                 source === qp.src && destination === qp.dst
                   ? 'bg-amber-950/80 border-amber-500 text-amber-300 font-bold shadow-md shadow-amber-950/30'
                   : 'bg-slate-950/80 border-slate-800/80 text-slate-300 hover:border-slate-700 disabled:opacity-50'
@@ -151,7 +151,7 @@ export default function TrafficControlPanel({
                   <CheckCircle2 className="w-3 h-3 text-amber-400" />
                 )}
               </div>
-              <div className="text-2xs text-slate-500 font-sans truncate">{qp.label}</div>
+              <div className="text-[8.5px] text-slate-500 font-sans truncate">{qp.label}</div>
             </button>
           ))}
         </div>
@@ -161,10 +161,10 @@ export default function TrafficControlPanel({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         
         {/* Source Selector */}
-        <div className="bg-slate-950/80 rounded-xl p-4 border border-slate-800/80 space-y-2">
-          <label className="text-2xs text-slate-400 uppercase font-bold flex items-center justify-between">
+        <div className="bg-slate-950/80 rounded-2xl p-4 border border-slate-800/80 space-y-2">
+          <label className="text-[10px] text-slate-400 uppercase font-bold flex items-center justify-between">
             <span>Source Endpoint</span>
-            <span className="text-emerald-400 text-2xs">INGRESS CONTAINER</span>
+            <span className="text-emerald-400 text-[9px]">INGRESS CONTAINER</span>
           </label>
           <select
             value={source}
@@ -177,10 +177,10 @@ export default function TrafficControlPanel({
         </div>
 
         {/* Destination Selector */}
-        <div className="bg-slate-950/80 rounded-xl p-4 border border-slate-800/80 space-y-2">
-          <label className="text-2xs text-slate-400 uppercase font-bold flex items-center justify-between">
+        <div className="bg-slate-950/80 rounded-2xl p-4 border border-slate-800/80 space-y-2">
+          <label className="text-[10px] text-slate-400 uppercase font-bold flex items-center justify-between">
             <span>Destination Endpoint</span>
-            <span className="text-rose-400 text-2xs">EGRESS CONTAINER</span>
+            <span className="text-rose-400 text-[9px]">EGRESS CONTAINER</span>
           </label>
           <select
             value={destination}
@@ -204,9 +204,9 @@ export default function TrafficControlPanel({
 
       {/* Path Display */}
       {nodePath && nodePath.length > 0 && (
-        <div className="bg-slate-950/90 rounded-xl p-3.5 border border-cyan-500/30 flex items-center justify-between">
+        <div className="bg-slate-950/90 rounded-2xl p-3.5 border border-cyan-500/30 flex items-center justify-between">
           <div className="flex items-center space-x-2">
-            <span className="text-2xs text-slate-400 uppercase font-bold">Computed Path:</span>
+            <span className="text-[10px] text-slate-400 uppercase font-bold">Computed Path:</span>
             <div className="flex items-center space-x-1 font-bold text-cyan-300 font-mono text-xs">
               {displayPath.map((node, i) => (
                 <React.Fragment key={node}>
@@ -218,7 +218,7 @@ export default function TrafficControlPanel({
               ))}
             </div>
           </div>
-          <span className="text-2xs text-slate-500 font-sans">{nodePath.length - 1} Hops · IS-IS cost {pathCost(nodePath)}</span>
+          <span className="text-[9px] text-slate-500 font-sans">{nodePath.length - 1} Hops · IS-IS cost {pathCost(nodePath)}</span>
         </div>
       )}
 
@@ -226,7 +226,7 @@ export default function TrafficControlPanel({
       <div className="space-y-4 pt-2 border-t border-slate-800/80">
         
         <div className="flex items-center justify-between">
-          <div className="text-xs font-bold text-slate-100 uppercase">
+          <div className="text-xs font-bold text-slate-100 uppercase font-['Outfit',sans-serif]">
             Traffic Profile & Growth Dynamics
           </div>
           <div className="flex items-center space-x-1.5">
@@ -235,7 +235,7 @@ export default function TrafficControlPanel({
                 key={mode}
                 onClick={() => setTrafficMode(mode)}
                 disabled={isRunning}
-                className={`px-3 py-1 rounded-xl text-2xs font-bold transition-all ${
+                className={`px-3 py-1 rounded-xl text-[10px] font-bold transition-all ${
                   trafficMode === mode
                     ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
                     : 'bg-slate-950 text-slate-400 hover:text-slate-200 border border-slate-800'
@@ -248,11 +248,11 @@ export default function TrafficControlPanel({
         </div>
 
         {trafficMode === 'AUTOMATIC' ? (
-          <div className="bg-slate-950/80 rounded-xl p-4 border border-slate-800/80 space-y-4">
+          <div className="bg-slate-950/80 rounded-2xl p-4 border border-slate-800/80 space-y-4">
             
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
-                <label className="text-2xs text-slate-400 font-sans block mb-1">Initial Rate</label>
+                <label className="text-[9.5px] text-slate-400 font-sans block mb-1">Initial Rate</label>
                 <div className="flex items-center bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5">
                   <input
                     type="number"
@@ -261,12 +261,12 @@ export default function TrafficControlPanel({
                     disabled={isRunning}
                     className="w-full bg-transparent text-slate-100 font-bold font-mono focus:outline-none text-xs"
                   />
-                  <span className="text-2xs text-slate-500 ml-1">M</span>
+                  <span className="text-[9px] text-slate-500 ml-1">M</span>
                 </div>
               </div>
 
               <div>
-                <label className="text-2xs text-slate-400 font-sans block mb-1">Step Increment</label>
+                <label className="text-[9.5px] text-slate-400 font-sans block mb-1">Step Increment</label>
                 <div className="flex items-center bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5">
                   <input
                     type="number"
@@ -275,12 +275,12 @@ export default function TrafficControlPanel({
                     disabled={isRunning}
                     className="w-full bg-transparent text-slate-100 font-bold font-mono focus:outline-none text-xs"
                   />
-                  <span className="text-2xs text-slate-500 ml-1">M</span>
+                  <span className="text-[9px] text-slate-500 ml-1">M</span>
                 </div>
               </div>
 
               <div>
-                <label className="text-2xs text-slate-400 font-sans block mb-1">Step Interval</label>
+                <label className="text-[9.5px] text-slate-400 font-sans block mb-1">Step Interval</label>
                 <div className="flex items-center bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5">
                   <input
                     type="number"
@@ -289,12 +289,12 @@ export default function TrafficControlPanel({
                     disabled={isRunning}
                     className="w-full bg-transparent text-slate-100 font-bold font-mono focus:outline-none text-xs"
                   />
-                  <span className="text-2xs text-slate-500 ml-1">sec</span>
+                  <span className="text-[9px] text-slate-500 ml-1">sec</span>
                 </div>
               </div>
 
               <div>
-                <label className="text-2xs text-slate-400 font-sans block mb-1">Max Ceiling Rate</label>
+                <label className="text-[9.5px] text-slate-400 font-sans block mb-1">Max Ceiling Rate</label>
                 <div className="flex items-center bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5">
                   <input
                     type="number"
@@ -303,19 +303,19 @@ export default function TrafficControlPanel({
                     disabled={isRunning}
                     className="w-full bg-transparent text-slate-100 font-bold font-mono focus:outline-none text-xs"
                   />
-                  <span className="text-2xs text-slate-500 ml-1">M</span>
+                  <span className="text-[9px] text-slate-500 ml-1">M</span>
                 </div>
               </div>
             </div>
 
-            <div className="text-2xs text-slate-400 font-sans flex items-center justify-between border-t border-slate-900 pt-2">
+            <div className="text-[10px] text-slate-400 font-sans flex items-center justify-between border-t border-slate-900 pt-2">
               <span>Ramp Path: <strong>{initialRate}M</strong> → <strong>{initialRate + rateIncrement}M</strong> → ... → <strong>{maxRate}M</strong> (Total 8 Stages)</span>
               <span className="text-amber-400 font-mono">15s / stage</span>
             </div>
 
           </div>
         ) : (
-          <div className="bg-slate-950/80 rounded-xl p-4 border border-slate-800/80 space-y-3">
+          <div className="bg-slate-950/80 rounded-2xl p-4 border border-slate-800/80 space-y-3">
             <div className="flex justify-between items-center text-xs">
               <span className="text-slate-400 font-sans">Static Flow Target Rate:</span>
               <span className="text-base font-bold text-amber-400">{rateMbps} Mbps</span>
@@ -341,7 +341,7 @@ export default function TrafficControlPanel({
           <button
             onClick={onStartTraffic}
             disabled={!canStart}
-            className={`w-full py-3.5 px-6 rounded-xl font-black text-xs uppercase tracking-wider flex items-center justify-center space-x-2 transition-all shadow-xl ${
+            className={`w-full py-3.5 px-6 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center space-x-2 transition-all shadow-xl ${
               canStart
                 ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-slate-950 hover:brightness-110 shadow-amber-500/30'
                 : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
@@ -355,7 +355,7 @@ export default function TrafficControlPanel({
             {isPaused ? (
               <button
                 onClick={onResumeTraffic}
-                className="flex-1 py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold flex items-center justify-center space-x-2 shadow-lg"
+                className="flex-1 py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold flex items-center justify-center space-x-2 shadow-lg"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>RESUME TRAFFIC</span>
@@ -363,7 +363,7 @@ export default function TrafficControlPanel({
             ) : (
               <button
                 onClick={onPauseTraffic}
-                className="flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold flex items-center justify-center space-x-2 shadow-lg"
+                className="flex-1 py-3 px-4 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold flex items-center justify-center space-x-2 shadow-lg"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>PAUSE TRAFFIC</span>
@@ -372,7 +372,7 @@ export default function TrafficControlPanel({
 
             <button
               onClick={onStopTraffic}
-              className="flex-1 py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold flex items-center justify-center space-x-2 shadow-lg transition"
+              className="flex-1 py-3 px-4 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-bold flex items-center justify-center space-x-2 shadow-lg transition"
             >
               <Square className="w-4 h-4 fill-current" />
               <span>STOP EXPERIMENT</span>

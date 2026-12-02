@@ -19,7 +19,7 @@ export default function LiveTrafficPage({
     <div className="space-y-6 font-mono text-xs text-slate-100">
       
       {/* Header */}
-      <div className="glass-panel p-5 rounded-xl border border-slate-800 flex items-center justify-between shadow-xl">
+      <div className="glass-panel p-5 rounded-2xl border border-slate-800 flex items-center justify-between shadow-xl">
         <div className="flex items-center space-x-3">
           <div className={`p-2.5 rounded-xl border ${
             isRunning ? 'bg-emerald-950/80 border-emerald-800/50 text-emerald-400' : 'bg-slate-900 border-slate-800 text-slate-400'
@@ -27,10 +27,10 @@ export default function LiveTrafficPage({
             <Radio className={`w-5 h-5 ${isRunning ? 'animate-pulse' : ''}`} />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-100">
+            <h2 className="text-sm font-bold text-slate-100 uppercase tracking-wider">
               Live Network Traffic Execution Runner
             </h2>
-            <div className="text-2xs text-slate-400">
+            <div className="text-[10px] text-slate-400">
               Active Progressive iPerf3 Containerlab Flow & Real-Time AI Predictions
             </div>
           </div>
@@ -53,7 +53,7 @@ export default function LiveTrafficPage({
       </div>
 
       {!isRunning && !isPaused ? (
-        <div className="glass-panel p-12 rounded-xl border border-slate-800 text-center space-y-4 shadow-xl">
+        <div className="glass-panel p-12 rounded-2xl border border-slate-800 text-center space-y-4 shadow-xl">
           <Activity className="w-10 h-10 text-slate-600 animate-pulse mx-auto" />
           <div className="space-y-1">
             <h3 className="text-base font-bold text-slate-300">No iPerf3 Traffic Running Currently</h3>

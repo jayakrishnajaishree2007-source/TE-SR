@@ -13,16 +13,16 @@ export default function TrafficHistoryPage({ jobStatus, predictionTimeline = [] 
     <div className="space-y-6 font-mono text-xs text-slate-100">
       
       {/* Header */}
-      <div className="glass-panel p-5 rounded-xl border border-slate-800 flex items-center justify-between shadow-xl">
+      <div className="glass-panel p-5 rounded-2xl border border-slate-800 flex items-center justify-between shadow-xl">
         <div className="flex items-center space-x-3">
           <div className="p-2.5 rounded-xl bg-amber-950/80 border border-amber-800/50 text-amber-400">
             <Clock className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-100">
+            <h2 className="text-sm font-bold text-slate-100 uppercase tracking-wider">
               Traffic Generation Execution History
             </h2>
-            <div className="text-2xs text-slate-400">
+            <div className="text-[10px] text-slate-400">
               Audit log of previous iPerf3 traffic runs and peak metrics
             </div>
           </div>
@@ -30,9 +30,9 @@ export default function TrafficHistoryPage({ jobStatus, predictionTimeline = [] 
       </div>
 
       {/* Main Table */}
-      <div className="glass-panel p-5 rounded-xl border border-slate-800 space-y-3 shadow-xl">
+      <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-3 shadow-xl">
         <div className="overflow-x-auto rounded-xl border border-slate-900 bg-slate-950/90">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full text-left border-collapse text-[11px]">
             <thead>
               <tr className="border-b border-slate-800 bg-slate-900 text-slate-400 uppercase font-bold">
                 <th className="p-3">Job ID</th>
@@ -54,7 +54,7 @@ export default function TrafficHistoryPage({ jobStatus, predictionTimeline = [] 
                   <td className="p-3 text-amber-300">{jobStatus.rate_mbps || 300} Mbps</td>
                   <td className="p-3 text-slate-300">{jobStatus.duration_sec || 300}s</td>
                   <td className="p-3 text-amber-400">Live</td>
-                  <td className="p-3"><span className="px-2 py-0.5 rounded text-2xs font-bold bg-cyan-950 text-cyan-300 border border-cyan-800 uppercase">RUNNING</span></td>
+                  <td className="p-3"><span className="px-2 py-0.5 rounded text-[9.5px] font-bold bg-cyan-950 text-cyan-300 border border-cyan-800 uppercase">RUNNING</span></td>
                   <td className="p-3 text-emerald-400 font-bold flex items-center space-x-1">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                     <span>ACTIVE</span>
@@ -71,7 +71,7 @@ export default function TrafficHistoryPage({ jobStatus, predictionTimeline = [] 
                   <td className="p-3 text-slate-400">{row.duration}</td>
                   <td className="p-3 text-slate-300">{row.peakUtil}</td>
                   <td className="p-3">
-                    <span className={`px-2 py-0.5 rounded text-2xs font-bold uppercase ${
+                    <span className={`px-2 py-0.5 rounded text-[9.5px] font-bold uppercase ${
                       row.forecast === 'HIGH' ? 'bg-rose-950 text-rose-300 border border-rose-800' :
                       (row.forecast === 'MEDIUM' ? 'bg-amber-950 text-amber-300 border border-amber-800' : 'bg-emerald-950 text-emerald-300 border border-emerald-800')
                     }`}>

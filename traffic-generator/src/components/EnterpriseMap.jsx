@@ -273,7 +273,7 @@ export default function EnterpriseMap({
   })() : null;
 
   return (
-    <div className={`relative w-full rounded-xl overflow-hidden border border-slate-800/80 ${className}`}
+    <div className={`relative w-full rounded-2xl overflow-hidden border border-slate-800/80 ${className}`}
          style={{ background: 'radial-gradient(1200px 600px at 50% 0%, #101a2e 0%, #090d16 60%)' }}>
       <svg ref={svgRef} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} className="w-full h-auto block select-none"
            style={{ cursor: drag.current ? 'grabbing' : 'grab', aspectRatio: `${VB.w} / ${VB.h}` }}
@@ -440,8 +440,8 @@ export default function EnterpriseMap({
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-4 py-2.5 border-t border-slate-800/80 bg-slate-950/70 text-2xs text-slate-300">
-        <span className="font-bold text-slate-500 uppercase tracking-wider text-2xs">Legend</span>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-4 py-2.5 border-t border-slate-800/80 bg-slate-950/70 text-[10.5px] text-slate-300">
+        <span className="font-bold text-slate-500 uppercase tracking-wider text-[9.5px]">Legend</span>
         {Object.entries(GROUP_COLOR).map(([g, c]) => (
           <span key={g} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full" style={{ background: c }} />{g}</span>
         ))}
@@ -456,7 +456,7 @@ export default function EnterpriseMap({
       </div>
 
       {/* Live badge */}
-      {showBadge && <div className="absolute top-3 left-3 flex items-center gap-2 rounded-lg bg-surface-2 border border-line px-2.5 py-1.5 text-2xs font-mono">
+      {showBadge && <div className="absolute top-3 left-3 flex items-center gap-2 rounded-lg bg-slate-950/85 border border-slate-800 px-2.5 py-1.5 text-[10px] font-mono">
         <span className={`w-2 h-2 rounded-full ${live.ok ? 'bg-emerald-400' : 'bg-slate-500'} ${isLive ? 'animate-pulse' : ''}`} />
         <span className="text-slate-300">{live.ok ? 'IS-IS live' : 'connecting…'}</span>
         {isLive && <span className="text-sky-300">· {tput.toFixed(0)} Mb/s flowing</span>}
@@ -464,7 +464,7 @@ export default function EnterpriseMap({
 
       {/* Tooltip */}
       {tip && (
-        <div className="absolute z-30 pointer-events-none min-w-[220px] max-w-[300px] rounded-xl bg-slate-950/95 border shadow-2xl px-3 py-2.5 text-xs text-slate-200"
+        <div className="absolute z-30 pointer-events-none min-w-[220px] max-w-[300px] rounded-xl bg-slate-950/95 border shadow-2xl px-3 py-2.5 text-[11px] text-slate-200"
              style={{ ...tipStyle, borderColor: tip.color }}>
           <div className="font-bold mb-1.5" style={{ color: tip.color }}>{tip.title}</div>
           {tip.rows.map(([k, v]) => (

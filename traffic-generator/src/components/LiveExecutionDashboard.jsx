@@ -80,7 +80,7 @@ export default function LiveExecutionDashboard({
     <div className="space-y-6 font-mono text-xs text-slate-100">
       
       {/* 1. Stage Progress Deck */}
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 backdrop-blur p-6 shadow-xl space-y-4">
+      <div className="rounded-3xl border border-slate-800 bg-slate-900/60 backdrop-blur p-6 shadow-xl space-y-4">
         
         {/* Stage Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800">
@@ -89,10 +89,10 @@ export default function LiveExecutionDashboard({
               <TrendingUp className="w-5 h-5 text-amber-400" />
             </div>
             <div>
-              <div className="text-xs font-bold text-slate-100 uppercase tracking-wider">
+              <div className="text-xs font-bold text-slate-100 uppercase tracking-wider font-['Outfit',sans-serif]">
                 Progressive Traffic Growth Timeline
               </div>
-              <div className="text-2xs text-slate-400 font-sans">
+              <div className="text-[10px] text-slate-400 font-sans">
                 Stage {currentStage} of {totalStages} ({currentRate} Mbps Current Target)
               </div>
             </div>
@@ -100,7 +100,7 @@ export default function LiveExecutionDashboard({
 
           <div className="flex items-center space-x-3">
             <div className="text-right">
-              <div className="text-2xs text-slate-500 uppercase">Elapsed / Total</div>
+              <div className="text-[9px] text-slate-500 uppercase">Elapsed / Total</div>
               <div className="text-xs font-bold text-cyan-400">
                 {formatSec(elapsedSec)} <span className="text-slate-500">/ {formatSec(durationSec)}</span>
               </div>
@@ -141,7 +141,7 @@ export default function LiveExecutionDashboard({
           {stages.map((stg) => (
             <div
               key={stg.stageNumber}
-              className={`p-2.5 rounded-xl border text-center transition-all flex flex-col justify-between ${
+              className={`p-2.5 rounded-2xl border text-center transition-all flex flex-col justify-between ${
                 stg.isCurrent
                   ? 'bg-amber-950/80 border-amber-500 shadow-lg shadow-amber-950/40 scale-105'
                   : stg.isCompleted
@@ -149,13 +149,13 @@ export default function LiveExecutionDashboard({
                   : 'bg-slate-950/60 border-slate-800/80 text-slate-500 opacity-60'
               }`}
             >
-              <div className="text-2xs font-bold uppercase">
+              <div className="text-[9px] font-bold uppercase">
                 {stg.isCurrent ? 'ACTIVE' : stg.isCompleted ? 'PASSED' : `S${stg.stageNumber}`}
               </div>
               <div className={`text-sm font-black my-0.5 ${stg.isCurrent ? 'text-amber-300' : stg.isCompleted ? 'text-emerald-300' : 'text-slate-400'}`}>
                 {stg.rateMbps}M
               </div>
-              <div className="text-2xs text-slate-500 font-sans truncate">
+              <div className="text-[8.5px] text-slate-500 font-sans truncate">
                 {stg.rateMbps < 400 ? 'Low' : stg.rateMbps < 700 ? 'Approaching' : 'Imminent'}
               </div>
             </div>
@@ -166,24 +166,24 @@ export default function LiveExecutionDashboard({
 
       {/* 1.5 PROACTIVE EARLY WARNING ALERT BANNER */}
       {(telemetryState?.early_warning_active || (prediction !== 'LOW' && util < 75)) && (
-        <div className="p-4 rounded-xl bg-gradient-to-r from-amber-950/90 via-slate-900 to-slate-950 border border-amber-500/50 shadow-xl flex items-center justify-between gap-4 animate-in fade-in">
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-950/90 via-slate-900 to-slate-950 border border-amber-500/50 shadow-xl flex items-center justify-between gap-4 animate-in fade-in">
           <div className="flex items-center space-x-3">
             <div className="p-2.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40">
               <AlertTriangle className="w-5 h-5 animate-bounce" />
             </div>
             <div>
-              <div className="text-2xs uppercase font-bold text-amber-400 tracking-wider">
+              <div className="text-[10px] uppercase font-bold text-amber-400 tracking-wider">
                 ⚡ PROACTIVE AI PREDICTION ENGAGED (PROPOSED DYNAMIC GATED ENSEMBLE)
               </div>
               <div className="text-xs font-bold text-slate-100 font-sans mt-0.5">
                 Imminent Bottleneck Forecasted ({prediction} Congestion) at only {util.toFixed(1)}% Link Load
               </div>
-              <div className="text-2xs text-slate-400 font-sans">
+              <div className="text-[10px] text-slate-400 font-sans">
                 Predictive feature acceleration (+{(features.traffic_growth_rate_pct || 0).toFixed(1)}% growth, queue rate) triggers autonomous Segment Routing (SR-TE) diversion before saturation.
               </div>
             </div>
           </div>
-          <span className="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 text-2xs font-mono font-bold whitespace-nowrap shadow-md">
+          <span className="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-mono font-bold whitespace-nowrap shadow-md">
             AUTONOMOUS SR-TE DETOUR ENGAGED
           </span>
         </div>
@@ -192,21 +192,21 @@ export default function LiveExecutionDashboard({
       {/* 2. Key Metrics Trio Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
-        <div className="bg-slate-950/80 rounded-xl p-4 border border-cyan-500/30 shadow-lg flex flex-col justify-between">
-          <div className="flex items-center justify-between text-2xs text-slate-400">
+        <div className="bg-slate-950/80 rounded-2xl p-4 border border-cyan-500/30 shadow-lg flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[10px] text-slate-400">
             <span>MEASURED THROUGHPUT</span>
             <Activity className="w-3.5 h-3.5 text-cyan-400" />
           </div>
           <div className="text-2xl font-black text-cyan-300 my-1 font-mono tracking-tight">
             {throughput.toFixed(1)} <span className="text-xs text-slate-500">Mbps</span>
           </div>
-          <div className="text-2xs text-slate-500 font-mono">
+          <div className="text-[9px] text-slate-500 font-mono">
             Target: {currentRate} Mbps ({((throughput / (currentRate || 1)) * 100).toFixed(0)}% delivered)
           </div>
         </div>
 
-        <div className="bg-slate-950/80 rounded-xl p-4 border border-amber-500/30 shadow-lg flex flex-col justify-between">
-          <div className="flex items-center justify-between text-2xs text-slate-400">
+        <div className="bg-slate-950/80 rounded-2xl p-4 border border-amber-500/30 shadow-lg flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[10px] text-slate-400">
             <span>LINK CAPACITY USAGE</span>
             <Layers className="w-3.5 h-3.5 text-amber-400" />
           </div>
@@ -218,21 +218,21 @@ export default function LiveExecutionDashboard({
           </div>
         </div>
 
-        <div className="bg-slate-950/80 rounded-xl p-4 border border-slate-800 shadow-lg flex flex-col justify-between">
-          <div className="flex items-center justify-between text-2xs text-slate-400">
+        <div className="bg-slate-950/80 rounded-2xl p-4 border border-slate-800 shadow-lg flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[10px] text-slate-400">
             <span>RTT DELAY & JITTER</span>
             <Clock className="w-3.5 h-3.5 text-emerald-400" />
           </div>
           <div className="text-2xl font-black text-slate-100 my-1 font-mono tracking-tight">
             {rtt.toFixed(1)} <span className="text-xs text-slate-500">ms</span>
           </div>
-          <div className="text-2xs text-slate-500 font-mono">
+          <div className="text-[9px] text-slate-500 font-mono">
             Loss: {packetLoss.toFixed(2)}% • Packets: {pps.toLocaleString()} pps
           </div>
         </div>
 
-        <div className="bg-slate-950/80 rounded-xl p-4 border border-purple-500/30 shadow-lg flex flex-col justify-between">
-          <div className="flex items-center justify-between text-2xs text-slate-400">
+        <div className="bg-slate-950/80 rounded-2xl p-4 border border-purple-500/30 shadow-lg flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[10px] text-slate-400">
             <span>AI CONGESTION PREDICTION</span>
             <Cpu className="w-3.5 h-3.5 text-purple-400" />
           </div>
@@ -248,7 +248,7 @@ export default function LiveExecutionDashboard({
               <span>{prediction} CONGESTION</span>
             </span>
           </div>
-          <div className="text-2xs text-slate-400 font-mono">
+          <div className="text-[9px] text-slate-400 font-mono">
             Low: {(probs.LOW * 100).toFixed(0)}% • Med: {(probs.MEDIUM * 100).toFixed(0)}% • High: {(probs.HIGH * 100).toFixed(0)}%
           </div>
         </div>
@@ -256,13 +256,13 @@ export default function LiveExecutionDashboard({
       </div>
 
       {/* 2b. Live 4-Model Multi-AI Decision Matrix */}
-      <div className="bg-slate-950/90 rounded-xl p-4 border border-slate-800 shadow-xl space-y-3">
+      <div className="bg-slate-950/90 rounded-2xl p-4 border border-slate-800 shadow-xl space-y-3">
         <div className="flex items-center justify-between border-b border-slate-800 pb-2">
           <div className="flex items-center space-x-2 text-xs font-bold text-slate-200 uppercase">
             <Cpu className="w-4 h-4 text-cyan-400" />
             <span>Real-Time Multi-Model AI Decision Matrix</span>
           </div>
-          <span className="text-2xs text-slate-400 font-sans">
+          <span className="text-[10px] text-slate-400 font-sans">
             Authoritative Inference from 20-Feature Rolling Telemetry Vector
           </span>
         </div>
@@ -270,100 +270,100 @@ export default function LiveExecutionDashboard({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {/* Hybrid Champion */}
           <div className="p-3 rounded-xl border border-purple-500/40 bg-purple-950/20 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-2xs">
+            <div className="flex items-center justify-between text-[10px]">
               <span className="font-bold text-purple-300">Hybrid (Champion)</span>
-              <span className="text-2xs px-1.5 py-0.2 rounded bg-purple-900 text-purple-200">70/30</span>
+              <span className="text-[8.5px] px-1.5 py-0.2 rounded bg-purple-900 text-purple-200">70/30</span>
             </div>
             <div className="my-1.5 flex items-center space-x-1.5">
-              <span className={`px-2 py-0.5 rounded text-2xs font-black uppercase ${
+              <span className={`px-2 py-0.5 rounded text-[10.5px] font-black uppercase ${
                 (telemetryState?.models?.hybrid?.prediction || prediction) === 'HIGH' ? 'bg-rose-950 text-rose-300 border border-rose-700' :
                 (telemetryState?.models?.hybrid?.prediction || prediction) === 'MEDIUM' ? 'bg-amber-950 text-amber-300 border border-amber-700' :
                 'bg-emerald-950 text-emerald-300 border border-emerald-700'
               }`}>
                 {telemetryState?.models?.hybrid?.prediction || prediction}
               </span>
-              <span className="text-2xs text-slate-400 font-mono">
+              <span className="text-[10px] text-slate-400 font-mono">
                 {telemetryState?.models?.hybrid?.confidence || (maxProb(probs) * 100).toFixed(0)}%
               </span>
             </div>
-            <div className="text-2xs text-slate-500 truncate">Probability Fusion Engine</div>
+            <div className="text-[8.5px] text-slate-500 truncate">Probability Fusion Engine</div>
           </div>
 
           {/* XGBoost */}
           <div className="p-3 rounded-xl border border-cyan-500/30 bg-cyan-950/10 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-2xs">
+            <div className="flex items-center justify-between text-[10px]">
               <span className="font-bold text-cyan-300">XGBoost (Primary)</span>
-              <span className="text-2xs text-slate-500">Fast Infr</span>
+              <span className="text-[8.5px] text-slate-500">Fast Infr</span>
             </div>
             <div className="my-1.5 flex items-center space-x-1.5">
-              <span className={`px-2 py-0.5 rounded text-2xs font-black uppercase ${
+              <span className={`px-2 py-0.5 rounded text-[10.5px] font-black uppercase ${
                 (telemetryState?.models?.xgboost?.prediction || prediction) === 'HIGH' ? 'bg-rose-950 text-rose-300 border border-rose-700' :
                 (telemetryState?.models?.xgboost?.prediction || prediction) === 'MEDIUM' ? 'bg-amber-950 text-amber-300 border border-amber-700' :
                 'bg-emerald-950 text-emerald-300 border border-emerald-700'
               }`}>
                 {telemetryState?.models?.xgboost?.prediction || prediction}
               </span>
-              <span className="text-2xs text-slate-400 font-mono">
+              <span className="text-[10px] text-slate-400 font-mono">
                 {telemetryState?.models?.xgboost?.confidence || (maxProb(probs) * 100).toFixed(0)}%
               </span>
             </div>
-            <div className="text-2xs text-slate-500 truncate">Gradient Boosted Trees</div>
+            <div className="text-[8.5px] text-slate-500 truncate">Gradient Boosted Trees</div>
           </div>
 
           {/* MLP Neural Network */}
           <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-950/10 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-2xs">
+            <div className="flex items-center justify-between text-[10px]">
               <span className="font-bold text-emerald-300">MLP Neural Net</span>
-              <span className="text-2xs text-slate-500">Dense DL</span>
+              <span className="text-[8.5px] text-slate-500">Dense DL</span>
             </div>
             <div className="my-1.5 flex items-center space-x-1.5">
-              <span className={`px-2 py-0.5 rounded text-2xs font-black uppercase ${
+              <span className={`px-2 py-0.5 rounded text-[10.5px] font-black uppercase ${
                 (telemetryState?.models?.mlp?.prediction || (util > 70 ? 'HIGH' : util > 45 ? 'MEDIUM' : 'LOW')) === 'HIGH' ? 'bg-rose-950 text-rose-300 border border-rose-700' :
                 (telemetryState?.models?.mlp?.prediction || (util > 70 ? 'HIGH' : util > 45 ? 'MEDIUM' : 'LOW')) === 'MEDIUM' ? 'bg-amber-950 text-amber-300 border border-amber-700' :
                 'bg-emerald-950 text-emerald-300 border border-emerald-700'
               }`}>
                 {telemetryState?.models?.mlp?.prediction || (util > 70 ? 'HIGH' : util > 45 ? 'MEDIUM' : 'LOW')}
               </span>
-              <span className="text-2xs text-slate-400 font-mono">
+              <span className="text-[10px] text-slate-400 font-mono">
                 {telemetryState?.models?.mlp?.confidence || 95.2}%
               </span>
             </div>
-            <div className="text-2xs text-slate-500 truncate">Multi-Layer Perceptron</div>
+            <div className="text-[8.5px] text-slate-500 truncate">Multi-Layer Perceptron</div>
           </div>
 
           {/* Random Forest */}
           <div className="p-3 rounded-xl border border-slate-800 bg-slate-900/40 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-2xs">
+            <div className="flex items-center justify-between text-[10px]">
               <span className="font-bold text-slate-300">Random Forest</span>
-              <span className="text-2xs text-slate-500">Baseline</span>
+              <span className="text-[8.5px] text-slate-500">Baseline</span>
             </div>
             <div className="my-1.5 flex items-center space-x-1.5">
-              <span className={`px-2 py-0.5 rounded text-2xs font-black uppercase ${
+              <span className={`px-2 py-0.5 rounded text-[10.5px] font-black uppercase ${
                 (telemetryState?.models?.random_forest?.prediction || prediction) === 'HIGH' ? 'bg-rose-950 text-rose-300 border border-rose-700' :
                 (telemetryState?.models?.random_forest?.prediction || prediction) === 'MEDIUM' ? 'bg-amber-950 text-amber-300 border border-amber-700' :
                 'bg-emerald-950 text-emerald-300 border border-emerald-700'
               }`}>
                 {telemetryState?.models?.random_forest?.prediction || prediction}
               </span>
-              <span className="text-2xs text-slate-400 font-mono">
+              <span className="text-[10px] text-slate-400 font-mono">
                 {telemetryState?.models?.random_forest?.confidence || 94.8}%
               </span>
             </div>
-            <div className="text-2xs text-slate-500 truncate">Ensemble Bagging</div>
+            <div className="text-[8.5px] text-slate-500 truncate">Ensemble Bagging</div>
           </div>
         </div>
       </div>
 
       {/* 3. Proactive Early Warning Alert (if Approaching Congestion) */}
       {prediction !== 'LOW' && (
-        <div className="p-4 rounded-xl border border-amber-500/50 bg-gradient-to-r from-amber-950/60 via-slate-900 to-amber-950/60 shadow-xl flex items-start space-x-3.5">
+        <div className="p-4 rounded-2xl border border-amber-500/50 bg-gradient-to-r from-amber-950/60 via-slate-900 to-amber-950/60 shadow-xl flex items-start space-x-3.5">
           <Zap className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <div className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-2 font-mono">
               <span>⚡ PROACTIVE CONGESTION WARNING DETECTED (+15 MIN LOOKAHEAD)</span>
-              <span className="px-2 py-0.5 bg-amber-500 text-slate-950 rounded text-2xs font-extrabold">EARLY WARNING ACTIVE</span>
+              <span className="px-2 py-0.5 bg-amber-500 text-slate-950 rounded text-[9px] font-extrabold">EARLY WARNING ACTIVE</span>
             </div>
-            <p className="text-xs text-amber-200/90 leading-relaxed font-sans">
+            <p className="text-[11px] text-amber-200/90 leading-relaxed font-sans">
               Current network utilization is currently <strong>{util.toFixed(1)}%</strong>, but the ML model detects progressive traffic growth forecasting <strong>{prediction} CONGESTION</strong>. Website 1 Segment Routing controller is alerted to prepare proactive traffic steering.
             </p>
           </div>
@@ -374,18 +374,18 @@ export default function LiveExecutionDashboard({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
         {/* Real-time SVG Growth Curve */}
-        <div className="lg:col-span-6 rounded-xl border border-slate-800 bg-slate-900/60 backdrop-blur p-5 shadow-xl space-y-3">
+        <div className="lg:col-span-6 rounded-3xl border border-slate-800 bg-slate-900/60 backdrop-blur p-5 shadow-xl space-y-3">
           <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-            <h4 className="text-xs font-bold text-cyan-400 flex items-center space-x-2">
+            <h4 className="text-xs font-bold text-cyan-400 uppercase tracking-wider flex items-center space-x-2">
               <TrendingUp className="w-4 h-4" />
               <span>Real-Time Traffic Growth Curve</span>
             </h4>
-            <span className="text-2xs text-slate-400">Sample Rate: 2s</span>
+            <span className="text-[10px] text-slate-400">Sample Rate: 2s</span>
           </div>
 
-          <div className="relative w-full h-56 bg-slate-950/90 rounded-xl border border-slate-800/80 p-2 flex items-end overflow-hidden">
+          <div className="relative w-full h-56 bg-slate-950/90 rounded-2xl border border-slate-800/80 p-2 flex items-end overflow-hidden">
             {trafficTrendHistory.length < 2 ? (
-              <div className="w-full h-full flex flex-col items-center justify-center text-slate-500 text-xs space-y-1">
+              <div className="w-full h-full flex flex-col items-center justify-center text-slate-500 text-[11px] space-y-1">
                 <Activity className="w-6 h-6 text-slate-600 animate-pulse" />
                 <span>Streaming live telemetry data points...</span>
               </div>
@@ -433,7 +433,7 @@ export default function LiveExecutionDashboard({
             )}
           </div>
 
-          <div className="flex items-center justify-between text-2xs text-slate-400 pt-1">
+          <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1">
             <div className="flex items-center space-x-2">
               <span className="w-3 h-1 bg-amber-400 inline-block rounded" />
               <span>Target Configured Ramp</span>
@@ -446,20 +446,20 @@ export default function LiveExecutionDashboard({
         </div>
 
         {/* Prediction Timeline Live History */}
-        <div className="lg:col-span-6 rounded-xl border border-slate-800 bg-slate-900/60 backdrop-blur p-5 shadow-xl space-y-3">
+        <div className="lg:col-span-6 rounded-3xl border border-slate-800 bg-slate-900/60 backdrop-blur p-5 shadow-xl space-y-3">
           <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-            <h4 className="text-xs font-bold text-purple-400 flex items-center space-x-2">
+            <h4 className="text-xs font-bold text-purple-400 uppercase tracking-wider flex items-center space-x-2">
               <Clock className="w-4 h-4" />
               <span>Live Prediction Timeline Log</span>
             </h4>
-            <span className="text-2xs text-slate-400 font-mono">
+            <span className="text-[10px] text-slate-400 font-mono">
               {predictionTimeline.length} Samples
             </span>
           </div>
 
-          <div className="overflow-x-auto max-h-56 overflow-y-auto rounded-xl border border-slate-800/80 bg-slate-950/90 custom-scrollbar">
-            <table className="w-full text-left border-collapse text-2xs">
-              <thead className="sticky top-0 bg-slate-900 text-slate-400 uppercase font-bold border-b border-slate-800 text-2xs">
+          <div className="overflow-x-auto max-h-56 overflow-y-auto rounded-2xl border border-slate-800/80 bg-slate-950/90 custom-scrollbar">
+            <table className="w-full text-left border-collapse text-[10.5px]">
+              <thead className="sticky top-0 bg-slate-900 text-slate-400 uppercase font-bold border-b border-slate-800 text-[10px]">
                 <tr>
                   <th className="p-2.5">Time</th>
                   <th className="p-2.5">Stage</th>
@@ -483,7 +483,7 @@ export default function LiveExecutionDashboard({
                       <td className="p-2.5 text-amber-300 font-bold">{row.targetRate || row.target_rate_mbps || currentRate}M</td>
                       <td className="p-2.5 text-slate-100 font-bold">{(row.measured || row.measured_throughput_mbps || 0).toFixed(0)}M</td>
                       <td className="p-2.5">
-                        <span className={`px-2 py-0.5 rounded text-2xs font-extrabold uppercase border ${
+                        <span className={`px-2 py-0.5 rounded text-[9px] font-extrabold uppercase border ${
                           (row.prediction || row.predicted_congestion) === 'HIGH' 
                             ? 'bg-rose-950 text-rose-300 border-rose-800' 
                             : (row.prediction || row.predicted_congestion) === 'MEDIUM' 

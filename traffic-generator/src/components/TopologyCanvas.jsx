@@ -73,27 +73,27 @@ export default function TopologyCanvas({
   };
 
   return (
-    <div className="glass-panel p-6 rounded-xl border border-slate-800 space-y-4 relative overflow-hidden font-mono shadow-2xl">
+    <div className="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4 relative overflow-hidden font-mono shadow-2xl">
       
       {/* Top Header of Topology Canvas */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
         <div className="space-y-0.5">
-          <h3 className="text-sm font-bold text-slate-100 flex items-center space-x-2">
+          <h3 className="text-sm font-bold text-slate-100 uppercase tracking-wider flex items-center space-x-2">
             <span>Enterprise Network · 10 Routers + 7 Hosts · Flow Injection Canvas</span>
             {isRunning && (
-              <span className="px-2 py-0.5 rounded text-2xs font-bold bg-emerald-950 text-emerald-300 border border-emerald-800 animate-pulse">
+              <span className="px-2 py-0.5 rounded text-[9.5px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800 animate-pulse">
                 TRAFFIC LIVE
               </span>
             )}
           </h3>
-          <p className="text-xs text-slate-400 font-sans">
+          <p className="text-[11px] text-slate-400 font-sans">
             Interactive network topology. Selected Flow: <strong className="text-emerald-400">{source || 'None'}</strong> → <strong className="text-purple-400">{destination || 'None'}</strong>
           </p>
         </div>
 
         <div className="flex items-center space-x-2">
           {source && destination && (
-            <span className="text-xs font-bold text-cyan-300 bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
+            <span className="text-[11px] font-bold text-cyan-300 bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
               {source} → {destination}
             </span>
           )}
@@ -101,7 +101,7 @@ export default function TopologyCanvas({
           <button
             onClick={onClearSelection}
             disabled={isRunning || (!source && !destination)}
-            className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 text-2xs font-bold border border-slate-800 transition disabled:opacity-40"
+            className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 text-[10.5px] font-bold border border-slate-800 transition disabled:opacity-40"
           >
             Clear Flow
           </button>

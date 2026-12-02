@@ -6,16 +6,16 @@ export default function SettingsPage() {
     <div className="space-y-6 font-mono text-xs text-slate-100">
       
       {/* Header */}
-      <div className="glass-panel p-5 rounded-xl border border-slate-800 flex items-center justify-between shadow-xl">
+      <div className="glass-panel p-5 rounded-2xl border border-slate-800 flex items-center justify-between shadow-xl">
         <div className="flex items-center space-x-3">
           <div className="p-2.5 rounded-xl bg-purple-950/80 border border-purple-800/50 text-purple-400">
             <Sliders className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-100">
+            <h2 className="text-sm font-bold text-slate-100 uppercase tracking-wider">
               Traffic Controller System Configuration
             </h2>
-            <div className="text-2xs text-slate-400">
+            <div className="text-[10px] text-slate-400">
               API Controller Endpoints & Containerlab Runtime Parameters
             </div>
           </div>
@@ -26,8 +26,8 @@ export default function SettingsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
         {/* Backend Endpoints */}
-        <div className="glass-panel p-5 rounded-xl border border-slate-800 space-y-4 shadow-xl">
-          <h3 className="text-xs font-bold text-cyan-400 border-b border-slate-800 pb-2.5">
+        <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-4 shadow-xl">
+          <h3 className="text-xs font-bold text-cyan-400 uppercase border-b border-slate-800 pb-2.5">
             Backend API Parameters
           </h3>
 
@@ -65,16 +65,16 @@ export default function SettingsPage() {
         </div>
 
         {/* Containerlab Runtime Status */}
-        <div className="glass-panel p-5 rounded-xl border border-slate-800 space-y-4 shadow-xl">
-          <h3 className="text-xs font-bold text-amber-400 border-b border-slate-800 pb-2.5 flex items-center justify-between">
+        <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-4 shadow-xl">
+          <h3 className="text-xs font-bold text-amber-400 uppercase border-b border-slate-800 pb-2.5 flex items-center justify-between">
             <span>Containerlab Docker Topology</span>
-            <span className="text-emerald-400 text-2xs flex items-center space-x-1">
+            <span className="text-emerald-400 text-[10px] flex items-center space-x-1">
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>ACTIVE</span>
             </span>
           </h3>
 
-          <div className="space-y-2 text-xs">
+          <div className="space-y-2 text-[11px]">
             <div className="flex justify-between p-2 rounded-lg bg-slate-950 border border-slate-900">
               <span className="text-slate-400">Total Nodes:</span>
               <span className="font-bold text-slate-100">10 Routers (R1 – R10)</span>

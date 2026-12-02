@@ -4,7 +4,6 @@ import {
   Sliders,
   BarChart2
 } from 'lucide-react';
-import { PageHeader, Badge, HeaderStat, HeaderStats, Tabs } from '../components/ui';
 
 export default function XGBoostTraining() {
   const [activeTab, setActiveTab] = useState('metrics');
@@ -32,73 +31,107 @@ export default function XGBoostTraining() {
   ];
 
   return (
-    <div className="space-y-6 pb-12">
-      <PageHeader
-        eyebrow="Production model"
-        badges={<Badge tone="success" dot>Ready & serving</Badge>}
-        title="XGBoost gradient-boosted classifier"
-        description="Production model for sub-millisecond multi-class congestion classification and proactive SR steering."
-        actions={
-          <HeaderStats>
-            <HeaderStat label="Test accuracy" value="96.69%" tone="brand" />
-            <HeaderStat label="Dataset" value="1.0M rows" />
-          </HeaderStats>
-        }
-      />
+    <div className="space-y-6 max-w-7xl mx-auto font-sans pb-12">
+      {/* HEADER */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+              PRODUCTION MODEL
+            </span>
+            <span className="text-[11px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 font-medium">
+              Ready &amp; Serving
+            </span>
+          </div>
+          <h1 className="text-2xl font-bold text-slate-100 font-['Outfit',sans-serif] tracking-tight">
+            XGBoost Gradient Boosted Classifier
+          </h1>
+          <p className="text-slate-400 text-xs mt-0.5">
+            Production model for sub-millisecond multi-class congestion classification and proactive SR steering.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <div className="text-right">
+            <span className="text-[10px] text-slate-400 block font-mono">Test Accuracy</span>
+            <span className="text-lg font-black text-indigo-400 font-mono">96.69%</span>
+          </div>
+          <div className="h-8 w-px bg-slate-800" />
+          <div className="text-right">
+            <span className="text-[10px] text-slate-400 block font-mono">Dataset</span>
+            <span className="text-lg font-black text-emerald-400 font-mono">1.0M Rows</span>
+          </div>
+        </div>
+      </div>
 
       {/* KPI METRICS */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="p-4 card">
+        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
           <span className="text-xs text-slate-400">Accuracy</span>
           <div className="mt-1 text-2xl font-bold text-slate-100 font-mono">96.69%</div>
-          <span className="text-2xs text-emerald-400 font-medium">+1.81% vs Random Forest</span>
+          <span className="text-[10px] text-emerald-400 font-medium">+1.81% vs Random Forest</span>
         </div>
 
-        <div className="p-4 card">
+        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
           <span className="text-xs text-slate-400">Macro F1-Score</span>
           <div className="mt-1 text-2xl font-bold text-indigo-300 font-mono">90.87%</div>
-          <span className="text-2xs text-emerald-400 font-medium">+5.42% vs Baseline</span>
+          <span className="text-[10px] text-emerald-400 font-medium">+5.42% vs Baseline</span>
         </div>
 
-        <div className="p-4 card">
+        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
           <span className="text-xs text-slate-400">High-Congestion Recall</span>
           <div className="mt-1 text-2xl font-bold text-cyan-300 font-mono">78.58%</div>
-          <span className="text-2xs text-emerald-400 font-medium">+8.32% Critical Catch Rate</span>
+          <span className="text-[10px] text-emerald-400 font-medium">+8.32% Critical Catch Rate</span>
         </div>
 
-        <div className="p-4 card">
+        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
           <span className="text-xs text-slate-400">Inference Latency</span>
           <div className="mt-1 text-2xl font-bold text-emerald-400 font-mono">0.12 ms</div>
-          <span className="text-2xs text-slate-400 font-medium">8,300 predictions/sec</span>
+          <span className="text-[10px] text-slate-400 font-medium">8,300 predictions/sec</span>
         </div>
       </div>
 
       {/* TABS */}
-      <Tabs
-        tabs={[{ id: 'metrics', label: 'Hyperparameters & Architecture', icon: Sliders }, { id: 'features', label: 'Feature Importance (Gain)', icon: TrendingUp }, { id: 'matrix', label: 'Confusion Matrix Heatmap', icon: BarChart2 }]}
-        active={activeTab}
-        onChange={setActiveTab}
-      />
+      <div className="flex border-b border-slate-800 gap-2">
+        {[
+          { id: 'metrics', label: 'Hyperparameters & Architecture', icon: Sliders },
+          { id: 'features', label: 'Feature Importance (Gain)', icon: TrendingUp },
+          { id: 'matrix', label: 'Confusion Matrix Heatmap', icon: BarChart2 }
+        ].map(t => (
+          <button
+            key={t.id}
+            onClick={() => setActiveTab(t.id)}
+            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition ${
+              activeTab === t.id
+                ? 'border-indigo-500 text-indigo-400 bg-indigo-500/5'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <t.icon className="w-3.5 h-3.5" />
+            {t.label}
+          </button>
+        ))}
+      </div>
 
       {activeTab === 'metrics' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="card p-5 space-y-4">
-            <h3 className="text-sm font-bold text-slate-200">
+          <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-5 space-y-4">
+            <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
               Trained Hyperparameters
             </h3>
             
             <div className="grid grid-cols-2 gap-2.5">
               {hyperparams.map((h, i) => (
-                <div key={i} className="p-2.5 rounded-lg bg-surface-2 border border-line text-xs flex justify-between items-center">
-                  <span className="text-slate-400 font-mono text-xs">{h.label}</span>
-                  <span className="font-bold text-indigo-300 font-mono text-xs">{h.value}</span>
+                <div key={i} className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800 text-xs flex justify-between items-center">
+                  <span className="text-slate-400 font-mono text-[11px]">{h.label}</span>
+                  <span className="font-bold text-indigo-300 font-mono text-[11px]">{h.value}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="card p-5 space-y-4">
-            <h3 className="text-sm font-bold text-slate-200">
+          <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-5 space-y-4">
+            <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
               Per-Class Classification Summary
             </h3>
 
@@ -108,9 +141,9 @@ export default function XGBoostTraining() {
                 { cls: "MEDIUM Congestion", prec: "95.53%", rec: "96.00%", f1: "95.76%", color: "text-amber-400" },
                 { cls: "HIGH Congestion", prec: "78.24%", rec: "78.58%", f1: "78.41%", color: "text-rose-400" }
               ].map((row, i) => (
-                <div key={i} className="p-3 rounded-lg bg-surface-2 border border-line text-xs flex items-center justify-between">
+                <div key={i} className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 text-xs flex items-center justify-between">
                   <span className={`font-semibold font-mono ${row.color}`}>{row.cls}</span>
-                  <div className="flex gap-4 font-mono text-xs">
+                  <div className="flex gap-4 font-mono text-[11px]">
                     <span className="text-slate-400">P: <strong className="text-slate-200">{row.prec}</strong></span>
                     <span className="text-slate-400">R: <strong className="text-slate-200">{row.rec}</strong></span>
                     <span className="text-slate-400">F1: <strong className="text-indigo-300">{row.f1}</strong></span>
@@ -123,14 +156,14 @@ export default function XGBoostTraining() {
       )}
 
       {activeTab === 'features' && (
-        <div className="card p-5 space-y-4">
-          <h3 className="text-sm font-bold text-slate-200">
+        <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-5 space-y-4">
+          <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
             Feature Importance (Gain Metric)
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {features.map((f, i) => (
-              <div key={i} className="p-3 rounded-lg bg-surface-2 border border-line space-y-1.5">
+              <div key={i} className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 space-y-1.5">
                 <div className="flex justify-between text-xs font-mono">
                   <span className="text-slate-300 font-medium">#{i+1} {f.name}</span>
                   <span className="text-cyan-400 font-bold">{f.score.toFixed(2)}%</span>
@@ -148,9 +181,9 @@ export default function XGBoostTraining() {
       )}
 
       {activeTab === 'matrix' && (
-        <div className="card p-5 space-y-4">
+        <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-5 space-y-4">
           <div className="flex justify-between items-center">
-            <h3 className="text-sm font-bold text-slate-200">
+            <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
               Holdout Confusion Matrix (N = 199,997)
             </h3>
             <span className="text-xs text-emerald-400 font-mono font-bold">193,369 Total Hits (96.69%)</span>

@@ -23,7 +23,6 @@ import {
   Gauge,
   Globe
 } from 'lucide-react';
-import { PageHeader, Badge, Tabs } from '../components/ui';
 
 export default function ModelComparison() {
   // Main Tab Navigation: 'benchmarks' | 'overview' | 'classes' | 'features' | 'matrix'
@@ -643,28 +642,52 @@ export default function ModelComparison() {
   return (
     <div className="space-y-8 max-w-7xl mx-auto font-sans pb-16">
       
-      <PageHeader
-        eyebrow="Model benchmarks"
-        badges={<><Badge>RF · XGB · MLP · Hybrid</Badge><Badge>Stress-tested to 500k rows</Badge></>}
-        title="Model evaluation & comparison"
-        description="Side-by-side performance of the proposed XGBoost + MLP hybrid (70/30), XGBoost, the MLP network and the Random Forest baseline."
-        actions={
-          <div className="card px-4 py-3 flex items-center gap-3">
-            <Award className="w-5 h-5 text-emerald-400" />
-            <div>
-              <div className="eyebrow">Production champion</div>
-              <div className="text-sm font-semibold text-slate-100">XGBoost + MLP hybrid</div>
-              <div className="text-xs text-slate-400 font-mono">96.83% acc · 97.29% macro F1</div>
-            </div>
+      {/* HEADER HERO */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-b border-slate-800/80 pb-6">
+        <div>
+          <div className="flex items-center gap-2.5 mb-2 flex-wrap">
+            <span className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 uppercase tracking-wide">
+              EMPIRICAL BENCHMARK HUB
+            </span>
+            <span className="text-[11px] text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded border border-emerald-500/20 font-mono font-medium">
+              4 Models Evaluated: RF • XGB • MLP • Hybrid
+            </span>
+            <span className="text-[11px] text-purple-400 bg-purple-500/10 px-2.5 py-0.5 rounded border border-purple-500/20 font-mono font-medium">
+              Stress-Tested to 500k Scale
+            </span>
           </div>
-        }
-      />
+          <h1 className="text-3xl font-bold text-slate-100 font-['Outfit',sans-serif] tracking-tight">
+            Model Evaluation &amp; Comparison
+          </h1>
+          <p className="text-slate-400 text-sm mt-1 max-w-3xl">
+            Side-by-side performance analysis between <strong className="text-emerald-300 font-semibold">Proposed XGBoost + MLP Hybrid (70/30)</strong>, <strong className="text-indigo-300 font-semibold">XGBoost</strong>, <strong className="text-purple-300 font-semibold">MLP Neural Network</strong>, and <strong className="text-amber-300 font-semibold">Random Forest Baseline</strong>.
+          </p>
+        </div>
+
+        {/* CHAMPION BANNER */}
+        <div className="flex items-center gap-3 p-4 rounded-2xl bg-gradient-to-r from-emerald-950/80 via-slate-900 to-slate-900 border border-emerald-500/40 shadow-xl self-start lg:self-auto">
+          <div className="p-3 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+            <Award className="w-6 h-6" />
+          </div>
+          <div>
+            <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">
+              👑 Production Champion
+            </span>
+            <span className="text-base font-bold text-slate-100 font-['Outfit',sans-serif]">
+              XGBoost + MLP Hybrid
+            </span>
+            <span className="text-[11px] text-emerald-300 block font-mono mt-0.5">
+              96.83% Accuracy • 97.29% Macro F1
+            </span>
+          </div>
+        </div>
+      </div>
 
       {/* TOP 4 KEY METRIC SUMMARY CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
         {/* Metric 1 */}
-        <div className="rounded-xl bg-slate-900/60 border border-emerald-500/30 p-5 relative overflow-hidden space-y-3 shadow-lg">
+        <div className="rounded-2xl bg-slate-900/60 border border-emerald-500/30 p-5 backdrop-blur-sm relative overflow-hidden space-y-3 shadow-lg">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span>Overall Accuracy</span>
             <span className="text-emerald-400 font-bold font-mono">🏆 Hybrid Winner</span>
@@ -672,11 +695,11 @@ export default function ModelComparison() {
           <div className="flex items-baseline justify-between">
             <div>
               <span className="text-2xl font-bold text-emerald-300 font-mono">96.83%</span>
-              <span className="text-2xs text-slate-400 block font-semibold">Hybrid (70/30)</span>
+              <span className="text-[10px] text-slate-400 block font-semibold">Hybrid (70/30)</span>
             </div>
             <div className="text-right">
               <span className="text-sm font-bold text-slate-400 font-mono">96.78%</span>
-              <span className="text-2xs text-slate-500 block">XGBoost Standalone</span>
+              <span className="text-[10px] text-slate-500 block">XGBoost Standalone</span>
             </div>
           </div>
           <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden flex">
@@ -685,7 +708,7 @@ export default function ModelComparison() {
         </div>
 
         {/* Metric 2 */}
-        <div className="card p-5 relative overflow-hidden space-y-3 shadow-lg">
+        <div className="rounded-2xl bg-slate-900/60 border border-slate-800 p-5 backdrop-blur-sm relative overflow-hidden space-y-3 shadow-lg">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span>Balanced Macro F1</span>
             <span className="text-emerald-400 font-bold font-mono">🏆 Hybrid Winner</span>
@@ -693,11 +716,11 @@ export default function ModelComparison() {
           <div className="flex items-baseline justify-between">
             <div>
               <span className="text-2xl font-bold text-emerald-300 font-mono">97.29%</span>
-              <span className="text-2xs text-slate-400 block font-semibold">Hybrid (70/30)</span>
+              <span className="text-[10px] text-slate-400 block font-semibold">Hybrid (70/30)</span>
             </div>
             <div className="text-right">
               <span className="text-sm font-bold text-slate-400 font-mono">97.24%</span>
-              <span className="text-2xs text-slate-500 block">XGBoost Standalone</span>
+              <span className="text-[10px] text-slate-500 block">XGBoost Standalone</span>
             </div>
           </div>
           <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden flex">
@@ -706,7 +729,7 @@ export default function ModelComparison() {
         </div>
 
         {/* Metric 3 */}
-        <div className="rounded-xl bg-slate-900/60 border border-purple-500/30 p-5 relative overflow-hidden space-y-3 shadow-lg">
+        <div className="rounded-2xl bg-slate-900/60 border border-purple-500/30 p-5 backdrop-blur-sm relative overflow-hidden space-y-3 shadow-lg">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span>Severe Peak Recall</span>
             <span className="text-purple-400 font-bold font-mono">🧠 MLP Dominated</span>
@@ -714,11 +737,11 @@ export default function ModelComparison() {
           <div className="flex items-baseline justify-between">
             <div>
               <span className="text-2xl font-bold text-purple-300 font-mono">97.68%</span>
-              <span className="text-2xs text-slate-400 block font-semibold">MLP Neural Net</span>
+              <span className="text-[10px] text-slate-400 block font-semibold">MLP Neural Net</span>
             </div>
             <div className="text-right">
               <span className="text-sm font-bold text-emerald-400 font-mono">96.27%</span>
-              <span className="text-2xs text-slate-500 block">Hybrid (+37 saved)</span>
+              <span className="text-[10px] text-slate-500 block">Hybrid (+37 saved)</span>
             </div>
           </div>
           <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden flex">
@@ -727,7 +750,7 @@ export default function ModelComparison() {
         </div>
 
         {/* Metric 4 */}
-        <div className="card p-5 relative overflow-hidden space-y-3 shadow-lg">
+        <div className="rounded-2xl bg-slate-900/60 border border-slate-800 p-5 backdrop-blur-sm relative overflow-hidden space-y-3 shadow-lg">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span>Critical False Negatives</span>
             <span className="text-emerald-400 font-bold font-mono">✅ Zero Failures</span>
@@ -735,11 +758,11 @@ export default function ModelComparison() {
           <div className="flex items-baseline justify-between">
             <div>
               <span className="text-2xl font-bold text-emerald-400 font-mono">0 / 10,000</span>
-              <span className="text-2xs text-slate-400 block font-semibold">All 4 Models</span>
+              <span className="text-[10px] text-slate-400 block font-semibold">All 4 Models</span>
             </div>
             <div className="text-right">
               <span className="text-sm font-bold text-emerald-400 font-mono">100% Safe</span>
-              <span className="text-2xs text-slate-500 block">Misses = Pre-Peak MED</span>
+              <span className="text-[10px] text-slate-500 block">Misses = Pre-Peak MED</span>
             </div>
           </div>
           <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden flex">
@@ -750,11 +773,28 @@ export default function ModelComparison() {
       </div>
 
       {/* PRIMARY TAB NAVIGATION BAR */}
-      <Tabs
-        tabs={[{ id: 'benchmarks', label: 'Stress-Test Benchmarks', icon: Flame }, { id: 'overview', label: 'Detailed 4-Model Profiles', icon: BarChart2 }, { id: 'classes', label: 'Per-Class Severity Breakdown', icon: Layers }, { id: 'features', label: 'Feature Importance Ranking', icon: TrendingUp }, { id: 'matrix', label: 'Confusion Matrices', icon: Crosshair }]}
-        active={activeTab}
-        onChange={setActiveTab}
-      />
+      <div className="flex border-b border-slate-800 gap-2 overflow-x-auto pb-1">
+        {[
+          { id: 'benchmarks', label: 'Stress-Test Benchmarks', icon: Flame },
+          { id: 'overview', label: 'Detailed 4-Model Profiles', icon: BarChart2 },
+          { id: 'classes', label: 'Per-Class Severity Breakdown', icon: Layers },
+          { id: 'features', label: 'Feature Importance Ranking', icon: TrendingUp },
+          { id: 'matrix', label: 'Confusion Matrices', icon: Crosshair }
+        ].map(t => (
+          <button
+            key={t.id}
+            onClick={() => setActiveTab(t.id)}
+            className={`flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 whitespace-nowrap transition-all ${
+              activeTab === t.id
+                ? 'border-emerald-500 text-emerald-300 bg-emerald-500/10 rounded-t-xl'
+                : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
+            }`}
+          >
+            <t.icon className={`w-4 h-4 ${activeTab === t.id ? 'text-emerald-400' : 'text-slate-500'}`} />
+            {t.label}
+          </button>
+        ))}
+      </div>
 
       {/* ========================================================================= */}
       {/* TAB 1: STRESS-TEST BENCHMARKS                                             */}
@@ -827,18 +867,18 @@ export default function ModelComparison() {
 
           {/* Sub-tab: Real-World External Benchmarks */}
           {activeBenchmarkTab === 'externalRealWorld' && (
-            <div className="p-6 rounded-xl bg-slate-900/60 border border-blue-500/30 shadow-xl space-y-6">
+            <div className="p-6 rounded-2xl bg-slate-900/60 border border-blue-500/30 shadow-xl space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="px-2.5 py-0.5 rounded text-2xs font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20 uppercase tracking-wide">
+                    <span className="px-2.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20 uppercase tracking-wide">
                       EXTERNALLY VALIDATED BENCHMARKS
                     </span>
-                    <span className="text-xs text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 font-mono">
+                    <span className="text-[11px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 font-mono">
                       4 Diverse Production Domains
                     </span>
                   </div>
-                  <h3 className="text-base font-bold text-slate-100">
+                  <h3 className="text-base font-bold text-slate-100 font-['Outfit',sans-serif]">
                     Real-World External Network Telemetry Benchmarks
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
@@ -853,20 +893,20 @@ export default function ModelComparison() {
               {/* 4 External Dataset Summary Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {externalDatasetsOverview.map((ds, idx) => (
-                  <div key={idx} className="p-4 rounded-lg bg-surface-2 border border-line hover:border-slate-700 transition-all space-y-2.5 shadow-md">
+                  <div key={idx} className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-slate-700 transition-all space-y-2.5 shadow-md">
                     <div className="flex items-center justify-between">
-                      <span className={`px-2 py-0.5 rounded text-2xs border font-bold ${ds.badgeColor}`}>
+                      <span className={`px-2 py-0.5 rounded text-[10px] border font-bold ${ds.badgeColor}`}>
                         {ds.badge}
                       </span>
-                      <span className="text-2xs text-emerald-400 font-mono font-bold">
+                      <span className="text-[10px] text-emerald-400 font-mono font-bold">
                         {ds.accuracy} Acc
                       </span>
                     </div>
                     <div>
                       <h4 className="text-sm font-bold text-slate-100">{ds.name}</h4>
-                      <p className="text-xs text-slate-400 font-mono">{ds.scale}</p>
+                      <p className="text-[11px] text-slate-400 font-mono">{ds.scale}</p>
                     </div>
-                    <div className="pt-2 border-t border-slate-800/80 text-2xs space-y-1 font-mono">
+                    <div className="pt-2 border-t border-slate-800/80 text-[10px] space-y-1 font-mono">
                       <div className="flex justify-between text-slate-400">
                         <span>High Recall:</span>
                         <span className="text-emerald-400 font-bold">{ds.highRecall}</span>
@@ -885,23 +925,23 @@ export default function ModelComparison() {
               </div>
 
               {/* Download Location Banner */}
-              <div className="p-4 rounded-lg bg-surface-2 border border-line flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+              <div className="p-4 rounded-xl bg-slate-950/90 border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-3">
                   <div className="p-2.5 rounded-lg bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
                     <Database className="w-4 h-4" />
                   </div>
                   <div>
                     <span className="font-bold text-slate-200 block">Exported CSV &amp; Raw Datasets Available on Disk</span>
-                    <span className="text-xs text-slate-400 font-mono">
+                    <span className="text-[11px] text-slate-400 font-mono">
                       All calibrated 20-feature datasets exported to <code className="text-indigo-300 font-semibold">C:\Users\jayak\Downloads\</code> &amp; raw archives in <code className="text-indigo-300 font-semibold">Downloads\RAW_DATASETS\</code>
                     </span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-1 rounded bg-slate-800 text-slate-300 font-mono text-xs border border-slate-700">
+                  <span className="px-2.5 py-1 rounded bg-slate-800 text-slate-300 font-mono text-[11px] border border-slate-700">
                     5 Datasets Generated
                   </span>
-                  <span className="px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-400 font-mono text-xs border border-emerald-500/20">
+                  <span className="px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-400 font-mono text-[11px] border border-emerald-500/20">
                     255,000+ Total Samples
                   </span>
                 </div>
@@ -927,11 +967,11 @@ export default function ModelComparison() {
                         <td className="py-3.5 px-4 font-sans font-medium text-slate-200">
                           <div className="flex items-center gap-2">
                             <span>{row.model}</span>
-                            <span className={`px-2 py-0.5 rounded text-2xs border ${row.badgeColor}`}>
+                            <span className={`px-2 py-0.5 rounded text-[10px] border ${row.badgeColor}`}>
                               {row.badge}
                             </span>
                           </div>
-                          <div className="text-2xs text-slate-400 font-normal">{row.role}</div>
+                          <div className="text-[10px] text-slate-400 font-normal">{row.role}</div>
                         </td>
                         <td className="py-3.5 px-4 text-emerald-300 font-bold">{row.westermoAcc}</td>
                         <td className="py-3.5 px-4 text-blue-300 font-semibold">{row.vanetAcc}</td>
@@ -967,10 +1007,10 @@ export default function ModelComparison() {
 
           {/* Sub-tab 0: 30,000 Calibrated Balanced Benchmark */}
           {activeBenchmarkTab === 'balanced30k' && (
-            <div className="p-6 card shadow-xl space-y-5">
+            <div className="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 shadow-xl space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
                 <div>
-                  <h3 className="text-base font-bold text-slate-100">
+                  <h3 className="text-base font-bold text-slate-100 font-['Outfit',sans-serif]">
                     30,000-Sample Calibrated Balanced Benchmark (10k Low / 10k Med / 10k High)
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
@@ -984,28 +1024,28 @@ export default function ModelComparison() {
 
               {/* Forensic Audit Metric Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div className="p-3.5 rounded-lg bg-surface-2 border border-line">
-                  <span className="text-2xs text-slate-400 uppercase font-mono tracking-wider block">Vectorized Batch Latency</span>
+                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                  <span className="text-[10px] text-slate-400 uppercase font-mono tracking-wider block">Vectorized Batch Latency</span>
                   <div className="text-xl font-bold font-mono text-cyan-300 mt-0.5">5.72 µs / packet</div>
-                  <span className="text-2xs text-slate-500 font-mono">171.6 ms for 30,000 samples</span>
+                  <span className="text-[10px] text-slate-500 font-mono">171.6 ms for 30,000 samples</span>
                 </div>
 
-                <div className="p-3.5 rounded-lg bg-surface-2 border border-line">
-                  <span className="text-2xs text-slate-400 uppercase font-mono tracking-wider block">Control Plane Latency</span>
+                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                  <span className="text-[10px] text-slate-400 uppercase font-mono tracking-wider block">Control Plane Latency</span>
                   <div className="text-xl font-bold font-mono text-indigo-300 mt-0.5">1.27 ms / sample</div>
-                  <span className="text-2xs text-slate-500 font-mono">Sequential real-time packet loop</span>
+                  <span className="text-[10px] text-slate-500 font-mono">Sequential real-time packet loop</span>
                 </div>
 
-                <div className="p-3.5 rounded-lg bg-surface-2 border border-line">
-                  <span className="text-2xs text-slate-400 uppercase font-mono tracking-wider block">Fusion Math Overhead</span>
+                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                  <span className="text-[10px] text-slate-400 uppercase font-mono tracking-wider block">Fusion Math Overhead</span>
                   <div className="text-xl font-bold font-mono text-amber-300 mt-0.5">0.039 µs (39 ns)</div>
-                  <span className="text-2xs text-slate-500 font-mono">Near-zero late probability fusion</span>
+                  <span className="text-[10px] text-slate-500 font-mono">Near-zero late probability fusion</span>
                 </div>
 
                 <div className="p-3.5 rounded-xl bg-slate-950/70 border border-emerald-500/30">
-                  <span className="text-2xs text-emerald-400 uppercase font-mono tracking-wider block">Data Leakage Audit</span>
+                  <span className="text-[10px] text-emerald-400 uppercase font-mono tracking-wider block">Data Leakage Audit</span>
                   <div className="text-xl font-bold font-mono text-emerald-400 mt-0.5">0 Overlap Rows</div>
-                  <span className="text-2xs text-emerald-500 font-mono">SHA-256 audited: 0/350,000 train</span>
+                  <span className="text-[10px] text-emerald-500 font-mono">SHA-256 audited: 0/350,000 train</span>
                 </div>
               </div>
 
@@ -1028,7 +1068,7 @@ export default function ModelComparison() {
                         <td className="py-3.5 px-4 font-sans font-medium text-slate-200">
                           <div className="flex items-center gap-2">
                             <span>{row.model}</span>
-                            <span className={`px-2 py-0.5 rounded text-2xs border ${row.badgeColor}`}>
+                            <span className={`px-2 py-0.5 rounded text-[10px] border ${row.badgeColor}`}>
                               {row.badge}
                             </span>
                           </div>
@@ -1046,7 +1086,7 @@ export default function ModelComparison() {
               </div>
 
               {/* Takeaway Box */}
-              <div className="p-4 rounded-lg bg-surface-2 border border-line text-xs text-slate-300 space-y-1.5">
+              <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-300 space-y-1.5">
                 <span className="font-bold block uppercase tracking-wider text-emerald-400 font-mono">
                   Benchmark Findings:
                 </span>
@@ -1062,10 +1102,10 @@ export default function ModelComparison() {
 
           {/* Sub-tab 1: 500k Table */}
           {activeBenchmarkTab === 'peak500k' && (
-            <div className="p-6 card shadow-xl space-y-4">
+            <div className="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 shadow-xl space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
                 <div>
-                  <h3 className="text-base font-bold text-slate-100">
+                  <h3 className="text-base font-bold text-slate-100 font-['Outfit',sans-serif]">
                     Full-Scale 75,000-Sample Independent Test Benchmark
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
@@ -1096,7 +1136,7 @@ export default function ModelComparison() {
                       <tr key={idx} className="hover:bg-slate-800/40 transition-colors">
                         <td className="py-3.5 px-4 font-sans font-medium text-slate-200">
                           <div>{row.metric}</div>
-                          <div className="text-2xs text-slate-500 font-normal">{row.desc}</div>
+                          <div className="text-[10px] text-slate-500 font-normal">{row.desc}</div>
                         </td>
                         <td className="py-3.5 px-4 text-emerald-300 font-bold text-sm bg-emerald-500/5">
                           {row.hybrid}
@@ -1123,10 +1163,10 @@ export default function ModelComparison() {
 
           {/* Sub-tab 2: High Peak Table */}
           {activeBenchmarkTab === 'highpeak' && (
-            <div className="p-6 rounded-xl bg-slate-900/60 border border-purple-500/30 shadow-xl space-y-4">
+            <div className="p-6 rounded-2xl bg-slate-900/60 border border-purple-500/30 shadow-xl space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
                 <div>
-                  <h3 className="text-base font-bold text-slate-100">
+                  <h3 className="text-base font-bold text-slate-100 font-['Outfit',sans-serif]">
                     External Severe Congestion Stress-Test (N=10,000 HIGH Records)
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
@@ -1157,7 +1197,7 @@ export default function ModelComparison() {
                         <td className="py-3.5 px-4 font-sans font-semibold text-slate-200">
                           <div className="flex items-center gap-2">
                             <span>{row.model}</span>
-                            <span className="px-2 py-0.5 rounded text-2xs bg-slate-800 text-slate-400 border border-slate-700">
+                            <span className="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-400 border border-slate-700">
                               {row.badge}
                             </span>
                           </div>
@@ -1169,7 +1209,7 @@ export default function ModelComparison() {
                           {row.missedMed}
                         </td>
                         <td className="py-3.5 px-4 text-emerald-400 font-bold">
-                          {row.missedLow} <span className="text-2xs text-slate-500">(0% Error)</span>
+                          {row.missedLow} <span className="text-[10px] text-slate-500">(0% Error)</span>
                         </td>
                         <td className="py-3.5 px-4 text-purple-300 font-bold text-sm">
                           {row.recall}
@@ -1200,10 +1240,10 @@ export default function ModelComparison() {
 
           {/* Sub-tab 3: Hard 18k Table */}
           {activeBenchmarkTab === 'hard18k' && (
-            <div className="p-6 rounded-xl bg-slate-900/60 border border-indigo-500/30 shadow-xl space-y-4">
+            <div className="p-6 rounded-2xl bg-slate-900/60 border border-indigo-500/30 shadow-xl space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
                 <div>
-                  <h3 className="text-base font-bold text-slate-100">
+                  <h3 className="text-base font-bold text-slate-100 font-['Outfit',sans-serif]">
                     18,000-Sample Hard Boundary Stress Test
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
@@ -1257,10 +1297,10 @@ export default function ModelComparison() {
           )}
 
           {/* Architectural Synergy Box */}
-          <div className="p-6 rounded-xl bg-gradient-to-r from-slate-900 via-[#131b33] to-slate-900 border border-emerald-500/30 shadow-2xl space-y-4">
+          <div className="p-6 rounded-2xl bg-gradient-to-r from-slate-900 via-[#131b33] to-slate-900 border border-emerald-500/30 shadow-2xl space-y-4">
             <div className="flex items-center gap-2 pb-2 border-b border-slate-800/80">
               <Sparkles className="w-5 h-5 text-emerald-400" />
-              <h3 className="text-base font-bold text-slate-100">
+              <h3 className="text-base font-bold text-slate-100 font-['Outfit',sans-serif]">
                 Architectural Synergy: Why Late Probability Fusion Outperforms Single Models
               </h3>
             </div>
@@ -1311,106 +1351,106 @@ export default function ModelComparison() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             
             {/* 1. Hybrid */}
-            <div className="rounded-xl bg-slate-900/80 border border-emerald-500/50 p-5 space-y-3 shadow-xl ring-1 ring-emerald-500/30">
+            <div className="rounded-2xl bg-slate-900/80 border border-emerald-500/50 p-5 space-y-3 shadow-xl ring-1 ring-emerald-500/30">
               <div className="flex items-center justify-between pb-2 border-b border-slate-800">
                 <div className="flex items-center gap-2">
                   <GitMerge className="w-4 h-4 text-emerald-400" />
-                  <span className="text-sm font-bold text-slate-100">XGB + MLP Hybrid</span>
+                  <span className="text-sm font-bold text-slate-100 font-['Outfit',sans-serif]">XGB + MLP Hybrid</span>
                 </div>
-                <span className="px-2 py-0.5 rounded text-2xs font-bold bg-emerald-500/20 text-emerald-300">
+                <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300">
                   CHAMPION
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2 text-center font-mono text-xs">
                 <div className="p-2 bg-slate-950 rounded-lg border border-slate-800">
-                  <span className="text-2xs text-slate-500 block">Accuracy</span>
+                  <span className="text-[10px] text-slate-500 block">Accuracy</span>
                   <span className="text-base font-bold text-emerald-300">96.83%</span>
                 </div>
                 <div className="p-2 bg-slate-950 rounded-lg border border-slate-800">
-                  <span className="text-2xs text-slate-500 block">Latency</span>
+                  <span className="text-[10px] text-slate-500 block">Latency</span>
                   <span className="text-base font-bold text-emerald-400">0.045ms</span>
                 </div>
               </div>
-              <p className="text-xs text-slate-400">Weighted Late Probability Fusion (70% XGBoost + 30% MLP).</p>
+              <p className="text-[11px] text-slate-400">Weighted Late Probability Fusion (70% XGBoost + 30% MLP).</p>
             </div>
 
             {/* 2. XGBoost */}
-            <div className="rounded-xl bg-slate-900/60 border border-indigo-500/40 p-5 space-y-3 shadow-xl">
+            <div className="rounded-2xl bg-slate-900/60 border border-indigo-500/40 p-5 space-y-3 shadow-xl">
               <div className="flex items-center justify-between pb-2 border-b border-slate-800">
                 <div className="flex items-center gap-2">
                   <Zap className="w-4 h-4 text-indigo-400" />
-                  <span className="text-sm font-bold text-slate-100">XGBoost</span>
+                  <span className="text-sm font-bold text-slate-100 font-['Outfit',sans-serif]">XGBoost</span>
                 </div>
-                <span className="px-2 py-0.5 rounded text-2xs font-bold bg-indigo-500/20 text-indigo-300">
+                <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-indigo-500/20 text-indigo-300">
                   STANDALONE
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2 text-center font-mono text-xs">
                 <div className="p-2 bg-slate-950 rounded-lg border border-slate-800">
-                  <span className="text-2xs text-slate-500 block">Accuracy</span>
+                  <span className="text-[10px] text-slate-500 block">Accuracy</span>
                   <span className="text-base font-bold text-indigo-300">96.78%</span>
                 </div>
                 <div className="p-2 bg-slate-950 rounded-lg border border-slate-800">
-                  <span className="text-2xs text-slate-500 block">Latency</span>
+                  <span className="text-[10px] text-slate-500 block">Latency</span>
                   <span className="text-base font-bold text-emerald-400">0.038ms</span>
                 </div>
               </div>
-              <p className="text-xs text-slate-400">Gradient boosted trees with sharp orthogonal feature splits.</p>
+              <p className="text-[11px] text-slate-400">Gradient boosted trees with sharp orthogonal feature splits.</p>
             </div>
 
             {/* 3. MLP */}
-            <div className="rounded-xl bg-slate-900/60 border border-purple-500/40 p-5 space-y-3 shadow-xl">
+            <div className="rounded-2xl bg-slate-900/60 border border-purple-500/40 p-5 space-y-3 shadow-xl">
               <div className="flex items-center justify-between pb-2 border-b border-slate-800">
                 <div className="flex items-center gap-2">
                   <Brain className="w-4 h-4 text-purple-400" />
-                  <span className="text-sm font-bold text-slate-100">MLP Neural Net</span>
+                  <span className="text-sm font-bold text-slate-100 font-['Outfit',sans-serif]">MLP Neural Net</span>
                 </div>
-                <span className="px-2 py-0.5 rounded text-2xs font-bold bg-purple-500/20 text-purple-300">
+                <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-purple-500/20 text-purple-300">
                   PEAK EXPERT
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2 text-center font-mono text-xs">
                 <div className="p-2 bg-slate-950 rounded-lg border border-slate-800">
-                  <span className="text-2xs text-slate-500 block">Accuracy</span>
+                  <span className="text-[10px] text-slate-500 block">Accuracy</span>
                   <span className="text-base font-bold text-purple-300">96.70%</span>
                 </div>
                 <div className="p-2 bg-slate-950 rounded-lg border border-slate-800">
-                  <span className="text-2xs text-slate-500 block">Latency</span>
+                  <span className="text-[10px] text-slate-500 block">Latency</span>
                   <span className="text-base font-bold text-purple-300">0.005ms</span>
                 </div>
               </div>
-              <p className="text-xs text-slate-400">MLPClassifier(64, 32) with non-linear saturation mapping.</p>
+              <p className="text-[11px] text-slate-400">MLPClassifier(64, 32) with non-linear saturation mapping.</p>
             </div>
 
             {/* 4. Random Forest */}
-            <div className="card p-5 space-y-3 shadow-xl">
+            <div className="rounded-2xl bg-slate-900/60 border border-slate-800 p-5 space-y-3 shadow-xl">
               <div className="flex items-center justify-between pb-2 border-b border-slate-800">
                 <div className="flex items-center gap-2">
                   <Trees className="w-4 h-4 text-amber-400" />
-                  <span className="text-sm font-bold text-slate-200">Random Forest</span>
+                  <span className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">Random Forest</span>
                 </div>
-                <span className="px-2 py-0.5 rounded text-2xs font-bold bg-slate-800 text-slate-400">
+                <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-slate-800 text-slate-400">
                   BASELINE
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2 text-center font-mono text-xs">
                 <div className="p-2 bg-slate-950 rounded-lg border border-slate-800">
-                  <span className="text-2xs text-slate-500 block">Accuracy</span>
+                  <span className="text-[10px] text-slate-500 block">Accuracy</span>
                   <span className="text-base font-bold text-amber-300">96.39%</span>
                 </div>
                 <div className="p-2 bg-slate-950 rounded-lg border border-slate-800">
-                  <span className="text-2xs text-slate-500 block">Latency</span>
+                  <span className="text-[10px] text-slate-500 block">Latency</span>
                   <span className="text-base font-bold text-slate-400">0.442ms</span>
                 </div>
               </div>
-              <p className="text-xs text-slate-400">300 bagged decision trees baseline comparison model.</p>
+              <p className="text-[11px] text-slate-400">300 bagged decision trees baseline comparison model.</p>
             </div>
 
           </div>
 
           {/* Full Metrics Table */}
-          <div className="card p-6 space-y-4 shadow-xl">
-            <h3 className="text-sm font-bold text-slate-200">
+          <div className="rounded-2xl bg-slate-900/60 border border-slate-800 p-6 space-y-4 shadow-xl">
+            <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
               Full Quantitative Evaluation Table (All 4 Models)
             </h3>
 
@@ -1436,7 +1476,7 @@ export default function ModelComparison() {
                       <td className="py-3.5 font-semibold text-purple-300 px-2">{m.mlp}</td>
                       <td className="py-3.5 text-slate-400 px-2">{m.rf}</td>
                       <td className="py-3.5 font-bold text-emerald-400">{m.delta}</td>
-                      <td className="py-3.5 font-sans text-slate-400 text-xs">{m.desc}</td>
+                      <td className="py-3.5 font-sans text-slate-400 text-[11px]">{m.desc}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1454,52 +1494,52 @@ export default function ModelComparison() {
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {classData.map((c, idx) => (
-              <div key={idx} className="card p-5 space-y-4 shadow-xl">
+              <div key={idx} className="rounded-2xl bg-slate-900/60 border border-slate-800 p-5 space-y-4 shadow-xl">
                 <div className="border-b border-slate-800 pb-3">
                   <span className={`text-xs font-bold font-mono text-${c.color}-400 block`}>
                     {c.name}
                   </span>
-                  <span className="text-2xs text-slate-500 font-mono mt-0.5 block">{c.support}</span>
+                  <span className="text-[10px] text-slate-500 font-mono mt-0.5 block">{c.support}</span>
                 </div>
 
                 <div className="space-y-2.5">
                   {/* Hybrid */}
                   <div className="p-3 rounded-xl bg-slate-950/80 border border-emerald-500/30 space-y-1">
-                    <span className="text-2xs font-bold text-emerald-400 uppercase tracking-wider block">👑 Hybrid Performance</span>
+                    <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider block">👑 Hybrid Performance</span>
                     <div className="grid grid-cols-3 gap-1 text-center font-mono text-xs">
-                      <div><span className="text-2xs text-slate-500 block">Prec</span><span className="font-bold text-slate-200">{c.hybrid.prec}</span></div>
-                      <div><span className="text-2xs text-slate-500 block">Rec</span><span className="font-bold text-slate-200">{c.hybrid.rec}</span></div>
-                      <div><span className="text-2xs text-slate-500 block">F1</span><span className="font-bold text-emerald-300">{c.hybrid.f1}</span></div>
+                      <div><span className="text-[9px] text-slate-500 block">Prec</span><span className="font-bold text-slate-200">{c.hybrid.prec}</span></div>
+                      <div><span className="text-[9px] text-slate-500 block">Rec</span><span className="font-bold text-slate-200">{c.hybrid.rec}</span></div>
+                      <div><span className="text-[9px] text-slate-500 block">F1</span><span className="font-bold text-emerald-300">{c.hybrid.f1}</span></div>
                     </div>
                   </div>
 
                   {/* XGBoost */}
                   <div className="p-3 rounded-xl bg-slate-950/80 border border-indigo-500/20 space-y-1">
-                    <span className="text-2xs font-bold text-indigo-400 uppercase tracking-wider block">⚡ XGBoost Performance</span>
+                    <span className="text-[10px] font-bold text-indigo-400 uppercase tracking-wider block">⚡ XGBoost Performance</span>
                     <div className="grid grid-cols-3 gap-1 text-center font-mono text-xs">
-                      <div><span className="text-2xs text-slate-500 block">Prec</span><span className="font-bold text-slate-200">{c.xgb.prec}</span></div>
-                      <div><span className="text-2xs text-slate-500 block">Rec</span><span className="font-bold text-slate-200">{c.xgb.rec}</span></div>
-                      <div><span className="text-2xs text-slate-500 block">F1</span><span className="font-bold text-indigo-300">{c.xgb.f1}</span></div>
+                      <div><span className="text-[9px] text-slate-500 block">Prec</span><span className="font-bold text-slate-200">{c.xgb.prec}</span></div>
+                      <div><span className="text-[9px] text-slate-500 block">Rec</span><span className="font-bold text-slate-200">{c.xgb.rec}</span></div>
+                      <div><span className="text-[9px] text-slate-500 block">F1</span><span className="font-bold text-indigo-300">{c.xgb.f1}</span></div>
                     </div>
                   </div>
 
                   {/* MLP */}
                   <div className="p-3 rounded-xl bg-slate-950/60 border border-purple-500/20 space-y-1">
-                    <span className="text-2xs font-bold text-purple-400 uppercase tracking-wider block">🧠 MLP Performance</span>
+                    <span className="text-[10px] font-bold text-purple-400 uppercase tracking-wider block">🧠 MLP Performance</span>
                     <div className="grid grid-cols-3 gap-1 text-center font-mono text-xs">
-                      <div><span className="text-2xs text-slate-500 block">Prec</span><span className="font-bold text-slate-200">{c.mlp.prec}</span></div>
-                      <div><span className="text-2xs text-slate-500 block">Rec</span><span className="font-bold text-slate-200">{c.mlp.rec}</span></div>
-                      <div><span className="text-2xs text-slate-500 block">F1</span><span className="font-bold text-purple-300">{c.mlp.f1}</span></div>
+                      <div><span className="text-[9px] text-slate-500 block">Prec</span><span className="font-bold text-slate-200">{c.mlp.prec}</span></div>
+                      <div><span className="text-[9px] text-slate-500 block">Rec</span><span className="font-bold text-slate-200">{c.mlp.rec}</span></div>
+                      <div><span className="text-[9px] text-slate-500 block">F1</span><span className="font-bold text-purple-300">{c.mlp.f1}</span></div>
                     </div>
                   </div>
 
                   {/* Random Forest */}
-                  <div className="p-3 rounded-lg bg-surface-2 border border-line space-y-1">
-                    <span className="text-2xs font-bold text-amber-400 uppercase tracking-wider block">🌲 Random Forest Baseline</span>
+                  <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1">
+                    <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider block">🌲 Random Forest Baseline</span>
                     <div className="grid grid-cols-3 gap-1 text-center font-mono text-xs">
-                      <div><span className="text-2xs text-slate-500 block">Prec</span><span className="font-bold text-slate-400">{c.rf.prec}</span></div>
-                      <div><span className="text-2xs text-slate-500 block">Rec</span><span className="font-bold text-slate-400">{c.rf.rec}</span></div>
-                      <div><span className="text-2xs text-slate-500 block">F1</span><span className="font-bold text-amber-300">{c.rf.f1}</span></div>
+                      <div><span className="text-[9px] text-slate-500 block">Prec</span><span className="font-bold text-slate-400">{c.rf.prec}</span></div>
+                      <div><span className="text-[9px] text-slate-500 block">Rec</span><span className="font-bold text-slate-400">{c.rf.rec}</span></div>
+                      <div><span className="text-[9px] text-slate-500 block">F1</span><span className="font-bold text-amber-300">{c.rf.f1}</span></div>
                     </div>
                   </div>
                 </div>
@@ -1513,10 +1553,10 @@ export default function ModelComparison() {
       {/* TAB 4: FEATURE IMPORTANCE                                                 */}
       {/* ========================================================================= */}
       {activeTab === 'features' && (
-        <div className="card p-6 space-y-5 shadow-xl">
+        <div className="rounded-2xl bg-slate-900/60 border border-slate-800 p-6 space-y-5 shadow-xl">
           <div className="flex items-center justify-between pb-3 border-b border-slate-800">
             <div>
-              <h3 className="text-sm font-bold text-slate-200">
+              <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
                 Comparative Feature Importance Ranking
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
@@ -1528,18 +1568,18 @@ export default function ModelComparison() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {features.map((f, idx) => (
-              <div key={idx} className="p-4 rounded-lg bg-surface-2 border border-line/80 space-y-2.5">
+              <div key={idx} className="p-4 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-2.5">
                 <div className="flex justify-between items-center text-xs font-mono">
                   <span className="text-slate-200 font-bold flex items-center gap-1.5">
-                    <span className="text-slate-500 text-2xs">#{idx+1}</span>
+                    <span className="text-slate-500 text-[10px]">#{idx+1}</span>
                     {f.name}
                   </span>
-                  <span className="text-2xs text-slate-500 font-sans">{f.category}</span>
+                  <span className="text-[10px] text-slate-500 font-sans">{f.category}</span>
                 </div>
 
                 <div className="space-y-1.5">
                   <div className="space-y-1">
-                    <div className="flex justify-between text-xs font-mono">
+                    <div className="flex justify-between text-[11px] font-mono">
                       <span className="text-indigo-400 font-semibold">XGBoost Gain</span>
                       <span className="text-indigo-300 font-bold">{f.xgbScore.toFixed(2)}%</span>
                     </div>
@@ -1549,7 +1589,7 @@ export default function ModelComparison() {
                   </div>
 
                   <div className="space-y-1">
-                    <div className="flex justify-between text-xs font-mono">
+                    <div className="flex justify-between text-[11px] font-mono">
                       <span className="text-purple-400 font-semibold">Random Forest Gini</span>
                       <span className="text-purple-300 font-bold">{f.rfScore.toFixed(2)}%</span>
                     </div>
@@ -1571,7 +1611,7 @@ export default function ModelComparison() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           
           {/* 1. Hybrid Matrix */}
-          <div className="rounded-xl bg-slate-900/60 border border-emerald-500/40 p-5 space-y-4 shadow-xl">
+          <div className="rounded-2xl bg-slate-900/60 border border-emerald-500/40 p-5 space-y-4 shadow-xl">
             <div className="flex items-center justify-between pb-2 border-b border-slate-800">
               <span className="text-xs font-bold text-emerald-400 font-mono uppercase">👑 Hybrid Confusion Matrix</span>
               <span className="text-xs text-emerald-300 font-mono font-bold">96.83% Accuracy</span>
@@ -1612,7 +1652,7 @@ export default function ModelComparison() {
           </div>
 
           {/* 2. XGBoost Matrix */}
-          <div className="rounded-xl bg-slate-900/60 border border-indigo-500/40 p-5 space-y-4 shadow-xl">
+          <div className="rounded-2xl bg-slate-900/60 border border-indigo-500/40 p-5 space-y-4 shadow-xl">
             <div className="flex items-center justify-between pb-2 border-b border-slate-800">
               <span className="text-xs font-bold text-indigo-400 font-mono uppercase">⚡ XGBoost Confusion Matrix</span>
               <span className="text-xs text-indigo-300 font-mono font-bold">96.78% Accuracy</span>
@@ -1653,7 +1693,7 @@ export default function ModelComparison() {
           </div>
 
           {/* 3. MLP Matrix */}
-          <div className="rounded-xl bg-slate-900/60 border border-purple-500/40 p-5 space-y-4 shadow-xl">
+          <div className="rounded-2xl bg-slate-900/60 border border-purple-500/40 p-5 space-y-4 shadow-xl">
             <div className="flex items-center justify-between pb-2 border-b border-slate-800">
               <span className="text-xs font-bold text-purple-400 font-mono uppercase">🧠 MLP Confusion Matrix</span>
               <span className="text-xs text-purple-300 font-mono font-bold">96.70% Accuracy</span>
@@ -1694,7 +1734,7 @@ export default function ModelComparison() {
           </div>
 
           {/* 4. Random Forest Matrix */}
-          <div className="card p-5 space-y-4 shadow-xl">
+          <div className="rounded-2xl bg-slate-900/60 border border-slate-800 p-5 space-y-4 shadow-xl">
             <div className="flex items-center justify-between pb-2 border-b border-slate-800">
               <span className="text-xs font-bold text-amber-400 font-mono uppercase">🌲 Random Forest Confusion Matrix</span>
               <span className="text-xs text-amber-300 font-mono font-bold">96.39% Accuracy</span>

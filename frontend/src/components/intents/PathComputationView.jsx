@@ -32,8 +32,8 @@ export default function PathComputationView({ intent, catalog, onUpdated }) {
           {busy === 'compute' ? <Spinner label="" /> : <Play className="w-3.5 h-3.5" />}
           {pc ? 'Recompute SR path' : 'Compute SR path'}
         </button>
-        {!valid && <span className="text-xs text-rose-300">Fix the validation errors first.</span>}
-        {pc && <span className="text-xs text-slate-500">Last computed {formatTime(pc.computed_at)} with {pc.engine_intent}</span>}
+        {!valid && <span className="text-[11px] text-rose-300">Fix the validation errors first.</span>}
+        {pc && <span className="text-[11px] text-slate-500">Last computed {formatTime(pc.computed_at)} with {pc.engine_intent}</span>}
       </div>
       <ErrorNote error={error} />
 
@@ -50,11 +50,11 @@ export default function PathComputationView({ intent, catalog, onUpdated }) {
               <span className={cx('text-xs font-bold', pc.status === 'COMPLIANT_PATH_FOUND' ? 'text-emerald-300' : 'text-rose-300')}>
                 {pc.status === 'COMPLIANT_PATH_FOUND' ? 'Compliant path found' : 'No candidate meets every constraint'}
               </span>
-              <span className="text-2xs font-mono text-slate-500">{pc.engine}</span>
+              <span className="text-[10px] font-mono text-slate-500">{pc.engine}</span>
             </div>
             {pc.selected && (
               <div className="mt-2 space-y-1">
-                <div className="flex items-center gap-1.5 flex-wrap font-mono text-xs text-cyan-200">
+                <div className="flex items-center gap-1.5 flex-wrap font-mono text-[11px] text-cyan-200">
                   {pc.selected.path.map((r, i) => (
                     <React.Fragment key={i}>
                       <span className="px-2 py-0.5 bg-slate-900 rounded border border-slate-700">{r} <span className="text-slate-500">{pc.selected.segment_list[i] ?? ''}</span></span>
@@ -62,21 +62,21 @@ export default function PathComputationView({ intent, catalog, onUpdated }) {
                     </React.Fragment>
                   ))}
                 </div>
-                <div className="text-2xs text-slate-400 font-mono">Segment list (node SIDs): [{pc.selected.segment_list.join(', ')}]</div>
+                <div className="text-[10px] text-slate-400 font-mono">Segment list (node SIDs): [{pc.selected.segment_list.join(', ')}]</div>
               </div>
             )}
-            <p className="text-xs text-slate-400 mt-1.5">{pc.selection}</p>
+            <p className="text-[11px] text-slate-400 mt-1.5">{pc.selection}</p>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
-            <div className="rounded-lg border border-slate-800 p-2"><div className="text-slate-500 text-2xs">Telemetry</div><div className="font-mono">{pc.inputs.telemetry_live ? 'live' : 'not live'}</div></div>
-            <div className="rounded-lg border border-slate-800 p-2"><div className="text-slate-500 text-2xs">Utilisation input</div><div className="font-mono">{pc.inputs.utilization_pct}%</div></div>
-            <div className="rounded-lg border border-slate-800 p-2"><div className="text-slate-500 text-2xs">ML prediction</div><div className="font-mono">{pc.inputs.prediction_available ? `${pc.inputs.current_congestion} → ${pc.inputs.predicted_congestion}` : 'unavailable'}</div></div>
-            <div className="rounded-lg border border-slate-800 p-2"><div className="text-slate-500 text-2xs">Early warning</div><div className="font-mono">{pc.early_warning_active ? 'active' : 'inactive'}</div></div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[11px]">
+            <div className="rounded-lg border border-slate-800 p-2"><div className="text-slate-500 text-[10px]">Telemetry</div><div className="font-mono">{pc.inputs.telemetry_live ? 'live' : 'not live'}</div></div>
+            <div className="rounded-lg border border-slate-800 p-2"><div className="text-slate-500 text-[10px]">Utilisation input</div><div className="font-mono">{pc.inputs.utilization_pct}%</div></div>
+            <div className="rounded-lg border border-slate-800 p-2"><div className="text-slate-500 text-[10px]">ML prediction</div><div className="font-mono">{pc.inputs.prediction_available ? `${pc.inputs.current_congestion} → ${pc.inputs.predicted_congestion}` : 'unavailable'}</div></div>
+            <div className="rounded-lg border border-slate-800 p-2"><div className="text-slate-500 text-[10px]">Early warning</div><div className="font-mono">{pc.early_warning_active ? 'active' : 'inactive'}</div></div>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-xs min-w-[640px]">
+            <table className="w-full text-[11px] min-w-[640px]">
               <thead className="text-slate-500 text-left">
                 <tr className="border-b border-slate-800">
                   <th className="py-1.5 pr-2">Candidate</th><th className="py-1.5 pr-2">Hops</th><th className="py-1.5 pr-2">Latency*</th>
@@ -106,7 +106,7 @@ export default function PathComputationView({ intent, catalog, onUpdated }) {
               </tbody>
             </table>
           </div>
-          <ul className="text-2xs text-slate-500 space-y-0.5">
+          <ul className="text-[10px] text-slate-500 space-y-0.5">
             {pc.notes.map((n, i) => <li key={i} className="flex gap-1"><Info className="w-3 h-3 flex-shrink-0 mt-px" />{n}</li>)}
             <li>* Estimated by the path engine model.</li>
           </ul>
@@ -119,18 +119,18 @@ export default function PathComputationView({ intent, catalog, onUpdated }) {
             <span className="text-xs font-semibold text-slate-200 flex items-center gap-1.5"><Rocket className="w-3.5 h-3.5 text-indigo-400" />Deployment</span>
             {dep && <Pill className={dep.status === 'DEPLOYED' ? 'text-indigo-200 border-indigo-400/40 bg-indigo-500/15' : 'text-rose-300 border-rose-500/30 bg-rose-500/10'}>{dep.status === 'DEPLOYED' ? 'Verified by SR apply engine' : 'Not deployed: attempt failed'}</Pill>}
           </div>
-          <p className="text-xs text-slate-400 leading-relaxed"><AlertTriangle className="w-3.5 h-3.5 text-amber-400 inline mr-1 -mt-0.5" />
+          <p className="text-[11px] text-slate-400 leading-relaxed"><AlertTriangle className="w-3.5 h-3.5 text-amber-400 inline mr-1 -mt-0.5" />
             Uses the existing <span className="font-mono">/sr-policy/apply</span> engine. It sets the next hop on the headend with <span className="font-mono">ip route replace</span> and checks it with <span className="font-mono">ip route get</span>; it does not program an SR label stack. Status shows deployed only if that engine reports verified forwarding.
           </p>
           {dep && (
-            <div className="text-xs text-slate-300 space-y-0.5">
+            <div className="text-[11px] font-mono text-slate-300 space-y-0.5">
               <div>Attempted {formatTime(dep.attempted_at)} · engine status {dep.engine_status || 'n/a'}</div>
               {dep.verification && <div className="text-emerald-300">{dep.verification}</div>}
               {dep.error && <div className="text-rose-300">{dep.error}</div>}
             </div>
           )}
           {confirmDeploy ? (
-            <span className="inline-flex items-center gap-2 text-xs text-amber-200">
+            <span className="inline-flex items-center gap-2 text-[11px] text-amber-200">
               Apply {pc.selected.path.join(' → ')} on {pc.selected.path[0]}?
               <button className={btn.danger} disabled={busy === 'deploy'} onClick={() => run('deploy')}>{busy === 'deploy' ? <Spinner label="" /> : 'Apply'}</button>
               <button className={btn.ghost} onClick={() => setConfirmDeploy(false)}>Cancel</button>

@@ -3,7 +3,6 @@ import {
   Sliders, 
   BarChart2 
 } from 'lucide-react';
-import { PageHeader, Badge, HeaderStat, HeaderStats, Tabs } from '../components/ui';
 
 export default function RandomForestTraining() {
   const [activeTab, setActiveTab] = useState('metrics');
@@ -20,73 +19,106 @@ export default function RandomForestTraining() {
   ];
 
   return (
-    <div className="space-y-6 pb-12">
-      <PageHeader
-        eyebrow="Benchmark model"
-        badges={<Badge>Baseline evaluator</Badge>}
-        title="Random Forest classifier"
-        description="Bagging ensemble used as the baseline to benchmark XGBoost and the hybrid models."
-        actions={
-          <HeaderStats>
-            <HeaderStat label="Accuracy" value="94.88%" tone="brand" />
-            <HeaderStat label="Trees" value="200" />
-          </HeaderStats>
-        }
-      />
+    <div className="space-y-6 max-w-7xl mx-auto font-sans pb-12">
+      {/* HEADER */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20">
+              BENCHMARK MODEL
+            </span>
+            <span className="text-[11px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded border border-slate-700 font-medium">
+              Baseline Evaluator
+            </span>
+          </div>
+          <h1 className="text-2xl font-bold text-slate-100 font-['Outfit',sans-serif] tracking-tight">
+            Random Forest Classifier
+          </h1>
+          <p className="text-slate-400 text-xs mt-0.5">
+            Ensemble bagging baseline used to evaluate and benchmark XGBoost performance.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <div className="text-right">
+            <span className="text-[10px] text-slate-400 block font-mono">Accuracy</span>
+            <span className="text-lg font-black text-purple-400 font-mono">94.88%</span>
+          </div>
+          <div className="h-8 w-px bg-slate-800" />
+          <div className="text-right">
+            <span className="text-[10px] text-slate-400 block font-mono">Trees</span>
+            <span className="text-lg font-black text-slate-200 font-mono">200 Estimators</span>
+          </div>
+        </div>
+      </div>
 
       {/* KPI METRIC CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="p-4 card">
+        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
           <span className="text-xs text-slate-400">Accuracy</span>
           <div className="mt-1 text-2xl font-bold text-slate-100 font-mono">94.88%</div>
-          <span className="text-2xs text-slate-400 font-medium">189,767 / 199,997 Hits</span>
+          <span className="text-[10px] text-slate-400 font-medium">189,767 / 199,997 Hits</span>
         </div>
 
-        <div className="p-4 card">
+        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
           <span className="text-xs text-slate-400">Macro F1-Score</span>
           <div className="mt-1 text-2xl font-bold text-purple-300 font-mono">85.45%</div>
-          <span className="text-2xs text-slate-400 font-medium">-5.42% vs XGBoost</span>
+          <span className="text-[10px] text-slate-400 font-medium">-5.42% vs XGBoost</span>
         </div>
 
-        <div className="p-4 card">
+        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
           <span className="text-xs text-slate-400">High-Congestion Recall</span>
           <div className="mt-1 text-2xl font-bold text-slate-300 font-mono">70.26%</div>
-          <span className="text-2xs text-rose-400 font-medium">3,359 Missed Events</span>
+          <span className="text-[10px] text-rose-400 font-medium">3,359 Missed Events</span>
         </div>
 
-        <div className="p-4 card">
+        <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
           <span className="text-xs text-slate-400">Inference Latency</span>
           <div className="mt-1 text-2xl font-bold text-slate-200 font-mono">0.68 ms</div>
-          <span className="text-2xs text-slate-400 font-medium">1,470 predictions/sec</span>
+          <span className="text-[10px] text-slate-400 font-medium">1,470 predictions/sec</span>
         </div>
       </div>
 
       {/* TABS */}
-      <Tabs
-        tabs={[{ id: 'metrics', label: 'Hyperparameters & Metrics', icon: Sliders }, { id: 'matrix', label: 'Confusion Matrix Heatmap', icon: BarChart2 }]}
-        active={activeTab}
-        onChange={setActiveTab}
-      />
+      <div className="flex border-b border-slate-800 gap-2">
+        {[
+          { id: 'metrics', label: 'Hyperparameters & Metrics', icon: Sliders },
+          { id: 'matrix', label: 'Confusion Matrix Heatmap', icon: BarChart2 }
+        ].map(t => (
+          <button
+            key={t.id}
+            onClick={() => setActiveTab(t.id)}
+            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition ${
+              activeTab === t.id
+                ? 'border-purple-500 text-purple-400 bg-purple-500/5'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <t.icon className="w-3.5 h-3.5" />
+            {t.label}
+          </button>
+        ))}
+      </div>
 
       {activeTab === 'metrics' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="card p-5 space-y-4">
-            <h3 className="text-sm font-bold text-slate-200">
+          <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-5 space-y-4">
+            <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
               Trained Hyperparameters
             </h3>
             
             <div className="grid grid-cols-2 gap-2.5">
               {hyperparams.map((h, i) => (
-                <div key={i} className="p-2.5 rounded-lg bg-surface-2 border border-line text-xs flex justify-between items-center">
-                  <span className="text-slate-400 font-mono text-xs">{h.label}</span>
-                  <span className="font-bold text-purple-300 font-mono text-xs">{h.value}</span>
+                <div key={i} className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800 text-xs flex justify-between items-center">
+                  <span className="text-slate-400 font-mono text-[11px]">{h.label}</span>
+                  <span className="font-bold text-purple-300 font-mono text-[11px]">{h.value}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="card p-5 space-y-4">
-            <h3 className="text-sm font-bold text-slate-200">
+          <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-5 space-y-4">
+            <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
               Per-Class Classification Summary
             </h3>
 
@@ -96,9 +128,9 @@ export default function RandomForestTraining() {
                 { cls: "MEDIUM Congestion", prec: "93.42%", rec: "94.67%", f1: "94.04%", color: "text-amber-400" },
                 { cls: "HIGH Congestion", prec: "68.74%", rec: "70.26%", f1: "69.49%", color: "text-rose-400" }
               ].map((row, i) => (
-                <div key={i} className="p-3 rounded-lg bg-surface-2 border border-line text-xs flex items-center justify-between">
+                <div key={i} className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 text-xs flex items-center justify-between">
                   <span className={`font-semibold font-mono ${row.color}`}>{row.cls}</span>
-                  <div className="flex gap-4 font-mono text-xs">
+                  <div className="flex gap-4 font-mono text-[11px]">
                     <span className="text-slate-400">P: <strong className="text-slate-200">{row.prec}</strong></span>
                     <span className="text-slate-400">R: <strong className="text-slate-200">{row.rec}</strong></span>
                     <span className="text-slate-400">F1: <strong className="text-purple-300">{row.f1}</strong></span>
@@ -111,9 +143,9 @@ export default function RandomForestTraining() {
       )}
 
       {activeTab === 'matrix' && (
-        <div className="card p-5 space-y-4">
+        <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-5 space-y-4">
           <div className="flex justify-between items-center">
-            <h3 className="text-sm font-bold text-slate-200">
+            <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
               Holdout Confusion Matrix (N = 199,997)
             </h3>
             <span className="text-xs text-purple-400 font-mono font-bold">189,767 Total Hits (94.88%)</span>

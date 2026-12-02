@@ -42,8 +42,8 @@ export default function DashboardPage({
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         
         {/* KPI 1: Active Flow Status */}
-        <div className="glass-panel p-4 rounded-xl border border-slate-800 space-y-2 shadow-lg">
-          <div className="flex items-center justify-between text-slate-400 text-2xs">
+        <div className="glass-panel p-4 rounded-2xl border border-slate-800 space-y-2 shadow-lg">
+          <div className="flex items-center justify-between text-slate-400 text-[10.5px]">
             <span className="uppercase font-bold">Active Flow State</span>
             <Radio className={`w-3.5 h-3.5 ${isRunning ? 'text-emerald-400 animate-pulse' : 'text-slate-500'}`} />
           </div>
@@ -53,14 +53,14 @@ export default function DashboardPage({
               {isRunning ? 'TRAFFIC RUNNING' : 'STANDBY / IDLE'}
             </span>
           </div>
-          <div className="text-2xs text-slate-400 truncate">
+          <div className="text-[10px] text-slate-400 truncate">
             {source && destination ? `${source} → ${destination}` : 'No active flow selected'}
           </div>
         </div>
 
         {/* KPI 2: Target vs Measured Bandwidth */}
-        <div className="glass-panel p-4 rounded-xl border border-slate-800 space-y-2 shadow-lg">
-          <div className="flex items-center justify-between text-slate-400 text-2xs">
+        <div className="glass-panel p-4 rounded-2xl border border-slate-800 space-y-2 shadow-lg">
+          <div className="flex items-center justify-between text-slate-400 text-[10.5px]">
             <span className="uppercase font-bold">Bandwidth Rate</span>
             <Gauge className="w-3.5 h-3.5 text-cyan-400" />
           </div>
@@ -73,8 +73,8 @@ export default function DashboardPage({
         </div>
 
         {/* KPI 3: Link Utilization */}
-        <div className="glass-panel p-4 rounded-xl border border-slate-800 space-y-2 shadow-lg">
-          <div className="flex items-center justify-between text-slate-400 text-2xs">
+        <div className="glass-panel p-4 rounded-2xl border border-slate-800 space-y-2 shadow-lg">
+          <div className="flex items-center justify-between text-slate-400 text-[10.5px]">
             <span className="uppercase font-bold">Max Link Utilization</span>
             <Activity className="w-3.5 h-3.5 text-amber-400" />
           </div>
@@ -87,8 +87,8 @@ export default function DashboardPage({
         </div>
 
         {/* KPI 4: 15-Min Prediction */}
-        <div className="glass-panel p-4 rounded-xl border border-slate-800 space-y-2 shadow-lg">
-          <div className="flex items-center justify-between text-slate-400 text-2xs">
+        <div className="glass-panel p-4 rounded-2xl border border-slate-800 space-y-2 shadow-lg">
+          <div className="flex items-center justify-between text-slate-400 text-[10.5px]">
             <span className="uppercase font-bold">15-Min Congestion Forecast</span>
             <Cpu className="w-3.5 h-3.5 text-purple-400" />
           </div>
@@ -103,7 +103,7 @@ export default function DashboardPage({
               {prediction} CONGESTION
             </span>
           </div>
-          <div className="text-2xs text-slate-400">XGBoost 20-Feature Inference</div>
+          <div className="text-[10px] text-slate-400">XGBoost 20-Feature Inference</div>
         </div>
 
       </div>
@@ -112,7 +112,7 @@ export default function DashboardPage({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
         {/* Left: Mini Topology Preview */}
-        <div className="lg:col-span-7 glass-panel p-5 rounded-xl border border-slate-800 space-y-3 shadow-xl">
+        <div className="lg:col-span-7 glass-panel p-5 rounded-2xl border border-slate-800 space-y-3 shadow-xl">
           <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
             <div className="flex items-center space-x-2 font-bold text-slate-100 uppercase">
               <Server className="w-4 h-4 text-cyan-400" />
@@ -120,7 +120,7 @@ export default function DashboardPage({
             </div>
             <button
               onClick={onNavigateToGenerator}
-              className="px-3 py-1 bg-amber-950/80 hover:bg-amber-900 text-amber-300 border border-amber-800/60 rounded-lg text-2xs font-bold transition flex items-center space-x-1"
+              className="px-3 py-1 bg-amber-950/80 hover:bg-amber-900 text-amber-300 border border-amber-800/60 rounded-lg text-[10px] font-bold transition flex items-center space-x-1"
             >
               <Zap className="w-3 h-3" />
               <span>Launch Control Panel</span>
@@ -144,9 +144,9 @@ export default function DashboardPage({
         <div className="lg:col-span-5 flex flex-col space-y-6">
           
           {/* Active Flow Context Card */}
-          <div className="glass-panel p-5 rounded-xl border border-slate-800 space-y-4 shadow-xl">
+          <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-4 shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-              <h3 className="text-xs font-bold text-amber-400 flex items-center space-x-2">
+              <h3 className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center space-x-2">
                 <Activity className="w-4 h-4" />
                 <span>Active iPerf3 Flow Context</span>
               </h3>
@@ -183,15 +183,15 @@ export default function DashboardPage({
           </div>
 
           {/* Quick System Summary */}
-          <div className="glass-panel p-5 rounded-xl border border-slate-800 space-y-3 shadow-xl">
+          <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-3 shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-800 pb-2">
               <span className="text-xs font-bold text-slate-300 uppercase">System Status</span>
-              <span className="text-2xs text-emerald-400 font-bold flex items-center space-x-1">
+              <span className="text-[10px] text-emerald-400 font-bold flex items-center space-x-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                 <span>ONLINE</span>
               </span>
             </div>
-            <div className="space-y-1.5 text-xs text-slate-400">
+            <div className="space-y-1.5 text-[11px] text-slate-400">
               <div className="flex justify-between"><span>FastAPI Backend:</span><span className="text-slate-200 font-bold">http://localhost:8000</span></div>
               <div className="flex justify-between"><span>Website 1 NOC:</span><span className="text-slate-200 font-bold">http://localhost:3000</span></div>
               <div className="flex justify-between"><span>Website 2 Controller:</span><span className="text-slate-200 font-bold">http://localhost:3001</span></div>

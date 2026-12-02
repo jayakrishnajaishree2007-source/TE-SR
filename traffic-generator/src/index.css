@@ -2,140 +2,46 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ------------------------------------------------------------------
-   TE-SR design tokens (shared with frontend/src/index.css)
-   One canvas, three surface levels, two border strengths. Every card,
-   table and panel in the console reads from these.
-------------------------------------------------------------------- */
-:root {
-  --canvas: #0a0e16;
-  --surface: #10151f;
-  --surface-2: #151b27;
-  --surface-3: #1b2231;
-  --line: #222a3a;
-  --line-strong: #2e384b;
-  --text: #e6eaf2;
-  --text-muted: #94a0b4;
-  --text-faint: #5f6b80;
-  --sidebar-w: 248px;
-  color-scheme: dark;
-}
-
-@layer base {
-  html, body, #root { height: 100%; }
-  body {
-    @apply bg-canvas text-slate-100 font-sans antialiased;
-    font-feature-settings: 'cv11';
-    font-size: 14px;
-  }
-  h1, h2, h3, h4 { @apply tracking-tight; }
-  ::selection { background: rgba(79, 118, 240, 0.45); color: #fff; }
-  :focus-visible { outline: 2px solid #6b93fb; outline-offset: 2px; border-radius: 6px; }
-
-  /* Tables: one consistent, readable treatment everywhere. */
-  table { @apply w-full border-collapse; }
-  thead th {
-    @apply text-2xs font-medium uppercase tracking-wider text-slate-400 text-left;
-    background: var(--surface-2);
-    border-bottom: 1px solid var(--line);
-  }
-  tbody td { border-bottom: 1px solid rgba(34, 42, 58, 0.7); }
-  tbody tr:last-child td { border-bottom: 0; }
-  tbody tr { transition: background-color 120ms ease; }
-  tbody tr:hover { background: rgba(255, 255, 255, 0.02); }
-
-  input, select, textarea { color-scheme: dark; }
-}
-
-@layer components {
-  /* Surfaces */
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    @apply shadow-card;
-  }
-  .card-header {
-    @apply flex items-center justify-between gap-3 px-5 py-3.5;
-    border-bottom: 1px solid var(--line);
-  }
-  .card-title { @apply text-sm font-semibold text-slate-100 flex items-center gap-2; }
-  .card-body { @apply p-5; }
-
-  /* Small all-caps labels (stat titles, section eyebrows) */
-  .eyebrow { @apply text-2xs font-medium uppercase tracking-wider text-slate-400; }
-
-  /* Buttons */
-  .btn {
-    @apply inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium
-      transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap;
-  }
-  .btn-primary { @apply btn bg-brand-500 text-white hover:bg-brand-400; }
-  .btn-secondary {
-    @apply btn text-slate-200 hover:text-white;
-    background: var(--surface-2);
-    border: 1px solid var(--line-strong);
-  }
-  .btn-secondary:hover { background: var(--surface-3); }
-  .btn-ghost { @apply btn text-slate-400 hover:text-slate-100 hover:bg-white/5; }
-
-  /* Badges / status pills */
-  .badge {
-    @apply inline-flex items-center gap-1.5 h-[22px] px-2 rounded-md text-2xs font-medium border whitespace-nowrap;
-  }
-  .badge-neutral { @apply badge text-slate-300 bg-slate-800/60 border-slate-700/70; }
-  .badge-brand { @apply badge text-brand-200 bg-brand-500/10 border-brand-500/25; }
-  .badge-success { @apply badge text-emerald-300 bg-emerald-500/10 border-emerald-500/25; }
-  .badge-warning { @apply badge text-amber-300 bg-amber-500/10 border-amber-500/25; }
-  .badge-danger { @apply badge text-rose-300 bg-rose-500/10 border-rose-500/25; }
-  .badge-info { @apply badge text-sky-300 bg-sky-500/10 border-sky-500/25; }
-
-  .dot { @apply inline-block w-1.5 h-1.5 rounded-full; }
-
-  /* Form controls */
-  .field {
-    @apply w-full h-9 px-3 rounded-lg text-sm text-slate-100 placeholder:text-slate-500 outline-none transition-colors;
-    background: var(--surface-2);
-    border: 1px solid var(--line-strong);
-  }
-  .field:focus { border-color: #4f76f0; box-shadow: 0 0 0 3px rgba(79, 118, 240, 0.18); }
-}
-
 @layer utilities {
-  /* Legacy surface helpers, now mapped onto the token surfaces (flat, no blur
-     or glow) so older components match the new cards. */
   .glass-panel {
-    background: var(--surface);
-    border: 1px solid var(--line);
+    background: rgba(10, 16, 30, 0.85);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(56, 189, 248, 0.15);
   }
   .glass-card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    transition: border-color 150ms ease;
+    background: rgba(15, 23, 42, 0.75);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.06);
   }
-  .glass-card:hover { border-color: var(--line-strong); }
-
-  .glow-cyan, .glow-rose, .glow-emerald { box-shadow: none; }
-
-  .no-scrollbar::-webkit-scrollbar { display: none; }
-  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
-  .custom-scrollbar { scrollbar-width: thin; scrollbar-color: #2a3346 transparent; }
-  .glass-glow-amber, .glass-glow-cyan { box-shadow: none; }
-  .animate-pulse-slow { animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
-  .scroll-thin { scrollbar-width: thin; scrollbar-color: #2a3346 transparent; }
+  .glass-glow-amber {
+    box-shadow: 0 0 25px -5px rgba(245, 158, 11, 0.15);
+  }
+  .glass-glow-cyan {
+    box-shadow: 0 0 25px -5px rgba(56, 189, 248, 0.15);
+  }
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: rgba(15, 23, 42, 0.6);
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(51, 65, 85, 0.8);
+    border-radius: 9999px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.9);
+  }
 }
 
-/* Scrollbars */
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb {
-  background: #232b3b;
-  border-radius: 8px;
-  border: 2px solid var(--canvas);
+@keyframes pulse-slow {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(1.02); }
 }
-::-webkit-scrollbar-thumb:hover { background: #313b50; }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+.animate-pulse-slow {
+  animation: pulse-slow 3s ease-in-out infinite;
 }

@@ -6,7 +6,7 @@ export default function SegmentRouting({ srPolicy, isRerouted, onToggleReroute }
     <div className="space-y-5 font-mono">
       
       {/* Header */}
-      <div className="glass-panel p-5 rounded-xl border border-slate-800 flex items-center justify-between">
+      <div className="glass-panel p-5 rounded-2xl border border-slate-800 flex items-center justify-between">
         <div>
           <div className="flex items-center space-x-2">
             <Route className="w-5 h-5 text-emerald-400" />
@@ -23,7 +23,7 @@ export default function SegmentRouting({ srPolicy, isRerouted, onToggleReroute }
       </div>
 
       {/* Policy Card */}
-      <div className="glass-panel p-5 rounded-xl border border-slate-800 space-y-4">
+      <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-4">
         
         <div className="flex justify-between items-center border-b border-slate-800 pb-3">
           <div>
@@ -47,7 +47,7 @@ export default function SegmentRouting({ srPolicy, isRerouted, onToggleReroute }
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {(isRerouted ? srPolicy.candidatePathSids : srPolicy.currentPathSids).map((sid, idx) => (
               <div key={idx} className="bg-slate-950 p-3 rounded-xl border border-purple-900/50 text-center">
-                <div className="text-2xs text-slate-500 font-bold">SEGMENT [{idx}]</div>
+                <div className="text-[10px] text-slate-500 font-bold">SEGMENT [{idx}]</div>
                 <div className="text-xs font-bold text-purple-300 mt-1">{sid}</div>
               </div>
             ))}

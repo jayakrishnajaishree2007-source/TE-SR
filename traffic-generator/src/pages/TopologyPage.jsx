@@ -20,16 +20,16 @@ export default function TopologyPage({
     <div className="space-y-6 font-mono text-xs text-slate-100">
       
       {/* Header Bar */}
-      <div className="glass-panel p-5 rounded-xl border border-slate-800 flex flex-wrap items-center justify-between gap-4 shadow-xl">
+      <div className="glass-panel p-5 rounded-2xl border border-slate-800 flex flex-wrap items-center justify-between gap-4 shadow-xl">
         <div className="flex items-center space-x-3">
           <div className="p-2.5 rounded-xl bg-cyan-950/80 border border-cyan-800/50 text-cyan-400">
             <Server className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-100">
+            <h2 className="text-sm font-bold text-slate-100 uppercase tracking-wider">
               Enterprise Network Topology Map (10 routers, 7 hosts)
             </h2>
-            <div className="text-2xs text-slate-400">
+            <div className="text-[10px] text-slate-400">
               Interactive Node & Link Inspection: Click any router or trunk link for telemetry drawer
             </div>
           </div>
@@ -69,7 +69,7 @@ export default function TopologyPage({
       </div>
 
       {/* Selected Route Banner */}
-      <div className="glass-panel p-4 rounded-xl border border-slate-800 flex items-center justify-between">
+      <div className="glass-panel p-4 rounded-2xl border border-slate-800 flex items-center justify-between">
         <div className="flex items-center space-x-2">
           <span className="text-slate-400 font-bold uppercase">Source:</span>
           <span className="text-emerald-400 font-bold text-sm">{source || 'None'}</span>

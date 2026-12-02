@@ -182,9 +182,9 @@ export default function PathEngine() {
     <div className="space-y-6 font-mono text-xs text-slate-100 pb-16">
       
       {/* Top Banner Header */}
-      <div className="glass-panel p-6 rounded-xl border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+      <div className="glass-panel p-6 rounded-3xl border border-slate-800 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2 text-cyan-400 font-bold uppercase text-xs mb-1">
+          <div className="flex items-center space-x-2 text-cyan-400 font-bold uppercase text-[11px] mb-1">
             <Compass className="w-4 h-4" />
             <span>ANY-TO-ANY INGRESS/EGRESS MESH & PROACTIVE AI PATH ASSESSMENT</span>
           </div>
@@ -227,7 +227,7 @@ export default function PathEngine() {
       )}
 
       {/* Section 1: Interactive Any-to-Any Ingress & Egress Endpoint Selector Deck */}
-      <div className="glass-panel p-6 rounded-xl border border-slate-800 space-y-5">
+      <div className="glass-panel p-6 rounded-3xl border border-slate-800 space-y-5">
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center space-x-2">
             <Radio className="w-4 h-4 text-cyan-400" />
@@ -235,16 +235,16 @@ export default function PathEngine() {
               1. Interactive Source & Destination Selector (Any-to-Any Routed Mesh)
             </span>
           </div>
-          <span className="text-2xs text-slate-400 font-sans">
+          <span className="text-[10.5px] text-slate-400 font-sans">
             Select any pair among 10 Containerlab FRR routers
           </span>
         </div>
 
         {/* Quick Pair Pills */}
         <div className="space-y-1.5">
-          <div className="text-2xs text-slate-400 uppercase font-bold flex items-center justify-between">
+          <div className="text-[10px] text-slate-400 uppercase font-bold flex items-center justify-between">
             <span>Quick Ingress ➔ Egress Pairs:</span>
-            <span className="text-amber-400 text-2xs">1-Click Fast Configuration</span>
+            <span className="text-amber-400 text-[9px]">1-Click Fast Configuration</span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
             {QUICK_PAIRS.map(qp => {
@@ -253,7 +253,7 @@ export default function PathEngine() {
                 <button
                   key={`${qp.src}-${qp.dst}`}
                   onClick={() => handleSelectQuickPair(qp.src, qp.dst)}
-                  className={`p-2 rounded-xl text-left border text-2xs transition-all ${
+                  className={`p-2 rounded-xl text-left border text-[10px] transition-all ${
                     isActive
                       ? 'bg-cyan-950 border-cyan-400 text-cyan-300 font-bold shadow-md shadow-cyan-950/40'
                       : 'bg-slate-950/80 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
@@ -263,7 +263,7 @@ export default function PathEngine() {
                     <span>{qp.src} ➔ {qp.dst}</span>
                     {isActive && <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />}
                   </div>
-                  <div className="text-2xs text-slate-500 font-sans truncate mt-0.5">{qp.label}</div>
+                  <div className="text-[8.5px] text-slate-500 font-sans truncate mt-0.5">{qp.label}</div>
                 </button>
               );
             })}
@@ -274,10 +274,10 @@ export default function PathEngine() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
           
           {/* Ingress Router */}
-          <div className="bg-slate-950/80 p-3.5 rounded-xl border border-slate-800 space-y-1.5">
-            <label className="text-2xs text-slate-400 uppercase font-bold flex items-center justify-between">
+          <div className="bg-slate-950/80 p-3.5 rounded-2xl border border-slate-800 space-y-1.5">
+            <label className="text-[10px] text-slate-400 uppercase font-bold flex items-center justify-between">
               <span>Source Router (Ingress)</span>
-              <span className="text-emerald-400 text-2xs">PEER INGRESS</span>
+              <span className="text-emerald-400 text-[9px]">PEER INGRESS</span>
             </label>
             <select
               value={source}
@@ -301,10 +301,10 @@ export default function PathEngine() {
             >
               <ArrowLeftRight className="w-4 h-4" />
             </button>
-            <div className="bg-slate-950/80 p-3.5 rounded-xl border border-slate-800 space-y-1.5 flex-1">
-              <label className="text-2xs text-slate-400 uppercase font-bold flex items-center justify-between">
+            <div className="bg-slate-950/80 p-3.5 rounded-2xl border border-slate-800 space-y-1.5 flex-1">
+              <label className="text-[10px] text-slate-400 uppercase font-bold flex items-center justify-between">
                 <span>Destination (Egress)</span>
-                <span className="text-cyan-400 text-2xs">PEER EGRESS</span>
+                <span className="text-cyan-400 text-[9px]">PEER EGRESS</span>
               </label>
               <select
                 value={destination}
@@ -321,8 +321,8 @@ export default function PathEngine() {
           </div>
 
           {/* Target Assessment Load */}
-          <div className="bg-slate-950/80 p-3.5 rounded-xl border border-slate-800 space-y-1.5">
-            <div className="flex items-center justify-between text-2xs text-slate-400 uppercase font-bold">
+          <div className="bg-slate-950/80 p-3.5 rounded-2xl border border-slate-800 space-y-1.5">
+            <div className="flex items-center justify-between text-[10px] text-slate-400 uppercase font-bold">
               <span>Traffic Load to Assess</span>
               <span className="text-amber-400 font-mono">{targetRateMbps} Mbps</span>
             </div>
@@ -337,7 +337,7 @@ export default function PathEngine() {
                 className="w-full accent-cyan-400"
               />
             </div>
-            <div className="flex justify-between text-2xs text-slate-500 font-sans">
+            <div className="flex justify-between text-[9px] text-slate-500 font-sans">
               <button type="button" onClick={() => setTargetRateMbps(150)} className="hover:text-cyan-400">150M</button>
               <button type="button" onClick={() => setTargetRateMbps(350)} className="hover:text-cyan-400">350M</button>
               <button type="button" onClick={() => setTargetRateMbps(650)} className="hover:text-amber-400">650M</button>
@@ -346,10 +346,10 @@ export default function PathEngine() {
           </div>
 
           {/* Traffic Optimization Intent */}
-          <div className="bg-slate-950/80 p-3.5 rounded-xl border border-slate-800 space-y-1.5">
-            <label className="text-2xs text-slate-400 uppercase font-bold flex items-center justify-between">
+          <div className="bg-slate-950/80 p-3.5 rounded-2xl border border-slate-800 space-y-1.5">
+            <label className="text-[10px] text-slate-400 uppercase font-bold flex items-center justify-between">
               <span>Routing Objective</span>
-              <span className="text-cyan-400 text-2xs">INTENT</span>
+              <span className="text-cyan-400 text-[9px]">INTENT</span>
             </label>
             <select
               value={intent}
@@ -366,7 +366,7 @@ export default function PathEngine() {
 
         {/* Manual Re-Assess Trigger Bar */}
         <div className="flex items-center justify-between pt-1">
-          <div className="text-2xs text-slate-400 font-sans flex items-center gap-2">
+          <div className="text-[10px] text-slate-400 font-sans flex items-center gap-2">
             <Cpu className="w-3.5 h-3.5 text-cyan-400" />
             <span>AI model assesses telemetry features for all candidate paths between {source} and {destination}.</span>
           </div>
@@ -383,10 +383,10 @@ export default function PathEngine() {
 
       {/* Section 2: Proactive AI Congestion Assessment for Selected Path */}
       {currentPathObj && (
-        <div className={`p-6 rounded-xl border transition-all ${badgeStyle.border} shadow-2xl space-y-5`}>
+        <div className={`p-6 rounded-3xl border transition-all ${badgeStyle.border} shadow-2xl space-y-5`}>
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
             <div>
-              <div className="text-2xs text-slate-400 uppercase font-bold flex items-center gap-2 mb-1">
+              <div className="text-[10px] text-slate-400 uppercase font-bold flex items-center gap-2 mb-1">
                 <Compass className="w-3.5 h-3.5 text-cyan-400" />
                 <span>AI Congestion Assessment: Candidate Path #{currentPathObj.candidate_index || 1}</span>
               </div>
@@ -397,19 +397,19 @@ export default function PathEngine() {
 
             {/* Prominent Congestion Level Badge */}
             <div className="flex items-center gap-3">
-              <div className={`px-4 py-2 rounded-xl border font-bold text-sm tracking-wider flex items-center gap-2.5 ${badgeStyle.badge}`}>
+              <div className={`px-4 py-2 rounded-2xl border font-bold text-sm tracking-wider flex items-center gap-2.5 ${badgeStyle.badge}`}>
                 <span className={`w-2.5 h-2.5 rounded-full ${badgeStyle.dot}`}></span>
                 <span>AI PREDICTED CONGESTION: {currentCondition}</span>
               </div>
-              <div className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 font-bold text-xs">
+              <div className="px-3 py-2 rounded-2xl bg-slate-900 border border-slate-800 text-slate-300 font-bold text-xs">
                 {confidencePct}% Confidence
               </div>
             </div>
           </div>
 
           {/* AI Probability Distribution Bar */}
-          <div className="space-y-1.5 bg-slate-950/70 p-4 rounded-xl border border-slate-800/80">
-            <div className="flex justify-between items-center text-2xs text-slate-400 font-bold uppercase">
+          <div className="space-y-1.5 bg-slate-950/70 p-4 rounded-2xl border border-slate-800/80">
+            <div className="flex justify-between items-center text-[10px] text-slate-400 font-bold uppercase">
               <span>Dynamic Soft-Gated Ensemble Probability Distribution (θ = 0.85):</span>
               <span className="text-cyan-400">Class Probability Breakdown</span>
             </div>
@@ -430,7 +430,7 @@ export default function PathEngine() {
                 title={`HIGH: ${((probs.HIGH || 0) * 100).toFixed(1)}%`}
               />
             </div>
-            <div className="flex justify-between text-2xs font-mono pt-1">
+            <div className="flex justify-between text-[10px] font-mono pt-1">
               <span className="text-emerald-400 font-bold">LOW: {((probs.LOW || 0) * 100).toFixed(1)}%</span>
               <span className="text-amber-400 font-bold">MEDIUM: {((probs.MEDIUM || 0) * 100).toFixed(1)}%</span>
               <span className="text-rose-400 font-bold">HIGH: {((probs.HIGH || 0) * 100).toFixed(1)}%</span>
@@ -441,47 +441,47 @@ export default function PathEngine() {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 font-mono">
             
             <div className="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
-              <div className="text-slate-500 text-2xs uppercase">Hop Count</div>
+              <div className="text-slate-500 text-[9px] uppercase">Hop Count</div>
               <div className="text-slate-100 font-bold text-sm mt-0.5">{currentPathObj.hops} Hops</div>
-              <div className="text-2xs text-slate-400 font-sans mt-0.5">{currentPathObj.path.length} Routers</div>
+              <div className="text-[9px] text-slate-400 font-sans mt-0.5">{currentPathObj.path.length} Routers</div>
             </div>
 
             <div className="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
-              <div className="text-slate-500 text-2xs uppercase">Bottleneck Link</div>
+              <div className="text-slate-500 text-[9px] uppercase">Bottleneck Link</div>
               <div className="text-amber-300 font-bold text-sm mt-0.5 truncate">{currentPathObj.bottleneck_link || 'Direct Link'}</div>
-              <div className="text-2xs text-slate-400 font-sans mt-0.5">Critical Segment</div>
+              <div className="text-[9px] text-slate-400 font-sans mt-0.5">Critical Segment</div>
             </div>
 
             <div className="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
-              <div className="text-slate-500 text-2xs uppercase">Path Latency</div>
+              <div className="text-slate-500 text-[9px] uppercase">Path Latency</div>
               <div className="text-cyan-300 font-bold text-sm mt-0.5">{currentPathObj.latency_ms} ms</div>
-              <div className="text-2xs text-slate-400 font-sans mt-0.5">RTT: ~{(currentPathObj.latency_ms * 2.05).toFixed(1)} ms</div>
+              <div className="text-[9px] text-slate-400 font-sans mt-0.5">RTT: ~{(currentPathObj.latency_ms * 2.05).toFixed(1)} ms</div>
             </div>
 
             <div className="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
-              <div className="text-slate-500 text-2xs uppercase">Link Utilization</div>
+              <div className="text-slate-500 text-[9px] uppercase">Link Utilization</div>
               <div className="text-slate-100 font-bold text-sm mt-0.5">{currentPathObj.utilization_pct}%</div>
-              <div className="text-2xs text-slate-400 font-sans mt-0.5">Capacity: 1000 Mbps</div>
+              <div className="text-[9px] text-slate-400 font-sans mt-0.5">Capacity: 1000 Mbps</div>
             </div>
 
             <div className="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
-              <div className="text-slate-500 text-2xs uppercase">Queue Delay</div>
+              <div className="text-slate-500 text-[9px] uppercase">Queue Delay</div>
               <div className="text-slate-100 font-bold text-sm mt-0.5">{currentPathObj.queue_delay_ms || 0.5} ms</div>
-              <div className="text-2xs text-slate-400 font-sans mt-0.5">{currentPathObj.queue_length_packets || 5} pkts</div>
+              <div className="text-[9px] text-slate-400 font-sans mt-0.5">{currentPathObj.queue_length_packets || 5} pkts</div>
             </div>
 
             <div className="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
-              <div className="text-slate-500 text-2xs uppercase">Packet Loss Risk</div>
+              <div className="text-slate-500 text-[9px] uppercase">Packet Loss Risk</div>
               <div className={`font-bold text-sm mt-0.5 ${currentPathObj.packet_loss_pct > 0.1 ? 'text-rose-400' : 'text-emerald-400'}`}>
                 {currentPathObj.packet_loss_pct || 0}%
               </div>
-              <div className="text-2xs text-slate-400 font-sans mt-0.5">Drop Ratio</div>
+              <div className="text-[9px] text-slate-400 font-sans mt-0.5">Drop Ratio</div>
             </div>
 
           </div>
 
           {/* AI Recommendation Message & Steering Action */}
-          <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-lg bg-surface-2 border border-line">
+          <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl bg-slate-950/90 border border-slate-800">
             <div className="flex items-start space-x-3 max-w-2xl">
               <ShieldCheck className={`w-5 h-5 shrink-0 mt-0.5 ${currentCondition === 'HIGH' ? 'text-rose-400' : currentCondition === 'MEDIUM' ? 'text-amber-400' : 'text-emerald-400'}`} />
               <div>
@@ -507,7 +507,7 @@ export default function PathEngine() {
           </div>
 
           {/* Segment Routing SIDs info */}
-          <div className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+          <div className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono">
             <div className="flex items-center gap-2 text-slate-400">
               <Route className="w-4 h-4 text-cyan-400" />
               <span>Segment List (Node SIDs):</span>
@@ -524,7 +524,7 @@ export default function PathEngine() {
       )}
 
       {/* Section 3: Discovered Candidate Paths Comparison Table */}
-      <div className="glass-panel p-6 rounded-xl border border-slate-800 space-y-4">
+      <div className="glass-panel p-6 rounded-3xl border border-slate-800 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div>
             <h3 className="text-sm font-bold text-slate-100 flex items-center space-x-2">
@@ -540,9 +540,9 @@ export default function PathEngine() {
           </span>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-slate-800">
+        <div className="overflow-x-auto rounded-2xl border border-slate-800">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-900/90 text-slate-400 text-2xs uppercase font-bold tracking-wider">
+            <thead className="bg-slate-900/90 text-slate-400 text-[10px] uppercase font-bold tracking-wider">
               <tr>
                 <th className="py-3 px-4">Candidate Path</th>
                 <th className="py-3 px-4">AI Congestion State</th>
@@ -577,7 +577,7 @@ export default function PathEngine() {
                       <span>{pathStr}</span>
                     </td>
                     <td className="py-3 px-4">
-                      <span className={`px-2.5 py-0.5 rounded text-2xs font-mono font-bold border ${condBadge.badge}`}>
+                      <span className={`px-2.5 py-0.5 rounded text-[10px] font-mono font-bold border ${condBadge.badge}`}>
                         {c.predicted_congestion}
                       </span>
                     </td>
@@ -594,7 +594,7 @@ export default function PathEngine() {
                       <button
                         onClick={() => handleApplySRPolicy(c.path)}
                         disabled={triggering}
-                        className={`px-3 py-1.5 rounded-lg text-2xs font-mono font-bold transition-all flex items-center gap-1.5 mx-auto border ${
+                        className={`px-3 py-1.5 rounded-lg text-[10.5px] font-mono font-bold transition-all flex items-center gap-1.5 mx-auto border ${
                           isSelected
                             ? 'bg-cyan-600 text-slate-950 border-cyan-400 font-extrabold shadow-cyan-950/50'
                             : 'bg-slate-800 hover:bg-slate-700 text-cyan-300 border-slate-700'
@@ -613,8 +613,8 @@ export default function PathEngine() {
       </div>
 
       {/* Section 4: 7-Step Autonomous Segment Routing Pipeline Stepper */}
-      <div className="glass-panel p-5 rounded-xl border border-slate-800 space-y-3">
-        <div className="text-2xs text-slate-400 font-bold uppercase tracking-wider flex items-center gap-2 border-b border-slate-800 pb-2">
+      <div className="glass-panel p-5 rounded-3xl border border-slate-800 space-y-3">
+        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center gap-2 border-b border-slate-800 pb-2">
           <Cpu className="w-3.5 h-3.5 text-cyan-400" />
           <span>7-Step Autonomous Segment Routing & Telemetry Pipeline</span>
         </div>
@@ -629,9 +629,9 @@ export default function PathEngine() {
             { label: 'Forwarding Verified', desc: 'FIB Route Confirmed', active: true }
           ].map((st, idx) => (
             <div key={idx} className="p-3 rounded-xl border bg-slate-950/90 border-cyan-700/50 text-cyan-300 flex flex-col justify-between">
-              <div className="text-2xs font-bold text-slate-500 uppercase">Step {idx + 1}</div>
+              <div className="text-[9px] font-bold text-slate-500 uppercase">Step {idx + 1}</div>
               <div className="text-xs font-bold text-slate-100 my-1 font-mono">{st.label}</div>
-              <div className="text-2xs font-sans text-slate-400 truncate">{st.desc}</div>
+              <div className="text-[9.5px] font-sans text-slate-400 truncate">{st.desc}</div>
             </div>
           ))}
         </div>

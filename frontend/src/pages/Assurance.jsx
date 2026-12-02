@@ -14,9 +14,9 @@ export default function Assurance() {
     <div className="space-y-6 font-mono text-xs text-slate-100">
       
       {/* Header */}
-      <div className="glass-panel p-6 rounded-xl border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+      <div className="glass-panel p-6 rounded-2xl border border-slate-800 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2 text-cyan-400 font-bold uppercase text-xs mb-1">
+          <div className="flex items-center space-x-2 text-cyan-400 font-bold uppercase text-[11px] mb-1">
             <HeartPulse className="w-4 h-4" />
             <span>CLOSED-LOOP NETWORK ASSURANCE</span>
           </div>
@@ -39,7 +39,7 @@ export default function Assurance() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         
         {/* Current Health */}
-        <div className="glass-panel p-6 rounded-xl border border-slate-800 space-y-3">
+        <div className="glass-panel p-6 rounded-2xl border border-slate-800 space-y-3">
           <div className="flex items-center justify-between text-slate-400">
             <span className="font-bold">CURRENT NETWORK HEALTH</span>
             <CheckCircle className="w-5 h-5 text-emerald-400" />
@@ -51,7 +51,7 @@ export default function Assurance() {
         </div>
 
         {/* Forecasted Health */}
-        <div className={`glass-panel p-6 rounded-xl border space-y-3 ${
+        <div className={`glass-panel p-6 rounded-2xl border space-y-3 ${
           isWarning ? 'border-amber-500/50 bg-amber-950/10' : 'border-slate-800'
         }`}>
           <div className="flex items-center justify-between text-slate-400">

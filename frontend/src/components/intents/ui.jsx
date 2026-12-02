@@ -37,7 +37,7 @@ export const PRIORITY_META = {
 
 export function Pill({ className, children, title }) {
   return (
-    <span title={title} className={cx('inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-2xs font-semibold tracking-wide whitespace-nowrap', className)}>
+    <span title={title} className={cx('inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-semibold tracking-wide whitespace-nowrap', className)}>
       {children}
     </span>
   );
@@ -73,17 +73,17 @@ export function CheckIcon({ passed }) {
 
 export function Panel({ title, icon: Icon, actions, children, className }) {
   return (
-    <section className={cx('card overflow-hidden', className)}>
+    <section className={cx('rounded-2xl bg-slate-900/60 border border-slate-800 overflow-hidden', className)}>
       {(title || actions) && (
-        <header className="card-header">
-          <h2 className="card-title">
-            {Icon && <Icon className="w-4 h-4 text-slate-400" strokeWidth={1.75} />}
+        <header className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-800 bg-slate-950/40">
+          <h2 className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-2 font-['Outfit',sans-serif]">
+            {Icon && <Icon className="w-4 h-4 text-indigo-400" />}
             {title}
           </h2>
           {actions}
         </header>
       )}
-      <div className="p-5">{children}</div>
+      <div className="p-4">{children}</div>
     </section>
   );
 }
@@ -100,7 +100,7 @@ export function Spinner({ label }) {
 export function ErrorNote({ error, onRetry }) {
   if (!error) return null;
   return (
-    <div className="flex items-start gap-2.5 px-4 py-3 rounded-lg bg-rose-500/[0.07] border border-rose-500/30 text-sm text-rose-200">
+    <div className="flex items-start gap-2 p-3 rounded-xl bg-rose-950/40 border border-rose-800/50 text-xs text-rose-200">
       <AlertOctagon className="w-4 h-4 flex-shrink-0 mt-0.5 text-rose-400" />
       <span className="flex-1">{error}</span>
       {onRetry && (
@@ -123,21 +123,21 @@ export function EmptyState({ icon: Icon, title, children }) {
 export function Field({ label, children, hint }) {
   return (
     <div className="space-y-0.5">
-      <dt className="text-2xs uppercase tracking-wider text-slate-500 font-semibold">{label}</dt>
+      <dt className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">{label}</dt>
       <dd className="text-xs text-slate-200 font-mono">{children ?? <span className="text-slate-600">—</span>}</dd>
-      {hint && <p className="text-2xs text-slate-500">{hint}</p>}
+      {hint && <p className="text-[10px] text-slate-500">{hint}</p>}
     </div>
   );
 }
 
 export const btn = {
-  primary: 'btn-primary disabled:bg-slate-800 disabled:text-slate-500',
-  secondary: 'btn-secondary',
-  ghost: 'btn-ghost h-7 px-2',
-  danger: 'btn bg-rose-600/90 hover:bg-rose-500 text-white',
+  primary: 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-semibold transition',
+  secondary: 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 disabled:opacity-50 border border-slate-700 text-slate-200 text-xs font-semibold transition',
+  ghost: 'inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-slate-100 text-xs transition disabled:opacity-40',
+  danger: 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-semibold transition disabled:opacity-50',
 };
 
-export const inputCls = 'field h-auto py-2';
+export const inputCls = 'w-full bg-slate-950/70 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition';
 
 export function formatTime(iso) {
   if (!iso) return '—';

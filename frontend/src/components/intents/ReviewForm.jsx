@@ -66,10 +66,10 @@ export default function ReviewForm({ intent, catalog, onSaved, onCancel }) {
     }
   };
 
-  const label = 'text-2xs uppercase tracking-wider text-slate-400 font-semibold block mb-1';
+  const label = 'text-[10px] uppercase tracking-wider text-slate-400 font-semibold block mb-1';
   return (
     <form onSubmit={save} className="space-y-4">
-      <p className="text-xs text-slate-400 flex items-center gap-1.5"><UserCheck className="w-3.5 h-3.5 text-amber-400" />
+      <p className="text-[11px] text-slate-400 flex items-center gap-1.5"><UserCheck className="w-3.5 h-3.5 text-amber-400" />
         Corrections are layered on the parsed result and re-validated. The original text is kept.</p>
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -119,7 +119,7 @@ export default function ReviewForm({ intent, catalog, onSaved, onCancel }) {
         <span className={label}>Objectives (first selected is primary)</span>
         <div className="flex flex-wrap gap-1.5">
           {(catalog?.objectives || []).map(o => (
-            <label key={o.id} className={`text-xs px-2 py-1 rounded-lg border cursor-pointer ${form.objectives.includes(o.id) ? 'border-indigo-500/60 bg-indigo-500/15 text-indigo-100' : 'border-slate-700 text-slate-400'}`}>
+            <label key={o.id} className={`text-[11px] px-2 py-1 rounded-lg border cursor-pointer ${form.objectives.includes(o.id) ? 'border-indigo-500/60 bg-indigo-500/15 text-indigo-100' : 'border-slate-700 text-slate-400'}`}>
               <input type="checkbox" className="hidden" checked={form.objectives.includes(o.id)} onChange={() => toggleObjective(o.id)} />
               {o.label}
             </label>
@@ -131,7 +131,7 @@ export default function ReviewForm({ intent, catalog, onSaved, onCancel }) {
         <span className={label}>Constraints (leave blank to remove)</span>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
           {Object.entries(CONSTRAINT_LABELS).map(([k, m]) => (
-            <label key={k} className="text-xs text-slate-400">
+            <label key={k} className="text-[11px] text-slate-400">
               {m.label} ({m.op} {m.unit})
               <input type="number" step="any" min="0" value={form.constraints[k]}
                      onChange={(e) => setForm(f => ({ ...f, constraints: { ...f.constraints, [k]: e.target.value } }))}
@@ -145,7 +145,7 @@ export default function ReviewForm({ intent, catalog, onSaved, onCancel }) {
         <div><span className={label}>Reviewer</span><input value={reviewer} onChange={(e) => setReviewer(e.target.value)} maxLength={80} className={inputCls} /></div>
         <div><span className={label}>Notes</span><input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} className={inputCls} /></div>
       </div>
-      <label className="flex items-center gap-2 text-xs text-slate-300">
+      <label className="flex items-center gap-2 text-[11px] text-slate-300">
         <input type="checkbox" checked={approve} onChange={(e) => setApprove(e.target.checked)} />
         Approve: I have checked the remaining warnings (only applies if the intent is valid after corrections)
       </label>

@@ -94,24 +94,24 @@ export default function IntentComposer({ onSubmitted }) {
               Submit
             </button>
           </div>
-          <div className="flex items-center justify-between text-2xs text-slate-500">
+          <div className="flex items-center justify-between text-[10px] text-slate-500">
             <span>Ctrl/⌘ + Enter to submit · {text.length}/4000</span>
             {preview && <span>{preview.request_count} request(s) detected</span>}
           </div>
           <ErrorNote error={submitError} />
           {lastResult && !submitError && (
-            <div className="text-xs p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-800/50 text-emerald-200">
+            <div className="text-[11px] p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-800/50 text-emerald-200">
               Saved {lastResult.request_count} intent(s) with a policy each:{' '}
               {lastResult.intents.map(i => `${i.name} (${i.status.replace('_', ' ').toLowerCase()})`).join('; ')}.
             </div>
           )}
         </form>
         <div className="mt-4">
-          <p className="text-2xs uppercase tracking-wider text-slate-500 font-semibold mb-1.5 flex items-center gap-1"><Wand2 className="w-3 h-3" />Examples</p>
+          <p className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold mb-1.5 flex items-center gap-1"><Wand2 className="w-3 h-3" />Examples</p>
           <div className="flex flex-col gap-1.5">
             {EXAMPLES.map((ex) => (
               <button key={ex} type="button" onClick={() => setText(ex)}
-                      className="text-left text-xs text-slate-300 p-2 rounded-lg bg-surface-2 border border-line hover:border-indigo-500/40 hover:bg-indigo-950/20 transition line-clamp-2">
+                      className="text-left text-[11px] text-slate-300 p-2 rounded-lg bg-slate-950/50 border border-slate-800 hover:border-indigo-500/40 hover:bg-indigo-950/20 transition line-clamp-2">
                 {ex}
               </button>
             ))}
@@ -120,7 +120,7 @@ export default function IntentComposer({ onSubmitted }) {
       </Panel>
 
       <Panel title="Parsing preview" icon={Eye} className="xl:col-span-7"
-             actions={previewing ? <Spinner label="Parsing…" /> : <span className="text-2xs text-slate-500">not saved until you submit</span>}>
+             actions={previewing ? <Spinner label="Parsing…" /> : <span className="text-[10px] text-slate-500">not saved until you submit</span>}>
         <ErrorNote error={previewError} />
         {!preview && !previewError && (
           <EmptyState icon={Eye} title="Start typing an intent">

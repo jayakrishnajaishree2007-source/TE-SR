@@ -3,7 +3,6 @@ import { Workflow, RefreshCw, Sparkles, ArrowRight, Server } from 'lucide-react'
 import { intentApi, API_BASE } from '../services/intentApi';
 import WorkflowView from '../components/intents/WorkflowView';
 import { ErrorNote, Spinner, btn, cx } from '../components/intents/ui';
-import { PageHeader } from '../components/ui';
 
 // The pipeline every intent goes through, in the order the backend runs it.
 const PIPELINE = [
@@ -72,33 +71,42 @@ export default function IntentWorkflow({ onOpenIntents }) {
   };
 
   return (
-    <div className="space-y-5 pb-12">
-      <PageHeader
-        eyebrow="Closed-loop intent pipeline"
-        badges={<span className="text-xs text-slate-500 font-mono flex items-center gap-1.5"><Server className="w-3.5 h-3.5" />{API_BASE}</span>}
-        title="Intent workflow"
-        description="Follow one intent through every stage, with live data from the backend. Click a stage to see its details."
-        actions={
-          <>
-            {sorted.length > 0 && (
-              <select value={current?.id || ''} onChange={(e) => select(e.target.value)}
-                className="field h-8 text-xs w-auto max-w-[340px]"
-                aria-label="Intent to show">
-                {sorted.map(i => (
-                  <option key={i.id} value={i.id}>[{i.status}] {i.name || i.text}</option>
-                ))}
-              </select>
-            )}
-            <button className={btn.secondary} disabled={!!demo} onClick={runDemo}>
-              <Sparkles className="w-3.5 h-3.5" />{demo || 'Run demo intent'}
-            </button>
-            <button className={btn.secondary} onClick={load}><RefreshCw className="w-3.5 h-3.5" />Refresh</button>
-          </>
-        }
-      />
+    <div className="space-y-5 max-w-7xl mx-auto font-sans pb-12">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-800/80 pb-5">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">
+              CLOSED-LOOP INTENT PIPELINE
+            </span>
+            <span className="text-[10px] text-slate-500 font-mono flex items-center gap-1"><Server className="w-3 h-3" />{API_BASE}</span>
+          </div>
+          <h1 className="text-2xl font-bold text-slate-100 font-['Outfit',sans-serif] tracking-tight flex items-center gap-2">
+            <Workflow className="w-6 h-6 text-cyan-400" />
+            Intent Workflow
+          </h1>
+          <p className="text-slate-400 text-xs mt-0.5 max-w-3xl">
+            Follow one intent through every stage, with live data from the backend. Click a stage to see its details.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          {sorted.length > 0 && (
+            <select value={current?.id || ''} onChange={(e) => select(e.target.value)}
+              className="bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 px-2 py-1.5 max-w-[340px]"
+              aria-label="Intent to show">
+              {sorted.map(i => (
+                <option key={i.id} value={i.id}>[{i.status}] {i.name || i.text}</option>
+              ))}
+            </select>
+          )}
+          <button className={btn.secondary} disabled={!!demo} onClick={runDemo}>
+            <Sparkles className="w-3.5 h-3.5" />{demo || 'Run demo intent'}
+          </button>
+          <button className={btn.secondary} onClick={load}><RefreshCw className="w-3.5 h-3.5" />Refresh</button>
+        </div>
+      </div>
 
       {/* The pipeline at a glance */}
-      <div className="flex flex-wrap items-center gap-1.5 text-2xs font-mono">
+      <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-mono">
         {PIPELINE.map((s, i) => (
           <React.Fragment key={s}>
             {i > 0 && <ArrowRight className="w-3 h-3 text-slate-600" />}
@@ -113,7 +121,7 @@ export default function IntentWorkflow({ onOpenIntents }) {
       {intents === null && !error && <Spinner label="Loading intents…" />}
 
       {intents !== null && !current && (
-        <div className="rounded-xl border border-dashed border-slate-700 bg-slate-950/60 p-10 text-center space-y-3">
+        <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-950/60 p-10 text-center space-y-3">
           <Workflow className="w-8 h-8 text-slate-500 mx-auto" />
           <div className="text-slate-200 font-semibold">No intents yet</div>
           <p className="text-xs text-slate-400 max-w-md mx-auto">

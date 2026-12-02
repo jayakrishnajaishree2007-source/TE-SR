@@ -120,24 +120,24 @@ export default function NetworkTopology() {
   };
 
   return (
-    <div className="glass-panel p-6 rounded-xl border border-slate-800 space-y-4 font-mono text-xs text-slate-100 shadow-2xl relative">
+    <div className="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4 font-mono text-xs text-slate-100 shadow-2xl relative">
       
       {/* Topology Header */}
       <div className="flex flex-wrap items-center justify-between border-b border-slate-800 pb-3 gap-3">
         <div className="flex items-center space-x-3">
-          <div className="p-2 rounded-lg bg-surface-2 border border-line">
+          <div className="p-2 rounded-xl bg-slate-950 border border-slate-800">
             <Server className="w-5 h-5 text-cyan-400" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+            <h2 className="text-sm font-bold text-slate-100 uppercase tracking-wider flex items-center gap-2">
               <span>Enterprise Network Topology · 10 routers · 7 hosts (live IS-IS)</span>
               {isLive && (
-                <span className="px-2 py-0.5 rounded text-2xs font-bold bg-emerald-950 text-emerald-300 border border-emerald-700 animate-pulse">
+                <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-700 animate-pulse">
                   FLOW ACTIVE
                 </span>
               )}
             </h2>
-            <div className="text-2xs text-slate-400">
+            <div className="text-[10px] text-slate-400">
               Flow: <strong className="text-emerald-400">{activeSrc}</strong> → <strong className="text-purple-400">{activeDst}</strong> | Primary: <span className="text-cyan-300">{activePathNodes.join(' → ')}</span>
             </div>
           </div>
@@ -164,7 +164,7 @@ export default function NetworkTopology() {
               </span>
             </div>
           ) : (
-            <div className="flex items-center space-x-2 bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800 text-slate-400 text-2xs">
+            <div className="flex items-center space-x-2 bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800 text-slate-400 text-[10.5px]">
               <span className="w-2 h-2 rounded-full bg-slate-500" />
               <span>STANDBY • Configured: <strong className="text-cyan-300">{activeSrc} → {activeDst}</strong></span>
             </div>
@@ -176,13 +176,13 @@ export default function NetworkTopology() {
         <div className="p-3 bg-indigo-950/40 rounded-xl border border-indigo-500/40 text-indigo-100 text-xs space-y-1">
           {intentDeps.map(d => (
             <div key={d.intent_id} className="flex flex-wrap items-center gap-2">
-              <span className="px-2 py-0.5 rounded text-2xs font-bold bg-indigo-900/80 border border-indigo-500">INTENT POLICY</span>
+              <span className="px-2 py-0.5 rounded text-[9.5px] font-bold bg-indigo-900/80 border border-indigo-500">INTENT POLICY</span>
               <strong>{d.path.join(' → ')}</strong>
               <span className="text-indigo-300">{d.src.join(', ')} → {d.dst.join(', ')} · table {d.table}</span>
-              <span className={`px-2 py-0.5 rounded text-2xs font-bold border ${d.status === 'SATISFIED' ? 'text-emerald-300 border-emerald-600' : d.status === 'AT_RISK' ? 'text-amber-300 border-amber-600' : d.status === 'VIOLATED' ? 'text-rose-300 border-rose-600' : 'text-slate-300 border-slate-600'}`}>
+              <span className={`px-2 py-0.5 rounded text-[9.5px] font-bold border ${d.status === 'SATISFIED' ? 'text-emerald-300 border-emerald-600' : d.status === 'AT_RISK' ? 'text-amber-300 border-amber-600' : d.status === 'VIOLATED' ? 'text-rose-300 border-rose-600' : 'text-slate-300 border-slate-600'}`}>
                 {d.status || 'ASSURING'}
               </span>
-              <span className="text-2xs text-slate-400">policy routing (SR labels computed, MPLS dataplane unavailable)</span>
+              <span className="text-[10px] text-slate-400">policy routing (SR labels computed, MPLS dataplane unavailable)</span>
             </div>
           ))}
         </div>
@@ -197,7 +197,7 @@ export default function NetworkTopology() {
               <strong>⚡ Early Warning Active ({prediction} Congestion Forecast):</strong> Proactive Alternate Detour: <strong className="text-purple-300">{alternatePathNodes.join(' → ')}</strong>
             </span>
           </div>
-          <span className="px-2 py-0.5 bg-purple-900/80 rounded text-2xs font-bold border border-purple-500">
+          <span className="px-2 py-0.5 bg-purple-900/80 rounded text-[9.5px] font-bold border border-purple-500">
             SR-TE PREPARED
           </span>
         </div>

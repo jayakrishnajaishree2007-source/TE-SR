@@ -23,7 +23,6 @@ import {
   Flame,
   Check
 } from 'lucide-react';
-import { PageHeader, Badge, HeaderStat, HeaderStats, Segmented } from '../components/ui';
 
 const API_BASE = "http://localhost:8000";
 
@@ -247,34 +246,73 @@ export default function AIPrediction() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto font-sans pb-16">
       
-      <PageHeader
-        eyebrow="Real-time inference"
-        badges={<Badge tone={inputMode === 'live' ? 'success' : 'warning'} dot pulse>{inputMode === 'live' ? 'Live network' : 'Stress simulator'}</Badge>}
-        title="AI congestion prediction"
-        description="Turns 20 telemetry dimensions into a predicted congestion state that drives proactive SR-TE path diversion."
-        actions={
-          <>
-            <Segmented
-              value={inputMode}
-              onChange={setInputMode}
-              options={[
-                { id: 'live', label: 'Live telemetry', icon: Radio },
-                { id: 'simulation', label: 'Stress simulator', icon: Sliders },
-              ]}
-            />
-            <HeaderStats><HeaderStat label="Inference" value={`${inferenceLatency.toFixed(2)} ms`} tone="success" /></HeaderStats>
-          </>
-        }
-      />
+      {/* HEADER HERO */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
+        <div>
+          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+            <span className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+              REAL-TIME INFERENCE ENGINE
+            </span>
+            <span className="flex items-center gap-1.5 text-[11px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+              {inputMode === 'live' ? 'Connected to Live ISIS/SR Network' : 'Interactive Stress Simulator'}
+            </span>
+            <span className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/20">
+              👑 Champion: XGBoost + MLP Hybrid
+            </span>
+          </div>
+          <h1 className="text-3xl font-bold text-slate-100 font-['Outfit',sans-serif] tracking-tight">
+            AI Congestion Prediction &amp; Proactive Routing
+          </h1>
+          <p className="text-slate-400 text-xs mt-1 max-w-3xl">
+            Real-time inference pipeline translating 20 telemetry dimensions into predictive bottleneck states for automated Segment Routing (SR-TE) path diversion.
+          </p>
+        </div>
+
+        {/* CONTROLS: LIVE VS SIMULATION */}
+        <div className="flex items-center gap-3">
+          <div className="bg-slate-900/90 border border-slate-800 p-1 rounded-xl flex items-center shadow-lg">
+            <button
+              onClick={() => setInputMode('live')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                inputMode === 'live'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Radio className="w-3.5 h-3.5" />
+              Live Telemetry
+            </button>
+            <button
+              onClick={() => setInputMode('simulation')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                inputMode === 'simulation'
+                  ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Sliders className="w-3.5 h-3.5" />
+              Stress Simulator
+            </button>
+          </div>
+
+          <div className="text-right hidden sm:block pl-3 border-l border-slate-800">
+            <span className="text-[10px] text-slate-400 block font-mono">Inference Latency</span>
+            <span className="text-base font-black text-emerald-400 font-mono">
+              {inferenceLatency.toFixed(2)} ms
+            </span>
+          </div>
+        </div>
+      </div>
 
       {/* MODEL SELECTOR TAB BAR */}
-      <div className="bg-slate-900/80 p-2 rounded-xl border border-slate-800 shadow-xl">
+      <div className="bg-slate-900/80 p-2 rounded-2xl border border-slate-800 shadow-xl backdrop-blur-md">
         <div className="flex items-center justify-between px-2 pb-2 border-b border-slate-800/80 mb-2">
           <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
             <Cpu className="w-3.5 h-3.5 text-indigo-400" />
             Active Prediction Engine
           </span>
-          <span className="text-xs text-slate-500 font-mono">
+          <span className="text-[11px] text-slate-500 font-mono">
             Click any model to switch active inference
           </span>
         </div>
@@ -293,14 +331,18 @@ export default function AIPrediction() {
                     : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700 hover:bg-slate-900/40 text-slate-400'
                 }`}
               >
+                {m.isChampion && (
+                  <span className="absolute top-1 right-1.5 text-[9px] font-black text-emerald-400 font-mono">
+                    CHAMPION
+                  </span>
+                )}
                 <div className="flex items-center gap-2 mb-1">
                   <Icon className={`w-4 h-4 ${isSelected ? 'text-indigo-400' : 'text-slate-500'}`} />
                   <span className={`text-xs font-bold truncate ${isSelected ? 'text-white' : 'text-slate-300'}`}>
                     {m.name}
                   </span>
-                  {m.isChampion && <span className="badge-success ml-auto h-[18px] px-1.5 shrink-0">Best</span>}
                 </div>
-                <div className="text-2xs font-mono text-slate-400 truncate">
+                <div className="text-[10px] font-mono text-slate-400 truncate">
                   {m.tag}
                 </div>
               </button>
@@ -311,13 +353,13 @@ export default function AIPrediction() {
 
       {/* PROACTIVE WARNING BANNER */}
       {isProactive && (
-        <div className="p-4 rounded-xl bg-gradient-to-r from-amber-950/80 via-slate-900 to-slate-900 border border-amber-500/40 shadow-xl flex items-center justify-between gap-4 animate-in fade-in">
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-950/80 via-slate-900 to-slate-900 border border-amber-500/40 shadow-xl flex items-center justify-between gap-4 animate-in fade-in">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30">
               <AlertTriangle className="w-5 h-5 animate-pulse" />
             </div>
             <div>
-              <span className="text-2xs uppercase font-bold text-amber-400 tracking-wider block">
+              <span className="text-[10px] uppercase font-bold text-amber-400 tracking-wider block">
                 ⚡ Proactive AI Trigger Engaged
               </span>
               <h3 className="text-sm font-bold text-slate-100">
@@ -336,22 +378,22 @@ export default function AIPrediction() {
 
       {/* STRESS SIMULATION SLIDERS (When in Simulation Mode) */}
       {inputMode === 'simulation' && (
-        <div className="p-5 rounded-xl bg-slate-900/90 border border-amber-500/30 shadow-2xl space-y-4">
+        <div className="p-5 rounded-2xl bg-slate-900/90 border border-amber-500/30 shadow-2xl space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-800">
             <div className="flex items-center gap-2">
               <Sliders className="w-4 h-4 text-amber-400" />
-              <h3 className="text-sm font-bold text-slate-200">
+              <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
                 Interactive Stress Test Injector
               </h3>
             </div>
-            <span className="text-xs text-amber-300 font-mono">
+            <span className="text-[11px] text-amber-300 font-mono">
               Drag sliders to watch models detect transition boundaries in real time
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4 text-xs font-mono">
             {/* Slider 1: Demand */}
-            <div className="p-3 rounded-lg bg-surface-2 border border-line space-y-1.5">
+            <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5">
               <div className="flex justify-between text-slate-400">
                 <span>Traffic Demand:</span>
                 <span className="font-bold text-amber-300">{simDemand} Mbps</span>
@@ -365,11 +407,11 @@ export default function AIPrediction() {
                 onChange={(e) => setSimDemand(Number(e.target.value))}
                 className="w-full accent-amber-500 cursor-pointer"
               />
-              <div className="text-2xs text-slate-500">Utilization: {((simDemand/2000)*100).toFixed(1)}%</div>
+              <div className="text-[10px] text-slate-500">Utilization: {((simDemand/2000)*100).toFixed(1)}%</div>
             </div>
 
             {/* Slider 2: Packet Loss */}
-            <div className="p-3 rounded-lg bg-surface-2 border border-line space-y-1.5">
+            <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5">
               <div className="flex justify-between text-slate-400">
                 <span>Packet Loss:</span>
                 <span className={`font-bold ${simLoss > 1 ? 'text-rose-400' : 'text-emerald-400'}`}>{simLoss.toFixed(2)}%</span>
@@ -383,11 +425,11 @@ export default function AIPrediction() {
                 onChange={(e) => setSimLoss(Number(e.target.value))}
                 className="w-full accent-rose-500 cursor-pointer"
               />
-              <div className="text-2xs text-slate-500">Dropped: {Math.round(simLoss * 18)} pkts</div>
+              <div className="text-[10px] text-slate-500">Dropped: {Math.round(simLoss * 18)} pkts</div>
             </div>
 
             {/* Slider 3: Queue Utilization */}
-            <div className="p-3 rounded-lg bg-surface-2 border border-line space-y-1.5">
+            <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5">
               <div className="flex justify-between text-slate-400">
                 <span>Buffer Depth:</span>
                 <span className="font-bold text-purple-300">{simQueueUtil.toFixed(0)}%</span>
@@ -401,11 +443,11 @@ export default function AIPrediction() {
                 onChange={(e) => setSimQueueUtil(Number(e.target.value))}
                 className="w-full accent-purple-500 cursor-pointer"
               />
-              <div className="text-2xs text-slate-500">Delay: {(simQueueUtil * 0.15).toFixed(1)} ms</div>
+              <div className="text-[10px] text-slate-500">Delay: {(simQueueUtil * 0.15).toFixed(1)} ms</div>
             </div>
 
             {/* Slider 4: Latency */}
-            <div className="p-3 rounded-lg bg-surface-2 border border-line space-y-1.5">
+            <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5">
               <div className="flex justify-between text-slate-400">
                 <span>Link Latency:</span>
                 <span className="font-bold text-cyan-300">{simLatency.toFixed(1)} ms</span>
@@ -419,11 +461,11 @@ export default function AIPrediction() {
                 onChange={(e) => setSimLatency(Number(e.target.value))}
                 className="w-full accent-cyan-500 cursor-pointer"
               />
-              <div className="text-2xs text-slate-500">RTT: {(simLatency * 2.1).toFixed(1)} ms</div>
+              <div className="text-[10px] text-slate-500">RTT: {(simLatency * 2.1).toFixed(1)} ms</div>
             </div>
 
             {/* Slider 5: Growth Rate */}
-            <div className="p-3 rounded-lg bg-surface-2 border border-line space-y-1.5">
+            <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5">
               <div className="flex justify-between text-slate-400">
                 <span>Surge Rate:</span>
                 <span className="font-bold text-emerald-300">+{simGrowth.toFixed(0)}%</span>
@@ -437,7 +479,7 @@ export default function AIPrediction() {
                 onChange={(e) => setSimGrowth(Number(e.target.value))}
                 className="w-full accent-emerald-500 cursor-pointer"
               />
-              <div className="text-2xs text-slate-500">Trend: {simGrowth > 20 ? 'Aggressive' : 'Normal'}</div>
+              <div className="text-[10px] text-slate-500">Trend: {simGrowth > 20 ? 'Aggressive' : 'Normal'}</div>
             </div>
           </div>
         </div>
@@ -447,13 +489,13 @@ export default function AIPrediction() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         
         {/* Step 1: Measured Load */}
-        <div className="p-5 card space-y-3 shadow-xl">
+        <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-3 shadow-xl backdrop-blur-sm">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="font-bold uppercase tracking-wider flex items-center gap-1.5 text-cyan-400">
               <Activity className="w-3.5 h-3.5" />
               1. Ingress Telemetry
             </span>
-            <span className="text-2xs font-mono text-slate-500">Telemetry Feed</span>
+            <span className="text-[10px] font-mono text-slate-500">Telemetry Feed</span>
           </div>
 
           <div className="text-2xl font-bold text-cyan-300 font-mono">
@@ -469,13 +511,13 @@ export default function AIPrediction() {
         </div>
 
         {/* Step 2: Growth Trend */}
-        <div className="p-5 card space-y-3 shadow-xl">
+        <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-3 shadow-xl backdrop-blur-sm">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="font-bold uppercase tracking-wider flex items-center gap-1.5 text-amber-400">
               <TrendingUp className="w-3.5 h-3.5" />
               2. Growth Acceleration
             </span>
-            <span className="text-2xs font-mono text-slate-500">Δ Demand / Δt</span>
+            <span className="text-[10px] font-mono text-slate-500">Δ Demand / Δt</span>
           </div>
 
           <div className="text-2xl font-bold text-amber-300 font-mono">
@@ -489,13 +531,13 @@ export default function AIPrediction() {
         </div>
 
         {/* Step 3: Forecast State */}
-        <div className="p-5 rounded-xl bg-slate-900/80 border border-indigo-500/40 space-y-3 shadow-xl">
+        <div className="p-5 rounded-2xl bg-slate-900/80 border border-indigo-500/40 space-y-3 shadow-xl backdrop-blur-sm">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="font-bold uppercase tracking-wider flex items-center gap-1.5 text-indigo-400">
               <Cpu className="w-3.5 h-3.5" />
               3. Forecast Congestion State
             </span>
-            <span className="text-2xs font-mono text-indigo-300 font-semibold">Active: {activePredObj.name || selectedModel}</span>
+            <span className="text-[10px] font-mono text-indigo-300 font-semibold">Active: {activePredObj.name || selectedModel}</span>
           </div>
 
           <div className="flex items-center justify-between">
@@ -521,11 +563,11 @@ export default function AIPrediction() {
 
       {/* MULTI-MODEL COMPARISON MATRIX (When 'all' mode is selected) */}
       {selectedModel === 'all' && multiPredictions && (
-        <div className="p-6 rounded-xl bg-slate-900/80 border border-cyan-500/30 space-y-4 shadow-2xl">
+        <div className="p-6 rounded-2xl bg-slate-900/80 border border-cyan-500/30 space-y-4 shadow-2xl">
           <div className="flex items-center justify-between pb-3 border-b border-slate-800">
             <div className="flex items-center gap-2">
               <Layers className="w-4 h-4 text-cyan-400" />
-              <h3 className="text-sm font-bold text-slate-100">
+              <h3 className="text-sm font-bold text-slate-100 font-['Outfit',sans-serif]">
                 All Standalone &amp; Hybrid Ensembles Running Live On Same Telemetry Input
               </h3>
             </div>
@@ -539,10 +581,10 @@ export default function AIPrediction() {
               const isH = m.prediction === 'HIGH';
               const isM = m.prediction === 'MEDIUM';
               return (
-                <div key={k} className="p-4 rounded-lg bg-surface-2 border border-line space-y-3">
+                <div key={k} className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-300 truncate">{m.name}</span>
-                    <span className="text-2xs font-mono text-slate-500">{m.latency_ms} ms</span>
+                    <span className="text-[10px] font-mono text-slate-500">{m.latency_ms} ms</span>
                   </div>
 
                   <div className="text-center py-2">
@@ -559,7 +601,7 @@ export default function AIPrediction() {
                   </div>
 
                   {/* Micro Probability Bars */}
-                  <div className="space-y-1 font-mono text-2xs">
+                  <div className="space-y-1 font-mono text-[10px]">
                     <div className="flex justify-between text-slate-400">
                       <span>Low:</span>
                       <span className="text-emerald-400">{((m.probabilities?.LOW || 0) * 100).toFixed(1)}%</span>
@@ -581,10 +623,10 @@ export default function AIPrediction() {
       )}
 
       {/* CLASS PROBABILITY DISTRIBUTION BARS */}
-      <div className="p-6 card space-y-4 shadow-xl">
+      <div className="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-4 shadow-xl">
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-200">
+            <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
               Softmax Probability Output ({activePredObj.name || selectedModel})
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
@@ -596,8 +638,8 @@ export default function AIPrediction() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           
-          <div className="p-4 rounded-lg bg-surface-2 border border-line space-y-2 text-center">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">LOW Congestion</span>
+          <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2 text-center">
+            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">LOW Congestion</span>
             <div className="text-2xl font-bold text-emerald-400 font-mono">
               {((probabilities?.LOW || 0) * 100).toFixed(1)}%
             </div>
@@ -606,8 +648,8 @@ export default function AIPrediction() {
             </div>
           </div>
 
-          <div className="p-4 rounded-lg bg-surface-2 border border-line space-y-2 text-center">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">MEDIUM Congestion</span>
+          <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2 text-center">
+            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">MEDIUM Congestion</span>
             <div className="text-2xl font-bold text-amber-400 font-mono">
               {((probabilities?.MEDIUM || 0) * 100).toFixed(1)}%
             </div>
@@ -616,8 +658,8 @@ export default function AIPrediction() {
             </div>
           </div>
 
-          <div className="p-4 rounded-lg bg-surface-2 border border-line space-y-2 text-center">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">HIGH Congestion</span>
+          <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2 text-center">
+            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">HIGH Congestion</span>
             <div className="text-2xl font-bold text-rose-400 font-mono">
               {((probabilities?.HIGH || 0) * 100).toFixed(1)}%
             </div>
@@ -630,25 +672,25 @@ export default function AIPrediction() {
       </div>
 
       {/* 20-FEATURE LIVE TENSOR */}
-      <div className="p-6 card space-y-4 shadow-xl">
+      <div className="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-4 shadow-xl">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <div>
-            <h3 className="text-sm font-bold text-slate-200">
+            <h3 className="text-sm font-bold text-slate-200 font-['Outfit',sans-serif]">
               20-Feature Inference Vector
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
               Exact feature snapshot formatted for the input tensor.
             </p>
           </div>
-          <span className="px-2 py-0.5 rounded text-2xs font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-mono">
+          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-mono">
             20/20 Features Active
           </span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5 font-mono text-xs">
           {Object.entries(features).map(([name, val], idx) => (
-            <div key={name} className="p-2.5 rounded-lg bg-surface-2 border border-line/80 space-y-1">
-              <span className="text-2xs text-slate-500 truncate block" title={name}>
+            <div key={name} className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800/80 space-y-1">
+              <span className="text-[10px] text-slate-500 truncate block" title={name}>
                 #{idx + 1} {name}
               </span>
               <span className="font-bold text-cyan-300 block">

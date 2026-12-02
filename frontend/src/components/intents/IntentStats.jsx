@@ -9,17 +9,17 @@ function Stat({ icon: Icon, label, value, sub, tone = 'text-slate-100', active, 
       onClick={onClick}
       disabled={!onClick}
       className={cx(
-        'text-left rounded-xl bg-slate-900/60 border p-3.5 transition',
+        'text-left rounded-2xl bg-slate-900/60 border p-3.5 transition',
         active ? 'border-indigo-500/60 bg-indigo-950/30' : 'border-slate-800',
         onClick && 'hover:border-slate-600 cursor-pointer'
       )}
     >
       <div className="flex items-center justify-between">
-        <span className="text-2xs uppercase tracking-wider text-slate-400 font-semibold">{label}</span>
+        <span className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">{label}</span>
         <Icon className="w-4 h-4 text-slate-500" />
       </div>
       <div className={cx('text-2xl font-black font-mono mt-1', tone)}>{value}</div>
-      {sub && <div className="text-2xs text-slate-500 mt-0.5">{sub}</div>}
+      {sub && <div className="text-[10px] text-slate-500 mt-0.5">{sub}</div>}
     </button>
   );
 }
@@ -54,7 +54,7 @@ export default function IntentStats({ stats, loading, statusFilter, onFilterStat
               active={statusFilter === 'DEPLOYED'} onClick={toggle('DEPLOYED')} />
       </div>
       {prioTotal > 0 && (
-        <div className="flex items-center gap-3 text-2xs text-slate-400">
+        <div className="flex items-center gap-3 text-[10px] text-slate-400">
           <span className="uppercase tracking-wider font-semibold">Priority mix</span>
           <div className="flex-1 flex h-2 rounded-full overflow-hidden bg-slate-800">
             {['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map(l => prio[l] ? (

@@ -75,7 +75,7 @@ export default function InspectionDrawer({
     const isInPath = activePath.includes(selection.id);
 
     return (
-      <div className="fixed top-20 right-6 w-96 glass-panel rounded-xl border border-cyan-500/40 p-5 text-xs z-50 shadow-2xl animate-fade-in text-slate-100 space-y-4 max-h-[85vh] overflow-y-auto">
+      <div className="fixed top-20 right-6 w-96 glass-panel rounded-2xl border border-cyan-500/40 p-5 text-xs font-mono z-50 shadow-2xl backdrop-blur-xl animate-fade-in text-slate-100 space-y-4 max-h-[85vh] overflow-y-auto">
         
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -85,13 +85,13 @@ export default function InspectionDrawer({
             </div>
             <div>
               <div className="flex items-center space-x-2">
-                <h3 className="text-base font-bold text-slate-100">{selection.id}</h3>
-                <span className="px-2 py-0.5 rounded text-2xs font-bold bg-emerald-950 text-emerald-400 border border-emerald-800 flex items-center space-x-1">
+                <h3 className="text-base font-bold text-slate-100 uppercase tracking-wide">{selection.id}</h3>
+                <span className="px-2 py-0.5 rounded text-[9.5px] font-bold bg-emerald-950 text-emerald-400 border border-emerald-800 flex items-center space-x-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                   <span>ONLINE</span>
                 </span>
               </div>
-              <div className="text-2xs text-slate-400">{node.role} • Loopback {node.loopback}</div>
+              <div className="text-[10.5px] text-slate-400">{node.role} • Loopback {node.loopback}</div>
             </div>
           </div>
 
@@ -105,18 +105,18 @@ export default function InspectionDrawer({
 
         {/* Status / Traffic Role Badge */}
         <div className="bg-slate-950/80 p-3 rounded-xl border border-slate-800 space-y-2">
-          <div className="text-2xs text-slate-400 uppercase font-bold tracking-wider">Active Flow Context</div>
+          <div className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Active Flow Context</div>
           <div className="flex items-center justify-between">
             <span className="text-slate-400">Flow Role:</span>
             <span className="font-bold text-cyan-300">
               {isSource ? 'Ingress (Source)' : (isDest ? 'Egress (Destination)' : (isInPath ? 'Transit Router' : 'Idle Backbone'))}
             </span>
           </div>
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex items-center justify-between text-[11px]">
             <span className="text-slate-400">SR-MPLS Node SID:</span>
             <span className="text-purple-400 font-bold">{node.sid}</span>
           </div>
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex items-center justify-between text-[11px]">
             <span className="text-slate-400">IS-IS Protocol Area:</span>
             <span className="text-slate-300">49.0001 (Level-2)</span>
           </div>
@@ -125,7 +125,7 @@ export default function InspectionDrawer({
         {/* System Load */}
         <div className="grid grid-cols-2 gap-3">
           <div className="bg-slate-950/70 p-3 rounded-xl border border-slate-800 space-y-1">
-            <div className="flex items-center space-x-1.5 text-slate-400 text-2xs">
+            <div className="flex items-center space-x-1.5 text-slate-400 text-[10px]">
               <Cpu className="w-3.5 h-3.5 text-cyan-400" />
               <span>Control Plane CPU</span>
             </div>
@@ -136,7 +136,7 @@ export default function InspectionDrawer({
           </div>
 
           <div className="bg-slate-950/70 p-3 rounded-xl border border-slate-800 space-y-1">
-            <div className="flex items-center space-x-1.5 text-slate-400 text-2xs">
+            <div className="flex items-center space-x-1.5 text-slate-400 text-[10px]">
               <Layers className="w-3.5 h-3.5 text-purple-400" />
               <span>Memory Utilization</span>
             </div>
@@ -149,9 +149,9 @@ export default function InspectionDrawer({
 
         {/* Interfaces Table */}
         <div className="space-y-2">
-          <div className="font-bold text-slate-300 text-xs uppercase tracking-wider flex items-center justify-between">
+          <div className="font-bold text-slate-300 text-[11px] uppercase tracking-wider flex items-center justify-between">
             <span>Physical Interfaces ({node.interfaces.length})</span>
-            <span className="text-2xs text-slate-500 font-normal">All 1000 Mbps Full-Duplex</span>
+            <span className="text-[10px] text-slate-500 font-normal">All 1000 Mbps Full-Duplex</span>
           </div>
 
           <div className="space-y-1.5">
@@ -161,10 +161,10 @@ export default function InspectionDrawer({
                   <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
                   <div>
                     <div className="font-bold text-slate-200">{iface.name} <span className="text-slate-500 font-normal">↔ {iface.neighbor}</span></div>
-                    <div className="text-2xs text-slate-400">{iface.ip}</div>
+                    <div className="text-[10px] text-slate-400">{iface.ip}</div>
                   </div>
                 </div>
-                <span className="text-2xs px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800">UP</span>
+                <span className="text-[10px] px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800">UP</span>
               </div>
             ))}
           </div>
@@ -234,7 +234,7 @@ export default function InspectionDrawer({
     const isCongested15m = isLive && isBottleneck && prediction === 'HIGH';
 
     return (
-      <div className="fixed top-20 right-6 w-96 glass-panel rounded-xl border border-cyan-500/40 p-5 text-xs z-50 shadow-2xl animate-fade-in text-slate-100 space-y-4 max-h-[85vh] overflow-y-auto">
+      <div className="fixed top-20 right-6 w-96 glass-panel rounded-2xl border border-cyan-500/40 p-5 text-xs font-mono z-50 shadow-2xl backdrop-blur-xl animate-fade-in text-slate-100 space-y-4 max-h-[85vh] overflow-y-auto">
         
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -244,13 +244,13 @@ export default function InspectionDrawer({
             </div>
             <div>
               <div className="flex items-center space-x-2">
-                <h3 className="text-base font-bold text-slate-100">LINK {link.id}</h3>
-                <span className="px-2 py-0.5 rounded text-2xs font-bold bg-emerald-950 text-emerald-400 border border-emerald-800 flex items-center space-x-1">
+                <h3 className="text-base font-bold text-slate-100 uppercase tracking-wide">LINK {link.id}</h3>
+                <span className="px-2 py-0.5 rounded text-[9.5px] font-bold bg-emerald-950 text-emerald-400 border border-emerald-800 flex items-center space-x-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                   <span>UP / ACTIVE</span>
                 </span>
               </div>
-              <div className="text-2xs text-slate-400">Trunk Link {link.source} ↔ {link.target}</div>
+              <div className="text-[10.5px] text-slate-400">Trunk Link {link.source} ↔ {link.target}</div>
             </div>
           </div>
 
@@ -264,18 +264,18 @@ export default function InspectionDrawer({
 
         {/* Link Path Context */}
         <div className="bg-slate-950/80 p-3 rounded-xl border border-slate-800 space-y-2">
-          <div className="text-2xs text-slate-400 uppercase font-bold tracking-wider">Trunk Status</div>
+          <div className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Trunk Status</div>
           <div className="flex items-center justify-between">
             <span className="text-slate-400">SR-TE Flow Status:</span>
             <span className={`font-bold ${isActiveLink ? 'text-cyan-400' : 'text-slate-400'}`}>
               {isActiveLink ? 'Active Forwarding Path' : 'Standby / Alternate Path'}
             </span>
           </div>
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex items-center justify-between text-[11px]">
             <span className="text-slate-400">IS-IS Metric Cost:</span>
             <span className="text-slate-200 font-bold">{link.cost}</span>
           </div>
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex items-center justify-between text-[11px]">
             <span className="text-slate-400">Physical Capacity:</span>
             <span className="text-slate-200 font-bold">{link.capacity} Mbps</span>
           </div>
@@ -284,7 +284,7 @@ export default function InspectionDrawer({
         {/* Live Telemetry / Forecast Bar */}
         <div className="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800 space-y-2">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-1.5 text-slate-400 text-2xs font-bold">
+            <div className="flex items-center space-x-1.5 text-slate-400 text-[10.5px] font-bold">
               <Gauge className="w-4 h-4 text-amber-400" />
               <span>LIVE UTILIZATION & PREDICTION</span>
             </div>
@@ -300,12 +300,12 @@ export default function InspectionDrawer({
             ></div>
           </div>
 
-          <div className="flex items-center justify-between pt-1 border-t border-slate-900 text-xs">
+          <div className="flex items-center justify-between pt-1 border-t border-slate-900 text-[11px]">
             <span className="text-slate-400">Current Throughput:</span>
             <span className="font-bold text-slate-100">{currentRateMbps.toFixed(0)} Mbps</span>
           </div>
 
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex items-center justify-between text-[11px]">
             <span className="text-slate-400">Early Warning Forecast:</span>
             <span className={`px-2 py-0.5 rounded font-bold uppercase ${
               isCongested15m 
@@ -319,18 +319,18 @@ export default function InspectionDrawer({
 
         {/* Endpoints Detail */}
         <div className="space-y-2">
-          <div className="font-bold text-slate-300 text-xs uppercase tracking-wider">Interface Connections</div>
+          <div className="font-bold text-slate-300 text-[11px] uppercase tracking-wider">Interface Connections</div>
           <div className="grid grid-cols-2 gap-2">
             <div className="bg-slate-950/90 p-2.5 rounded-xl border border-slate-900 space-y-1">
-              <div className="text-2xs text-slate-400 uppercase font-bold">Local Endpoint</div>
+              <div className="text-[10px] text-slate-400 uppercase font-bold">Local Endpoint</div>
               <div className="font-bold text-cyan-300">{link.source}</div>
-              <div className="text-2xs text-slate-400">{link.sIp}</div>
+              <div className="text-[10px] text-slate-400">{link.sIp}</div>
             </div>
 
             <div className="bg-slate-950/90 p-2.5 rounded-xl border border-slate-900 space-y-1">
-              <div className="text-2xs text-slate-400 uppercase font-bold">Remote Endpoint</div>
+              <div className="text-[10px] text-slate-400 uppercase font-bold">Remote Endpoint</div>
               <div className="font-bold text-purple-300">{link.target}</div>
-              <div className="text-2xs text-slate-400">{link.tIp}</div>
+              <div className="text-[10px] text-slate-400">{link.tIp}</div>
             </div>
           </div>
         </div>

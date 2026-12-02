@@ -110,14 +110,14 @@ export default function TelemetryPage({ telemetryState }) {
     <div className="space-y-6 font-mono text-xs text-slate-100 pb-12">
       
       {/* Top Banner */}
-      <div className="relative rounded-xl border border-cyan-500/30 bg-gradient-to-r from-[#0b1222] via-[#090d18] to-[#050811] p-6 shadow-2xl overflow-hidden">
+      <div className="relative rounded-3xl border border-cyan-500/30 bg-gradient-to-r from-[#0b1222] via-[#090d18] to-[#050811] p-6 shadow-2xl overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-10">
           <div>
             <div className="flex items-center space-x-2 text-cyan-400 text-xs font-bold uppercase tracking-widest mb-1">
               <Activity className="w-4 h-4" />
               <span>Containerlab Link-State Telemetry Matrix</span>
             </div>
-            <h1 className="text-2xl font-black text-slate-100 tracking-tight">
+            <h1 className="text-2xl font-black text-slate-100 tracking-tight font-['Outfit',sans-serif]">
               Real Network Telemetry Stream
             </h1>
             <p className="text-slate-400 text-xs font-sans mt-0.5">
@@ -131,7 +131,7 @@ export default function TelemetryPage({ telemetryState }) {
                 ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50 shadow-lg shadow-emerald-950/30 animate-pulse' 
                 : 'bg-slate-900/80 text-slate-400 border-slate-800'
             }`}>
-              <span className={`w-2 h-2 rounded-full ${isLive ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
+              <span className={`w-2 h-2 rounded-full ${isLive ? 'bg-emerald-400 animate-ping' : 'bg-slate-500'}`} />
               <span>{isLive ? 'LIVE SAMPLING (2s INTERVAL)' : 'STANDBY (BASELINE DISPLAY)'}</span>
             </span>
           </div>
@@ -139,7 +139,7 @@ export default function TelemetryPage({ telemetryState }) {
       </div>
 
       {/* Filter and Search Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900/60 p-4 rounded-xl border border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900/60 p-4 rounded-2xl border border-slate-800">
         
         {/* Category Pills */}
         <div className="flex flex-wrap items-center gap-1.5">
@@ -177,7 +177,7 @@ export default function TelemetryPage({ telemetryState }) {
         {filteredCategories.map(cat => {
           const Icon = cat.icon;
           return (
-            <div key={cat.id} className="rounded-xl border border-slate-800 bg-slate-900/50 backdrop-blur p-6 shadow-xl space-y-4">
+            <div key={cat.id} className="rounded-3xl border border-slate-800 bg-slate-900/50 backdrop-blur p-6 shadow-xl space-y-4">
               
               {/* Category Header */}
               <div className="flex items-center space-x-2.5 pb-3 border-b border-slate-800/80">
@@ -185,10 +185,10 @@ export default function TelemetryPage({ telemetryState }) {
                   <Icon className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-bold text-slate-100">
+                  <h2 className="text-sm font-bold text-slate-100 uppercase tracking-wider font-['Outfit',sans-serif]">
                     {cat.name}
                   </h2>
-                  <div className="text-2xs text-slate-500 font-sans">
+                  <div className="text-[10px] text-slate-500 font-sans">
                     {cat.keys.length} Monitored Features
                   </div>
                 </div>
@@ -203,10 +203,10 @@ export default function TelemetryPage({ telemetryState }) {
                   return (
                     <div 
                       key={key} 
-                      className="bg-slate-950/90 rounded-xl p-4 border border-slate-800/80 hover:border-cyan-500/40 transition-all space-y-2 flex flex-col justify-between"
+                      className="bg-slate-950/90 rounded-2xl p-4 border border-slate-800/80 hover:border-cyan-500/40 transition-all space-y-2 flex flex-col justify-between"
                     >
                       <div>
-                        <div className="text-2xs text-slate-400 font-mono font-medium truncate mb-1" title={key}>
+                        <div className="text-[10px] text-slate-400 font-mono font-medium truncate mb-1" title={key}>
                           {key}
                         </div>
                         <div className="text-lg font-black text-slate-100 font-mono tracking-tight">
@@ -227,7 +227,7 @@ export default function TelemetryPage({ telemetryState }) {
                             style={{ width: `${Math.max(5, format.pct)}%` }} 
                           />
                         </div>
-                        <div className="flex justify-between text-2xs text-slate-500 font-mono">
+                        <div className="flex justify-between text-[8.5px] text-slate-500 font-mono">
                           <span>0</span>
                           <span>{key.includes('pct') ? '100%' : 'Max Cap'}</span>
                         </div>

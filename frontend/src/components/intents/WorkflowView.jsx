@@ -34,11 +34,11 @@ function StageCard({ stage, summary, active }) {
   return (
     <div className={cx('rounded-xl border px-3 py-2 h-full transition-all', STATE_CLS[stage.state] || STATE_CLS.PENDING,
                        active && 'ring-1 ring-indigo-400/60')}>
-      <div className="flex items-center gap-1.5 text-2xs font-bold uppercase tracking-wider">
+      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
         <Icon className="w-3.5 h-3.5" />{stage.label}
       </div>
-      <div className="text-2xs text-slate-300 mt-1 leading-snug break-words">{summary}</div>
-      {stage.ts && <div className="text-2xs text-slate-500 font-mono mt-1">{formatTime(stage.ts)}</div>}
+      <div className="text-[10.5px] text-slate-300 mt-1 leading-snug break-words">{summary}</div>
+      {stage.ts && <div className="text-[9px] text-slate-500 font-mono mt-1">{formatTime(stage.ts)}</div>}
     </div>
   );
 }
@@ -125,14 +125,14 @@ export default function WorkflowView({ intent, onUpdated }) {
           <RefreshCw className="w-3.5 h-3.5" />{busy === 'reeval' ? 'Re-evaluating…' : 'Re-evaluate now'}</button>
         <button className={btn.secondary} disabled={!!busy || !dep.live} onClick={() => act('withdraw', () => intentApi.withdraw(intent.id))}>
           <Undo2 className="w-3.5 h-3.5" />Withdraw</button>
-        <span className={cx('ml-auto self-center text-2xs px-2 py-1 rounded border',
+        <span className={cx('ml-auto self-center text-[10px] px-2 py-1 rounded border',
           wf.assurance_running ? 'text-emerald-300 border-emerald-500/40' : 'text-slate-400 border-slate-700')}>
           assurance loop {wf.assurance_running ? `running · ${wf.assurance_config?.interval_sec}s` : 'stopped'}
         </span>
       </div>
 
       {/* Pipeline */}
-      <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2">
+      <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-3 space-y-2">
         <div className="grid grid-cols-6 gap-3 items-stretch">
           {row1.map((id, i) => stages[id] && (
             <React.Fragment key={id}>
@@ -157,37 +157,37 @@ export default function WorkflowView({ intent, onUpdated }) {
         <div className="grid grid-cols-2 gap-2">
           <button className="text-left" onClick={() => setSelected('reevaluation')}>
             <div className={cx('rounded-xl border px-3 py-2 h-full', answer === 'NO' ? STATE_CLS.ERROR : (reevals.length ? STATE_CLS.DONE : STATE_CLS.PENDING))}>
-              <div className="flex items-center gap-1.5 text-2xs font-bold uppercase tracking-wider">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
                 <CornerUpLeft className="w-3.5 h-3.5" />No → Continuous Re-evaluation (new telemetry → back to ML + path computation)
               </div>
-              <div className="text-2xs text-slate-300 mt-1">{summarize(stages.reevaluation)}</div>
+              <div className="text-[10.5px] text-slate-300 mt-1">{summarize(stages.reevaluation)}</div>
             </div>
           </button>
           <div className={cx('rounded-xl border px-3 py-2', wf.final?.state === 'OPTIMIZED_AND_VALIDATED' ? STATE_CLS.DONE :
             (wf.final?.state === 'DEGRADED' ? STATE_CLS.ERROR : STATE_CLS.PENDING))}>
-            <div className="flex items-center gap-1.5 text-2xs font-bold uppercase tracking-wider">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
               {wf.final?.state === 'OPTIMIZED_AND_VALIDATED' ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
               Yes → Final output: optimized & validated path
             </div>
-            <div className="text-2xs text-slate-300 mt-1">{wf.final?.path ? arrow(wf.final.path) : '–'} {wf.final?.state ? `· ${wf.final.state}` : ''}</div>
+            <div className="text-[10.5px] text-slate-300 mt-1">{wf.final?.path ? arrow(wf.final.path) : '–'} {wf.final?.state ? `· ${wf.final.state}` : ''}</div>
           </div>
         </div>
         {/* assurance history strip */}
         <div className="flex items-center gap-1 pt-1">
-          <span className="text-2xs text-slate-500 mr-1">assurance cycles</span>
+          <span className="text-[9px] text-slate-500 mr-1">assurance cycles</span>
           {(wf.history || []).map((h, i) => (
             <span key={i} title={`${h.ts} ${h.status} ${arrow(h.path)}${h.trigger ? ' · trigger ' + h.trigger : ''}`}
               className={cx('w-2.5 h-4 rounded-sm', h.status === 'SATISFIED' ? 'bg-emerald-500/70' : h.status === 'AT_RISK' ? 'bg-amber-400/80' : 'bg-rose-500/80',
                 h.trigger && 'ring-1 ring-white')} />
           ))}
-          {!(wf.history || []).length && <span className="text-2xs text-slate-600">none yet</span>}
+          {!(wf.history || []).length && <span className="text-[9px] text-slate-600">none yet</span>}
         </div>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         {/* Path on the live map */}
-        <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
-          <div className="text-2xs font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-2">
+        <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-3">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-2">
             <Route className="w-3.5 h-3.5" /> Deployed path {dep.live ? arrow(dep.path) : '(not deployed)'}
             {prevPath?.length ? <span className="text-purple-300 normal-case">· previous {arrow(prevPath)}</span> : null}
           </div>
@@ -201,8 +201,8 @@ export default function WorkflowView({ intent, onUpdated }) {
         </div>
 
         {/* Stage detail */}
-        <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs space-y-2 max-h-[520px] overflow-auto">
-          <div className="text-2xs font-bold uppercase tracking-wider text-slate-400">{sel?.label} · details</div>
+        <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-3 text-[11px] space-y-2 max-h-[520px] overflow-auto">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{sel?.label} · details</div>
           <StageDetail stage={sel} />
         </div>
       </div>
@@ -221,7 +221,7 @@ function StageDetail({ stage }) {
   switch (stage.id) {
     case 'ml':
       return (
-        <table className="w-full text-2xs">
+        <table className="w-full text-[10.5px]">
           <thead><tr className="text-slate-500 text-left"><th>path</th><th>bottleneck</th><th>util</th><th>congestion (ML)</th><th>failure</th></tr></thead>
           <tbody>{o.map((x, i) => (
             <tr key={i} className="border-t border-slate-800">
@@ -235,7 +235,7 @@ function StageDetail({ stage }) {
       return (<div className="space-y-1">
         <KV k="selected" v={arrow(o.selected)} /><KV k="segment list" v={(o.segment_list || []).join(', ')} />
         <KV k="plain IS-IS" v={arrow(o.igp_path)} /><KV k="selection" v={o.selection} />
-        <table className="w-full text-2xs mt-2">
+        <table className="w-full text-[10.5px] mt-2">
           <thead><tr className="text-slate-500 text-left"><th>candidate</th><th>metric</th><th>live score</th><th>ok</th></tr></thead>
           <tbody>{(o.candidates || []).map((c, i) => (
             <tr key={i} className={cx('border-t border-slate-800', c.selected && 'text-indigo-200')}>
@@ -270,7 +270,7 @@ function StageDetail({ stage }) {
           <div className="text-slate-500">{r.reason}</div><div className="text-slate-500">{r.detail}</div>
         </div>))}</div>);
     case 'telemetry':
-      return (<table className="w-full text-2xs">
+      return (<table className="w-full text-[10.5px]">
         <thead><tr className="text-slate-500 text-left"><th>link</th><th>state</th><th>Mbps</th><th>util</th><th>RTT</th><th>loss</th></tr></thead>
         <tbody>{Object.entries(o.links || {}).map(([id, l]) => (
           <tr key={id} className="border-t border-slate-800"><td className="py-0.5">{id}</td>
@@ -278,6 +278,6 @@ function StageDetail({ stage }) {
             <td>{l.mbps ?? '–'}</td><td>{l.utilization_pct != null ? `${l.utilization_pct}%` : '–'}</td>
             <td>{l.rtt_ms ?? '–'}</td><td>{l.loss_pct ?? '–'}</td></tr>))}</tbody></table>);
     default:
-      return <pre className="text-2xs text-slate-300 whitespace-pre-wrap break-all">{JSON.stringify(o, null, 1)}</pre>;
+      return <pre className="text-[10px] text-slate-300 whitespace-pre-wrap break-all">{JSON.stringify(o, null, 1)}</pre>;
   }
 }

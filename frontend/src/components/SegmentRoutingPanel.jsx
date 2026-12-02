@@ -3,18 +3,18 @@ import { Route, Layers, ArrowRight, CheckCircle2, ShieldAlert } from 'lucide-rea
 
 export default function SegmentRoutingPanel({ srPolicy, isRerouted, onToggleReroute }) {
   return (
-    <div className="glass-panel rounded-xl p-5 flex flex-col justify-between h-full">
+    <div className="glass-panel rounded-2xl p-5 flex flex-col justify-between h-full">
       
       <div>
         {/* Header */}
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center space-x-2">
             <Route className="w-5 h-5 text-emerald-400" />
-            <h3 className="text-sm font-bold text-slate-100">
+            <h3 className="text-sm font-bold text-slate-100 tracking-wide">
               Segment Routing Controller (SRv6)
             </h3>
           </div>
-          <span className="px-2.5 py-0.5 text-xs font-mono rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-800/60">
+          <span className="px-2.5 py-0.5 text-[11px] font-mono rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-800/60">
             Binding SID: {srPolicy.activeBsid}
           </span>
         </div>
@@ -47,12 +47,12 @@ export default function SegmentRoutingPanel({ srPolicy, isRerouted, onToggleRero
 
           {/* Segment List SID Stack */}
           <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
-            <div className="text-xs text-slate-500 mb-1.5 flex justify-between">
+            <div className="text-[11px] text-slate-500 mb-1.5 flex justify-between">
               <span>Active SRv6 Segment List (H.Encaps):</span>
               <span className="text-slate-400">{isRerouted ? '4 Hops' : '4 Hops'}</span>
             </div>
             
-            <div className="flex flex-wrap gap-1.5 text-2xs">
+            <div className="flex flex-wrap gap-1.5 text-[10px]">
               {(isRerouted ? srPolicy.candidatePathSids : srPolicy.currentPathSids).map((sid, idx) => (
                 <span key={idx} className="px-2 py-1 rounded bg-slate-900 text-purple-300 border border-purple-800/50">
                   [{idx}] {sid}

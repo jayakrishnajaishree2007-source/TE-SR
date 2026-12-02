@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { PageHeader, Badge } from '../components/ui';
 import { Compass, Play, RefreshCw, AlertTriangle, CheckCircle2, Activity, Server, Globe, Users } from 'lucide-react';
 
 // Live IS-IS view of the enterprise lab. Everything here comes from the backend, which queries the
@@ -30,7 +29,7 @@ const LINK_COLOR = { UP: '#22c55e', DEGRADED: '#f59e0b', DOWN: '#ef4444', UNKNOW
 
 function RoleBadge({ group, children }) {
   return (
-    <span className={`px-2 py-0.5 rounded-md border text-2xs font-semibold ${GROUP_STYLE[group] || 'bg-slate-800 text-slate-300 border-slate-700'}`}>
+    <span className={`px-2 py-0.5 rounded-md border text-[10px] font-semibold ${GROUP_STYLE[group] || 'bg-slate-800 text-slate-300 border-slate-700'}`}>
       {children}
     </span>
   );
@@ -123,20 +122,26 @@ export default function ISISRouting() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow="Routing protocols"
-        badges={<Badge>Area CORE 49.0001 · Level-2</Badge>}
-        title="IS-IS routing"
-        description={`Live link-state data pulled from FRR via vtysh${lastRefresh ? ` · refreshed ${lastRefresh}` : ''}.`}
-        actions={
-          <button onClick={refresh} className="btn-secondary">
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />Refresh
-          </button>
-        }
-      />
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center space-x-3">
+          <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/40 flex items-center justify-center">
+            <Compass className="w-5 h-5 text-indigo-400" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-slate-100">IS-IS Routing — Enterprise Lab (live)</h1>
+            <p className="text-xs text-slate-400">
+              Area CORE 49.0001 · Level-2 · data from FRR via vtysh{lastRefresh ? ` · refreshed ${lastRefresh}` : ''}
+            </p>
+          </div>
+        </div>
+        <button onClick={refresh} className="flex items-center space-x-2 px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-xs text-slate-200 hover:bg-slate-700">
+          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /><span>Refresh</span>
+        </button>
+      </div>
 
       {error && (
-        <div className="px-4 py-3 rounded-lg border border-rose-500/30 bg-rose-500/[0.07] text-rose-200 text-sm flex items-center gap-2.5">
+        <div className="p-3 rounded-lg border border-rose-500/50 bg-rose-950/50 text-rose-300 text-xs flex items-center space-x-2">
           <AlertTriangle className="w-4 h-4" /><span>{error}</span>
         </div>
       )}
@@ -178,7 +183,7 @@ export default function ISISRouting() {
 
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
         {/* Topology */}
-        <div className="xl:col-span-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+        <div className="xl:col-span-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
           <div className="flex items-center justify-between mb-2 text-xs">
             <span className="font-bold text-slate-200 uppercase tracking-wider">Live topology</span>
             <span className="text-slate-500">click a router · link label = IS-IS metric</span>
@@ -227,14 +232,14 @@ export default function ISISRouting() {
               );
             })}
           </svg>
-          <div className="flex flex-wrap gap-2 mt-2 text-2xs text-slate-400">
+          <div className="flex flex-wrap gap-2 mt-2 text-[10px] text-slate-400">
             {Object.keys(GROUP_STYLE).map(g => <RoleBadge key={g} group={g}>{g}</RoleBadge>)}
             <span className="ml-2">solid = LAN/core · dashed = WAN · green up · red down · cyan = last ping path</span>
           </div>
         </div>
 
         {/* Selected router */}
-        <div className="xl:col-span-2 rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-4 text-xs">
+        <div className="xl:col-span-2 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-4 text-xs">
           {sel ? (
             <>
               <div className="flex items-center justify-between">
@@ -290,7 +295,7 @@ export default function ISISRouting() {
       </div>
 
       {/* SPF path / ping tool */}
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-3 text-xs">
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-3 text-xs">
         <div className="font-bold text-slate-200 uppercase tracking-wider">Live path check (ping over the lab links)</div>
         <div className="flex flex-wrap items-center gap-3">
           <select value={pingSrc} onChange={e => setPingSrc(e.target.value)} className="p-2 bg-slate-950 border border-slate-700 rounded-lg text-slate-100">

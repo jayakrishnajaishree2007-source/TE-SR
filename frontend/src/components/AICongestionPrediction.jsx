@@ -3,18 +3,18 @@ import { Cpu, AlertTriangle, TrendingUp, ShieldCheck, CheckCircle2, Clock } from
 
 export default function AICongestionPrediction({ aiMetrics, isRerouted }) {
   return (
-    <div className="glass-panel rounded-xl p-5 flex flex-col justify-between h-full">
+    <div className="glass-panel rounded-2xl p-5 flex flex-col justify-between h-full">
       
       {/* Header */}
       <div>
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center space-x-2">
             <Cpu className="w-5 h-5 text-purple-400" />
-            <h3 className="text-sm font-bold text-slate-100">
+            <h3 className="text-sm font-bold text-slate-100 tracking-wide">
               XGBoost ML Congestion Engine
             </h3>
           </div>
-          <span className="px-2.5 py-0.5 text-xs font-mono rounded-full bg-purple-950/80 text-purple-300 border border-purple-800/60">
+          <span className="px-2.5 py-0.5 text-[11px] font-mono rounded-full bg-purple-950/80 text-purple-300 border border-purple-800/60">
             Proactive Early Warning Horizon
           </span>
         </div>
@@ -71,7 +71,7 @@ export default function AICongestionPrediction({ aiMetrics, isRerouted }) {
 
           {aiMetrics.featureImportances.map((item, i) => (
             <div key={i} className="space-y-1">
-              <div className="flex justify-between text-xs font-mono text-slate-300">
+              <div className="flex justify-between text-[11px] font-mono text-slate-300">
                 <span>{item.name}</span>
                 <span className="text-purple-400 font-semibold">{(item.importance * 100).toFixed(1)}%</span>
               </div>
@@ -87,7 +87,7 @@ export default function AICongestionPrediction({ aiMetrics, isRerouted }) {
       </div>
 
       {/* Footer Info */}
-      <div className="text-xs font-mono text-slate-400 bg-slate-950/60 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between">
+      <div className="text-[11px] font-mono text-slate-400 bg-slate-950/60 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between">
         <span className="flex items-center space-x-1.5">
           <Clock className="w-3.5 h-3.5 text-cyan-400" />
           <span>Model Artifact: xgboost_imminent_congestion.json</span>
