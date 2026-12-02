@@ -186,6 +186,7 @@ export default function EnterpriseMap({
   isLive = false, throughputMbps = 0, utilizationPct = 0, prediction = 'LOW',
   bottleneckLinkId = null, congested = false, validNext = [],
   apiBase = '/api', onNodeClick, onLinkClick, onHostClick, className = '', showBadge = true,
+  showZones = true, showMetrics = true, focusPath = false,
 }) {
   const model = useMapModel(apiBase);
   const { VB, ZONES: zones, NODES: nodes, HOSTS: hosts, LINKS: links, LINK_STYLE: linkStyle, GROUP_COLOR: groupColor } = model;
@@ -379,8 +380,8 @@ export default function EnterpriseMap({
         <rect x={-VB.w} y={-VB.h} width={VB.w * 3} height={VB.h * 3} fill="url(#em-grid)" />
 
         {/* Zones */}
-        {zones.map(z => (
-          <g key={z.id}>
+        {showZones && zones.map(z => (
+          <g key={z.id} className="transition-opacity duration-300">
             <rect x={z.x} y={z.y} width={z.w} height={z.h} rx="16" fill={z.color} fillOpacity="0.045"
                   stroke={z.color} strokeOpacity="0.28" strokeWidth="1" strokeDasharray="2 6" />
             <text x={z.x + 14} y={z.top ? z.y + 18 : z.y + z.h - 12} fill={z.color} fillOpacity="0.85" fontSize="11" fontWeight="700"
@@ -410,9 +411,11 @@ export default function EnterpriseMap({
           const isBott = congested && l.id === bottleneckLinkId;
           const w = widthFor(l.capacity);
           const stroke = down ? C.danger : isBott ? C.danger : isAct ? pathColor : isAlt ? C.purple : st.color;
-          const op = down ? 1 : hasPath ? (isAct || isAlt ? 1 : 0.4) : 0.8;
+          const dimOp = focusPath ? 0.14 : 0.4;
+          const op = down ? 1 : hasPath ? (isAct || isAlt ? 1 : dimOp) : 0.8;
+          const showPill = showMetrics || isAct || isAlt || down;
           return (
-            <g key={l.id} className="cursor-pointer"
+            <g key={l.id} className="cursor-pointer transition-opacity duration-300"
                onClick={(e) => { e.stopPropagation(); onLinkClick && onLinkClick(l); }}
                onMouseEnter={() => setHover({ kind: 'link', id: l.id })} onMouseLeave={() => setHover(null)}>
               <path d={g.d} stroke="transparent" strokeWidth="18" fill="none" />
@@ -422,11 +425,13 @@ export default function EnterpriseMap({
                 {down && <animate attributeName="opacity" values="1;0.25;1" dur="1.2s" repeatCount="indefinite" />}
               </path>
               {/* metric pill */}
-              <g transform={`translate(${g.lx}, ${g.ly})`} opacity={hasPath && !isAct && !isAlt && !down ? 0.7 : 1}>
-                <rect x={model.name === 'isp' ? -19 : -24} y="-8" width={model.name === 'isp' ? 38 : 48} height="16" rx="8" fill="#0b1220" stroke={down ? C.danger : isAct ? pathColor : '#334155'} strokeWidth="1" />
-                <text y="3.5" textAnchor="middle" fontSize={model.name === 'isp' ? 8.5 : 9.5} fontFamily="ui-monospace, monospace"
-                      fill={down ? '#fda4af' : isAct ? '#e0f2fe' : C.muted}>{down ? `${l.id} DOWN` : l.isis === false ? l.id : `${l.id}·${l.cost}`}</text>
-              </g>
+              {showPill && (
+                <g transform={`translate(${g.lx}, ${g.ly})`} opacity={hasPath && !isAct && !isAlt && !down ? (focusPath ? 0.2 : 0.7) : 1}>
+                  <rect x={model.name === 'isp' ? -19 : -24} y="-8" width={model.name === 'isp' ? 38 : 48} height="16" rx="8" fill="#0b1220" stroke={down ? C.danger : isAct ? pathColor : '#334155'} strokeWidth="1" />
+                  <text y="3.5" textAnchor="middle" fontSize={model.name === 'isp' ? 8.5 : 9.5} fontFamily="ui-monospace, monospace"
+                        fill={down ? '#fda4af' : isAct ? '#e0f2fe' : C.muted}>{down ? `${l.id} DOWN` : l.isis === false ? l.id : `${l.id}·${l.cost}`}</text>
+                </g>
+              )}
             </g>
           );
         })}
@@ -484,7 +489,7 @@ export default function EnterpriseMap({
           const anchor = side === 'right' ? 'start' : side === 'left' ? 'end' : 'middle';
           const lt = side === 'right' ? `translate(${R + 10}, -4)` : side === 'left' ? `translate(${-R - 10}, -4)` : `translate(0, ${R + 14})`;
           return (
-            <g key={n.id} transform={`translate(${n.x}, ${n.y})`} className="cursor-pointer" opacity={dimmed ? 0.72 : 1}
+            <g key={n.id} transform={`translate(${n.x}, ${n.y})`} className="cursor-pointer transition-opacity duration-300" opacity={dimmed ? (focusPath ? 0.25 : 0.72) : 1}
                onClick={(e) => { e.stopPropagation(); onNodeClick && onNodeClick(n.id); }}
                onMouseEnter={() => setHover({ kind: 'node', id: n.id })} onMouseLeave={() => setHover(null)}>
               {(onP || isSrc || isDst) && <circle r={R + 8} fill={ring} opacity="0.22" filter="url(#em-soft)">
