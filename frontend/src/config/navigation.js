@@ -12,6 +12,7 @@ import {
   GitMerge,
   BarChart3,
   Settings2,
+  Workflow,
 } from 'lucide-react';
 
 // Single source of truth for the console's information architecture.
@@ -32,6 +33,7 @@ export const NAV_GROUPS = [
     label: 'Intent',
     items: [
       { id: 'intents', label: 'Intent Translation', icon: Target, description: 'Natural-language intents to SR policies' },
+      { id: 'workflow', label: 'Intent Workflow', icon: Workflow, description: 'Closed-loop pipeline for the latest intent' },
       { id: 'copilot', label: 'AI Copilot', icon: Bot, description: 'Chat with the network assistant (Ollama)' },
     ],
   },
