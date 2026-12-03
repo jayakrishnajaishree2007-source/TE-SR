@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -62,6 +63,41 @@ _METRIC_CHECKS = [
     ("max_packet_loss_pct", "packet_loss_pct", "packet loss", "%"),
     ("max_utilization_pct", "utilization_pct", "utilisation", "%"),
 ]
+
+
+def _add_shortfall(out: Dict[str, Dict[str, Any]], key: str, label: str, unit: str, value: float, limit: float) -> None:
+    """Record how far a candidate misses one limit (keeps the worst miss per limit)."""
+    if key.startswith("min_"):
+        miss = (limit - value) / limit * 100 if limit else 100.0
+    else:
+        miss = (value - limit) / limit * 100 if limit else 100.0
+    miss = round(max(miss, 0.0), 1)
+    if key not in out or miss > out[key]["miss_pct"]:
+        out[key] = {"field": key, "label": label, "unit": unit, "value": round(value, 2), "limit": limit,
+                    "miss_pct": miss}
+
+
+def _relaxed(field: str, value: float) -> float:
+    """A round limit the path can meet: 6.42 ms -> 6.5 ms, 72.3 % -> 73 %, 640 Mbps available -> 640 Mbps."""
+    if field.startswith("min_"):
+        return float(math.floor(value))
+    if field.endswith("_ms"):
+        return math.ceil(value * 2) / 2
+    return float(math.ceil(value * 10) / 10) if value < 1 else float(math.ceil(value))
+
+
+def _closest(candidates: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    soft = [c for c in candidates if not c.get("hard_violations") and c.get("shortfalls")]
+    if not soft:
+        return None
+    best = min(soft, key=lambda c: (c["total_miss_pct"], c.get("live_score") if c.get("live_score") is not None
+                                    else c.get("score", 0)))
+    return {
+        "path": best["path"], "segment_list": best.get("segment_list"),
+        "candidate_index": best.get("candidate_index"), "shortfalls": best["shortfalls"],
+        "total_miss_pct": best["total_miss_pct"],
+        "suggested_constraints": {x["field"]: _relaxed(x["field"], x["value"]) for x in best["shortfalls"]},
+    }
 
 
 class IntentService:
@@ -262,6 +298,7 @@ class IntentService:
         self._write_policy(rec, analysis, reason=f"administrator review ({changed})")
         return self.get(intent_id)
 
+    BEST_EFFORT_MARGIN = 10.0  # points of total miss % a closer best-effort path must gain before moving live traffic
     REROUTE_MARGIN = 20.0  # live-score improvement needed to move a still-compliant policy (hysteresis)
     # A measured bottleneck at/above this utilisation makes a candidate non-compliant (same default as the
     # assurance engine's VIOLATED threshold; env ASSURANCE_UTIL_VIOLATED_PCT).
@@ -277,9 +314,36 @@ class IntentService:
         sel = pc.get("selected")
         cur = next((c for c in pc.get("candidates", []) if old_path and c.get("path") == old_path), None)
         cur_ok = bool(cur and cur["constraint_check"]["passed"])
-        if not sel:
+        be = pc.get("best_effort")
+        if not sel and dep and be:
+            # Traffic is flowing and no path meets the intent: do not wait for an administrator. Move it now to the
+            # path that misses by the least (make-before-break), mark it DEGRADED and log it; a later
+            # re-evaluation moves it back as soon as a compliant path exists.
+            cur_miss = cur.get("total_miss_pct") if cur and not cur.get("hard_violations") else None
+            if be["path"] == old_path:
+                outcome = "DEGRADED"
+                detail = (f"No path meets every constraint; the current path {' → '.join(old_path)} is already the "
+                          f"closest (misses by {be['total_miss_pct']:g}%).")
+            elif cur_miss is not None and cur_miss - be["total_miss_pct"] < self.BEST_EFFORT_MARGIN:
+                outcome = "DEGRADED"
+                detail = (f"No path meets every constraint; {' → '.join(be['path'])} is closer by less than "
+                          f"{self.BEST_EFFORT_MARGIN:g} points, so the current path is kept (hysteresis).")
+            else:
+                self.deploy(intent_id, reason=f"automatic best effort ({trigger}): {reason}", best_effort=True)
+                new = self._get(intent_id).get("deployment") or {}
+                ok = new.get("status") == "DEPLOYED"
+                outcome = "REROUTED_BEST_EFFORT" if ok else "REROUTE_FAILED"
+                why = ("current path broken: " + "; ".join(cur["hard_violations"]) if cur and cur.get("hard_violations")
+                       else f"current path misses by {cur_miss:g}%" if cur_miss is not None else "current path not usable")
+                detail = (f"No path meets every constraint. {' → '.join(old_path)} ⇒ {' → '.join(be['path'])} "
+                          f"(closest, misses by {be['total_miss_pct']:g}%; {why}). Administrator alerted.")
+        elif not sel:
             outcome = "DEGRADED"
-            detail = "No candidate meets every constraint; keeping the current path as best effort."
+            detail = ("No candidate meets every constraint and none is usable as best effort; keeping the current "
+                      "path." if dep else
+                      (f"Not deployed; no compliant path. Closest: {' → '.join(be['path'])} "
+                       f"(misses by {be['total_miss_pct']:g}%), waiting for an administrator to accept it."
+                       if be else "Not deployed; no compliant or usable path."))
         elif not dep:
             outcome = "COMPUTED"
             detail = f"Not deployed; best path now {' → '.join(sel['path'])}."
@@ -299,9 +363,13 @@ class IntentService:
         ts = now_iso()
         if outcome == "DEGRADED" and dep:
             self.repo.update_intent(intent_id, {"status": "DEGRADED", "updated_at": ts})
+        if outcome in ("REROUTED_BEST_EFFORT", "DEGRADED") and dep:
+            self.repo.add_event(intent_id, ts, "ALERT", f"Intent not met: {detail}")
         self.repo.add_event(intent_id, ts, f"REEVALUATED_{outcome}", f"[{trigger}] {reason} → {detail}")
         return {"ts": ts, "trigger": trigger, "reason": reason, "outcome": outcome, "detail": detail,
-                "old_path": old_path, "new_path": sel["path"] if sel else None,
+                "old_path": old_path,
+                "new_path": sel["path"] if sel else (be["path"] if outcome == "REROUTED_BEST_EFFORT" else None),
+                "best_effort": be if not sel else None,
                 "selected_live_score": sel.get("live_score") if sel else None,
                 "current_live_score": cur.get("live_score") if cur else None}
 
@@ -377,14 +445,17 @@ class IntentService:
         deployment = rec.get("deployment") if live else None
         rec["path_computation"], rec["deployment"] = result, deployment
         if live:
-            rec["status"] = "DEPLOYED"
+            rec["status"] = "DEGRADED" if (deployment or {}).get("best_effort") else "DEPLOYED"
         else:
             rec["status"] = "PATH_COMPUTED" if result["status"] == "COMPLIANT_PATH_FOUND" else self._status_for(analysis, rec.get("review"))
         self.repo.update_intent(intent_id, {"path_computation": result, "deployment": deployment, "status": rec["status"],
                                             "updated_at": ts})
         sel = result.get("selected") or {}
+        be = result.get("best_effort") or {}
         self.repo.add_event(intent_id, ts, "PATH_COMPUTED",
-                            f"{result['status']}: " + (" → ".join(sel.get("path", [])) or "no compliant candidate"))
+                            f"{result['status']}: " + (" → ".join(sel.get("path", [])) or "no compliant candidate"
+                                                      + (f"; closest {' → '.join(be['path'])} misses by "
+                                                         f"{be['total_miss_pct']:g}%" if be else "")))
         self._write_policy(rec, analysis, reason="SR path computed")
         return self.get(intent_id)
 
@@ -416,16 +487,22 @@ class IntentService:
         candidates = []
         for cand in evaluation.get("candidate_paths", []):
             violations = []
+            shortfalls: Dict[str, Dict[str, Any]] = {}
             for key, field_name, label, unit in _METRIC_CHECKS:
                 limit = getattr(n, key)
                 val = cand.get(field_name)
                 if limit is not None and val is not None and val > limit:
                     violations.append(f"{label} {val:g} {unit} > {limit:g} {unit}")
+                    _add_shortfall(shortfalls, key, label, unit, val, limit)
             if n.min_bandwidth_mbps is not None:
                 avail = (cand.get("bandwidth_mbps") or 0.0) * (1 - (cand.get("utilization_pct") or 0.0) / 100.0)
                 cand["available_bandwidth_mbps"] = round(avail, 1)
                 if avail < n.min_bandwidth_mbps:
                     violations.append(f"available bandwidth {avail:g} Mbps < {n.min_bandwidth_mbps:g} Mbps")
+                    _add_shortfall(shortfalls, "min_bandwidth_mbps", "available bandwidth", "Mbps", avail,
+                                   n.min_bandwidth_mbps)
+            cand["_shortfalls"] = shortfalls
+            cand["hard_violations"] = []
             cand["segment_list"] = [self.topology.node_sids.get(r) for r in cand.get("path", [])]
             cand["links"] = self.topology.path_links(cand.get("path", []))
             cand["isis_metric"] = self.topology.path_metric(cand.get("path", []))
@@ -451,19 +528,26 @@ class IntentService:
                                                + lat * w_lat + risk.get("risk_penalty", 0.0), 2)
                     v = cand["constraint_check"]["violations"]
                     if risk.get("down_links"):
-                        v.append(f"link(s) {', '.join(risk['down_links'])} down")
+                        msg = f"link(s) {', '.join(risk['down_links'])} down"
+                        v.append(msg)
+                        cand["hard_violations"].append(msg)
                     if util >= self.SATURATED_UTIL_PCT:
-                        v.append(f"bottleneck {risk.get('bottleneck_link')} saturated "
-                                 f"({util:g}% ≥ {self.SATURATED_UTIL_PCT:g}%)")
+                        msg = (f"bottleneck {risk.get('bottleneck_link')} saturated "
+                               f"({util:g}% ≥ {self.SATURATED_UTIL_PCT:g}%)")
+                        v.append(msg)
+                        cand["hard_violations"].append(msg)
                     lim = n.max_utilization_pct
                     if lim is not None and util > lim:
                         v.append(f"measured utilisation {util:g}% > {lim:g}%")
+                        _add_shortfall(cand["_shortfalls"], "max_utilization_pct", "utilisation", "%", util, lim)
                     if n.min_bandwidth_mbps is not None:
                         cap = risk.get("bottleneck_capacity_mbps") or 0.0
                         free = cap - (risk.get("bottleneck_mbps") or 0.0)
                         cand["measured_free_mbps"] = round(free, 1)
                         if cap and n.min_bandwidth_mbps > cap:
                             v.append(f"bottleneck capacity {cap:g} Mbps < {n.min_bandwidth_mbps:g} Mbps")
+                            _add_shortfall(cand["_shortfalls"], "min_bandwidth_mbps", "bottleneck capacity", "Mbps",
+                                           cap, n.min_bandwidth_mbps)
                     cand["constraint_check"]["passed"] = not v
                 notes.append("Candidates were scored with live link telemetry and the ML congestion model "
                              f"(telemetry {risks[0].get('telemetry_ts')}).")
@@ -482,6 +566,15 @@ class IntentService:
                    "constraints was chosen.")
         else:
             selected, how = None, "No candidate meets every constraint."
+        for c in candidates:
+            sf = list(c.pop("_shortfalls", {}).values())
+            c["shortfalls"] = sf
+            c["total_miss_pct"] = round(sum(x["miss_pct"] for x in sf), 1)
+        best_effort = None if selected else _closest(candidates)
+        if best_effort:
+            how += (f" Closest: {' → '.join(best_effort['path'])}, which misses by "
+                    + "; ".join(f"{x['label']} {x['value']:g} vs {x['limit']:g} {x['unit']} ({x['miss_pct']:g}%)"
+                                for x in best_effort["shortfalls"]) + ".")
         if not ctx.get("is_live"):
             notes.append("Live telemetry is not running, so the engine used its idle defaults "
                          f"(utilisation {util:g}%, congestion {cur_c}/{pred_c}).")
@@ -507,6 +600,10 @@ class IntentService:
             "selected": {"path": selected["path"], "segment_list": selected["segment_list"],
                          "candidate_index": selected.get("candidate_index"), "score": selected.get("score"),
                          "live_score": selected.get("live_score"), "ml_risk": selected.get("ml_risk")} if selected else None,
+            # Closest candidate when none is compliant: no hard violation (down/saturated link, excluded node),
+            # smallest total miss on the soft limits. A new intent deploys it only when an administrator accepts;
+            # a live flow is moved onto it automatically by reevaluate().
+            "best_effort": best_effort,
             "risk_scored": risk_used,
             "engine_selected_path": engine_sel.get("path") if engine_sel else None,
             # What plain IS-IS forwards today (metric-shortest over the same topology), for comparison.
@@ -568,27 +665,43 @@ class IntentService:
             "mechanism_note": res.get("mechanism_note") or "policy routing",
         }
 
-    def deploy(self, intent_id: str, reason: str = "operator deploy") -> IntentRecord:
+    def deploy(self, intent_id: str, reason: str = "operator deploy", best_effort: bool = False) -> IntentRecord:
+        """Install the selected path, or with ``best_effort`` the closest non-compliant one (status DEGRADED)."""
         rec = self._get(intent_id)
         pc = rec.get("path_computation")
-        if rec["status"] not in ("PATH_COMPUTED", "DEPLOY_FAILED", "DEPLOYED", "WITHDRAWN", "DEGRADED") or not pc or not pc.get("selected"):
-            raise ConflictError("Compute a compliant SR path for this intent before deploying it.")
+        if best_effort:
+            if not pc or not pc.get("best_effort") or rec["status"] == "INVALID":
+                raise ConflictError("There is no closest-path suggestion to accept; compute the SR path first.")
+            choice = pc["best_effort"]
+        else:
+            if rec["status"] not in ("PATH_COMPUTED", "DEPLOY_FAILED", "DEPLOYED", "WITHDRAWN", "DEGRADED") or not pc or not pc.get("selected"):
+                raise ConflictError("Compute a compliant SR path for this intent before deploying it.")
+            choice = pc["selected"]
         analysis = IntentAnalysis(**rec["analysis"])
-        path = pc["selected"]["path"]
+        path = choice["path"]
+        ok_status = "DEGRADED" if best_effort else "DEPLOYED"
+        be_info = ({"shortfalls": choice["shortfalls"], "total_miss_pct": choice["total_miss_pct"],
+                    "suggested_constraints": choice.get("suggested_constraints"), "accepted_reason": reason}
+                   if best_effort else None)
         if self.deployer:
-            deployment = self._deploy_dataplane(rec, analysis, path, pc["selected"].get("segment_list"), reason)
+            deployment = self._deploy_dataplane(rec, analysis, path, choice.get("segment_list"), reason)
             deployed = deployment["status"] == "DEPLOYED"
+            deployment["best_effort"] = be_info
             ts = deployment["attempted_at"]
             rec["deployment"] = deployment
-            rec["status"] = "DEPLOYED" if deployed else "DEPLOY_FAILED"
+            rec["status"] = ok_status if deployed else "DEPLOY_FAILED"
             self.repo.update_intent(intent_id, {"deployment": deployment, "status": rec["status"], "updated_at": ts})
             v = deployment.get("verification") or {}
             detail = (f"{' → '.join(path)} via policy routing ({len(deployment['entries'])} router entries); "
                       f"traceroute {' → '.join(v.get('traceroute_routers') or [])} "
                       f"{'matches' if v.get('matches_policy') else 'DOES NOT match'} the policy path"
                       if deployed else deployment["error"])
-            self.repo.add_event(intent_id, ts, "DEPLOYED" if deployed else "DEPLOY_FAILED", detail)
-            self._write_policy(rec, analysis, reason="deployment " + ("installed" if deployed else "failed"))
+            if deployed and best_effort:
+                detail = f"BEST EFFORT (misses by {choice['total_miss_pct']:g}%): " + detail
+            self.repo.add_event(intent_id, ts, ("DEPLOYED_BEST_EFFORT" if best_effort else "DEPLOYED") if deployed
+                                else "DEPLOY_FAILED", detail)
+            self._write_policy(rec, analysis, reason="deployment " + ("installed" if deployed else "failed")
+                               + (" (best effort)" if best_effort and deployed else ""))
             return self.get(intent_id)
         if not self.path_engine or not self.path_engine.apply:
             raise ConflictError("No SR policy apply engine is connected.")
@@ -612,13 +725,17 @@ class IntentService:
             "error": None if deployed else (error or "The SR apply engine did not report verified forwarding."),
             "mechanism_note": "The existing apply engine installs the next hop on the headend with 'ip route replace' "
                               "and verifies it with 'ip route get'; it does not program an SR-MPLS/SRv6 label stack.",
+            "best_effort": be_info,
         }
         rec["deployment"] = deployment
-        rec["status"] = "DEPLOYED" if deployed else "DEPLOY_FAILED"
+        rec["status"] = ok_status if deployed else "DEPLOY_FAILED"
         self.repo.update_intent(intent_id, {"deployment": deployment, "status": rec["status"], "updated_at": ts})
-        self.repo.add_event(intent_id, ts, "DEPLOYED" if deployed else "DEPLOY_FAILED",
-                            deployment["verification"] or deployment["error"] or "")
-        self._write_policy(rec, analysis, reason="deployment " + ("verified" if deployed else "failed"))
+        self.repo.add_event(intent_id, ts, ("DEPLOYED_BEST_EFFORT" if best_effort else "DEPLOYED") if deployed
+                            else "DEPLOY_FAILED",
+                            (f"BEST EFFORT (misses by {choice['total_miss_pct']:g}%): " if best_effort and deployed else "")
+                            + (deployment["verification"] or deployment["error"] or ""))
+        self._write_policy(rec, analysis, reason="deployment " + ("verified" if deployed else "failed")
+                           + (" (best effort)" if best_effort and deployed else ""))
         return self.get(intent_id)
 
     # ------------------------------------------------------------------ catalog

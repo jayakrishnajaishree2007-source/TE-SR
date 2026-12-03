@@ -149,7 +149,10 @@ def create_intent_router(service: IntentService) -> APIRouter:
         return _guard(service.compute_path, intent_id)
 
     @router.post("/api/intents/{intent_id}/deploy", response_model=IntentRecord)
-    def deploy_intent(intent_id: str):
+    def deploy_intent(intent_id: str, best_effort: bool = Query(False, description=(
+            "Accept the closest path when no path meets every constraint (the intent becomes DEGRADED)."))):
+        if best_effort:
+            return _guard(service.deploy, intent_id, "administrator accepted the closest path", True)
         return _guard(service.deploy, intent_id)
 
     return router

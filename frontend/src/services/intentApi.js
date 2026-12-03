@@ -57,6 +57,7 @@ export const intentApi = {
   regeneratePolicy: (id) => request(`/api/intents/${id}/policy`, { method: 'POST' }),
   computePath: (id) => request(`/api/intents/${id}/compute-path`, { method: 'POST' }),
   deploy: (id) => request(`/api/intents/${id}/deploy`, { method: 'POST' }),
+  deployBestEffort: (id) => request(`/api/intents/${id}/deploy?best_effort=true`, { method: 'POST' }),
   workflow: (id) => request(`/api/intents/${id}/workflow`),
   assurance: (id) => request(`/api/intents/${id}/assurance`),
   assure: (id) => request(`/api/intents/${id}/assure`, { method: 'POST' }),

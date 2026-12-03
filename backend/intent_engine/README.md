@@ -55,6 +55,16 @@ contradictory bounds, unsupported operation, bad unit). A valid request can stil
 `AT_RISK` (no path when avoiding a router, bandwidth above link capacity, low headroom). Latency, jitter, loss
 and utilisation limits are checked at path computation against the path engine's estimates.
 
+**When no path meets the intent** (e.g. 5 ms latency where the best path is 6.42 ms), compute-path returns
+`NO_COMPLIANT_PATH` plus a `best_effort` suggestion: the candidate with no hard violation (down or saturated link,
+excluded router) that misses the soft limits (latency, jitter, loss, utilisation, bandwidth) by the smallest total
+percentage, with a relaxed limit it would meet.
+- *New intent*: nothing is installed until an administrator accepts it (`POST /api/intents/{id}/deploy?best_effort=true`);
+  the intent is then `DEGRADED`.
+- *Live flow*: re-evaluation moves the traffic to the closest path automatically (make-before-break), marks it
+  `DEGRADED` and logs an `ALERT`, unless the current path is within 10 points of it (hysteresis). As soon as a
+  compliant path exists again it is moved back and becomes `DEPLOYED`.
+
 **Statuses.** `INVALID` → fix errors. `NEEDS_REVIEW` → valid with warnings; an admin review with
 `approve` moves it to `VALIDATED`. `PATH_COMPUTED` → a candidate meets all constraints.
 `DEPLOYED` only when the existing `/sr-policy/apply` engine reports `FORWARDING_VERIFIED`; otherwise
@@ -92,7 +102,7 @@ goes through the validator.
 | GET | `/api/intents/{id}/policy/versions` | Version list |
 | GET | `/api/policies`, `/api/policies/{policy_id}`, `/api/policies/{policy_id}/export` | Policies and JSON download |
 | POST | `/api/intents/{id}/compute-path` | Run the SR path engine and check constraints |
-| POST | `/api/intents/{id}/deploy` | Hand the computed path to `/sr-policy/apply` |
+| POST | `/api/intents/{id}/deploy` | Hand the computed path to `/sr-policy/apply` (`?best_effort=true` accepts the closest path) |
 
 ## Tests
 
