@@ -116,6 +116,13 @@ def assign_priority(text: str, entities: Entities, normalized: NormalizedConstra
         return Priority(level=chosen, value=levels[chosen], rule="EXPLICIT_KEYWORD",
                         rationale=f"Stated in the request: {phrases}.", explicit=True), conflicts
 
+    verb = next((m.group(0) for pat in lexicon.PRIORITY_VERBS
+                 for m in [re.search(r"\b(?:" + pat + r")\b", text, re.IGNORECASE)] if m and not _negated(text, m.start())), None)
+    if verb:
+        return Priority(level="HIGH", value=levels["HIGH"], rule="EXPLICIT_KEYWORD",
+                        rationale=f"'{verb}' asks for preferential treatment without naming a level; HIGH was used.",
+                        explicit=True), conflicts
+
     level, rule, reasons = "MEDIUM", "DEFAULT", ["No priority wording, application or strict SLA found; default MEDIUM."]
     if entities.application:
         spec = lexicon.APPLICATIONS[entities.application.key]
@@ -205,7 +212,23 @@ def classify(
     share = cat_scores[top] / total
     direct_categories = [c for c in ranked if cat_direct[c]]
 
-    if len(direct_categories) >= 3 and share < 0.45:
+    tied_direct = (len(ranked) >= 2 and cat_direct[ranked[0]] and cat_direct[ranked[1]]
+                   and abs(cat_scores[ranked[0]] - cat_scores[ranked[1]]) < 1e-9)
+    if tied_direct:
+        # "low latency and high bandwidth": two goals carry equal weight. Picking either one would silently drop the
+        # other, so the balanced category (which scores latency, bandwidth, jitter and loss together) is used.
+        category = lexicon.FALLBACK_CATEGORY
+        confidence = None
+        tied = [c for c in ranked if cat_direct[c] and abs(cat_scores[c] - cat_scores[top]) < 1e-9]
+        method = (f"The request gives equal weight to {' and '.join(tied)} ({cat_scores[top]:g} evidence points each), "
+                  f"so the balanced category was chosen by rule to optimise for all of them; every stated "
+                  f"constraint is still enforced at path computation.")
+        secondary = tied
+        conflicts.append(Conflict(
+            type="MIXED", items=tied,
+            message=(f"Equal-weight goals ({', '.join(tied)}) were combined into {lexicon.FALLBACK_CATEGORY} instead of "
+                     f"keeping only one. An administrator can pick a single category in review.")))
+    elif len(direct_categories) >= 3 and share < 0.45:
         category = lexicon.FALLBACK_CATEGORY
         confidence = None
         method = (f"{len(direct_categories)} categories have direct evidence and none holds a clear majority "

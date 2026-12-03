@@ -109,7 +109,7 @@ class Objective(BaseModel):
 
 
 class Conflict(BaseModel):
-    type: Literal["TRADE_OFF", "CONTRADICTION"]
+    type: Literal["TRADE_OFF", "CONTRADICTION", "MIXED"]
     items: List[str]
     message: str
 

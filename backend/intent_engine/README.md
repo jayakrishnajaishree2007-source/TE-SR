@@ -34,8 +34,18 @@ constraints weigh 1.0; an application's usual needs ("voice") weigh 0.5. Confide
 category's share of all evidence. With no evidence, or when three or more categories have direct evidence
 and none has a clear majority (BALANCED_QOS by rule), no confidence is reported.
 
+**Mixed goals.** When two categories have direct evidence with exactly equal weight ("low latency and high
+bandwidth"), BALANCED_QOS is used so neither goal is dropped, with a `MIXED_OBJECTIVES` note. Otherwise the
+stronger goal wins and the others are listed as secondary categories.
+
+**Negation and paraphrases.** "doesn't go through R2" / "must not use R4" exclude the router (they used to read as
+waypoints). "should not have high latency", "avoid high packet loss", "avoid highly utilised links" state the
+matching objective. A limit with no metric or unit ("keep it under 30") raises an `AMBIGUOUS_VALUE` warning
+instead of being dropped.
+
 **Priority**, first rule that applies:
 1. Explicit words (`critical`, `urgent`, `high priority`, `best effort`, ...). Several different levels → highest wins, flagged.
+   "Prioritise" with no level named means HIGH.
 2. Application default (voice, video conferencing, transactional, control: HIGH; streaming, gaming, web: MEDIUM; bulk: LOW).
 3. Strict SLA (latency ≤ 10 ms, jitter ≤ 5 ms or loss ≤ 0.1%) raises the level to at least HIGH.
 4. Otherwise MEDIUM.

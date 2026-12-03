@@ -234,7 +234,7 @@ def validate(
               suggestion=f"Use a {'time unit (ms)' if mm['metric'] in ('latency', 'jitter') else 'rate unit (Mbps/Gbps)' if mm['metric'] == 'bandwidth' else 'percentage'}.")
     for un in unresolved:
         r.add("AMBIGUOUS_VALUE", "WARNING", "AMBIGUOUS", f"'{un['text']}': {un['reason']}",
-              suggestion="Say which metric it limits, e.g. 'packet loss below 1%' or 'utilisation below 70%'.")
+              suggestion=un.get("suggestion") or "Say which metric it limits, e.g. 'packet loss below 1%' or 'utilisation below 70%'.")
     r.check("Constraint values and units valid", value_errors == 0,
             f"{len(constraints)} constraint(s) checked" if value_errors == 0 else f"{value_errors} invalid value(s)")
 
@@ -246,6 +246,8 @@ def validate(
                 contradictions += 1
             r.add("PRIORITY_CONFLICT" if is_priority else "OBJECTIVE_CONTRADICTION",
                   "WARNING" if is_priority else "ERROR", "CONTRADICTION", cf.message)
+        elif cf.type == "MIXED":
+            r.add("MIXED_OBJECTIVES", "INFO", "ASSUMPTION", cf.message, field="objectives")
         else:
             r.add("OBJECTIVE_TRADE_OFF", "INFO", "CONTRADICTION",
                   f"Trade-off between {' and '.join(cf.items)}: {cf.message}")
