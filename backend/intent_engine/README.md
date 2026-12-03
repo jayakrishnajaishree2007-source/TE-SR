@@ -61,6 +61,21 @@ and utilisation limits are checked at path computation against the path engine's
 `DEPLOY_FAILED`. That engine sets the headend next hop with `ip route replace`; it does not program an SR
 label stack.
 
+## Trained objective model (`ml/`)
+
+The rules are backed by a small offline model (TF-IDF word + character n-grams, one-vs-rest logistic regression,
+scikit-learn). It is trained on synthetic labelled intents (`ml/dataset.py`) and only adds evidence (weight 0.75)
+for objectives the rules missed. It is skipped for text that names no router or application, never overrides a
+negated or dismissed metric ("we don't care about latency", "throughput is not important"), and everything still
+goes through the validator.
+
+- Retrain and re-score: `python -m backend.intent_engine.ml.train` (writes `objective_model.joblib`,
+  `evaluation.json`, `EVALUATION.md`). If the saved model can't be loaded (e.g. another scikit-learn version), it is
+  retrained in memory at startup in about a second.
+- Disable: `INTENT_ML=0` (rules only).
+- Results: see `ml/EVALUATION.md`. On phrasings never seen in training, rules alone find 14% of stated objectives
+  (precision 1.0); rules + model find about 37% at about 0.86 precision.
+
 ## API
 
 | Method | Path | Purpose |

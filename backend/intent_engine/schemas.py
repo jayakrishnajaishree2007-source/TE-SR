@@ -94,7 +94,7 @@ class NormalizedConstraints(BaseModel):
 
 # ----------------------------------------------------------- classification
 class ObjectiveEvidence(BaseModel):
-    source: Literal["explicit", "constraint", "application", "admin"]
+    source: Literal["explicit", "constraint", "application", "admin", "model"]
     text: str
     weight: float
 

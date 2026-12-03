@@ -259,5 +259,20 @@ UNSUPPORTED_OPERATIONS = {
     "COST_ROUTING": [r"cheapest", r"lowest cost", r"monetary", r"dollars?", r"\$\d+"],
 }
 
+# Words for the metric behind each objective, and phrasings that dismiss it ("throughput is not important").
+# Used to stop the trained model from reading a dismissed metric as a goal.
+OBJECTIVE_METRIC_WORDS = {
+    "MINIMIZE_LATENCY": r"(?:latency|delay|lag|response time|speed)",
+    "MAXIMIZE_BANDWIDTH": r"(?:bandwidth|throughput|capacity)",
+    "MINIMIZE_PACKET_LOSS": r"(?:packet loss|loss|drops?|reliability)",
+    "MINIMIZE_JITTER": r"(?:jitter|delay variation)",
+    "AVOID_CONGESTION": r"(?:congestion|utili[sz]ation|link load|load)",
+    "LOAD_BALANCE": r"(?:load balancing|balancing)",
+}
+DISMISS_BEFORE = [r"ignore", r"ignoring", r"regardless of", r"don'?t care about", r"do not care about", r"not concerned (?:with|about)",
+                  r"no need for", r"never mind(?: the)?", r"forget about"]
+DISMISS_AFTER = [r"(?:is|are)?\s*(?:not|n'?t) (?:important|a concern|an issue|a priority|needed|critical)", r"(?:is|are)?\s*irrelevant",
+                 r"(?:is|are)?\s*unimportant", r"does ?n[o']?t matter", r"do(?:es)? not matter", r"(?:is|are)? ?fine either way"]
+
 NEGATIONS = [r"not", r"no", r"don'?t", r"do not", r"never", r"without", r"isn'?t", r"doesn'?t", r"does not", r"ignore",
              r"regardless of", r"don'?t care about", r"not concerned with"]

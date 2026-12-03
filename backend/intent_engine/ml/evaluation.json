@@ -1,0 +1,421 @@
+{
+  "trained_at": "2026-12-03 09:13:15",
+  "sklearn": "1.9.1",
+  "train_size": 6000,
+  "train_seconds": 0.9,
+  "threshold": 0.5,
+  "model_file_kb": 226,
+  "results": {
+    "seen": {
+      "rules": {
+        "micro_precision": 0.982,
+        "micro_recall": 0.927,
+        "micro_f1": 0.953,
+        "exact_match": 0.894,
+        "per_objective": {
+          "MINIMIZE_LATENCY": {
+            "precision": 1.0,
+            "recall": 0.893,
+            "f1": 0.944,
+            "support": 150
+          },
+          "MAXIMIZE_BANDWIDTH": {
+            "precision": 1.0,
+            "recall": 0.882,
+            "f1": 0.937,
+            "support": 169
+          },
+          "MINIMIZE_PACKET_LOSS": {
+            "precision": 1.0,
+            "recall": 0.994,
+            "f1": 0.997,
+            "support": 174
+          },
+          "MINIMIZE_JITTER": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 160
+          },
+          "AVOID_CONGESTION": {
+            "precision": 0.907,
+            "recall": 0.982,
+            "f1": 0.943,
+            "support": 168
+          },
+          "LOAD_BALANCE": {
+            "precision": 1.0,
+            "recall": 0.8,
+            "f1": 0.889,
+            "support": 160
+          }
+        },
+        "n": 800
+      },
+      "model": {
+        "micro_precision": 1.0,
+        "micro_recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_match": 1.0,
+        "per_objective": {
+          "MINIMIZE_LATENCY": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 150
+          },
+          "MAXIMIZE_BANDWIDTH": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 169
+          },
+          "MINIMIZE_PACKET_LOSS": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 174
+          },
+          "MINIMIZE_JITTER": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 160
+          },
+          "AVOID_CONGESTION": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 168
+          },
+          "LOAD_BALANCE": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 160
+          }
+        },
+        "n": 800
+      },
+      "rules+model": {
+        "micro_precision": 0.983,
+        "micro_recall": 0.994,
+        "micro_f1": 0.988,
+        "exact_match": 0.973,
+        "per_objective": {
+          "MINIMIZE_LATENCY": {
+            "precision": 1.0,
+            "recall": 0.993,
+            "f1": 0.997,
+            "support": 150
+          },
+          "MAXIMIZE_BANDWIDTH": {
+            "precision": 1.0,
+            "recall": 0.994,
+            "f1": 0.997,
+            "support": 169
+          },
+          "MINIMIZE_PACKET_LOSS": {
+            "precision": 1.0,
+            "recall": 0.994,
+            "f1": 0.997,
+            "support": 174
+          },
+          "MINIMIZE_JITTER": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 160
+          },
+          "AVOID_CONGESTION": {
+            "precision": 0.907,
+            "recall": 0.982,
+            "f1": 0.943,
+            "support": 168
+          },
+          "LOAD_BALANCE": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 160
+          }
+        },
+        "n": 800
+      }
+    },
+    "unseen": {
+      "rules": {
+        "micro_precision": 1.0,
+        "micro_recall": 0.136,
+        "micro_f1": 0.239,
+        "exact_match": 0.194,
+        "per_objective": {
+          "MINIMIZE_LATENCY": {
+            "precision": 1.0,
+            "recall": 0.089,
+            "f1": 0.163,
+            "support": 180
+          },
+          "MAXIMIZE_BANDWIDTH": {
+            "precision": 1.0,
+            "recall": 0.129,
+            "f1": 0.229,
+            "support": 155
+          },
+          "MINIMIZE_PACKET_LOSS": {
+            "precision": 1.0,
+            "recall": 0.132,
+            "f1": 0.233,
+            "support": 152
+          },
+          "MINIMIZE_JITTER": {
+            "precision": 1.0,
+            "recall": 0.148,
+            "f1": 0.258,
+            "support": 155
+          },
+          "AVOID_CONGESTION": {
+            "precision": 1.0,
+            "recall": 0.351,
+            "f1": 0.52,
+            "support": 148
+          },
+          "LOAD_BALANCE": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 173
+          }
+        },
+        "n": 800
+      },
+      "model": {
+        "micro_precision": 0.675,
+        "micro_recall": 0.323,
+        "micro_f1": 0.437,
+        "exact_match": 0.261,
+        "per_objective": {
+          "MINIMIZE_LATENCY": {
+            "precision": 0.41,
+            "recall": 0.178,
+            "f1": 0.248,
+            "support": 180
+          },
+          "MAXIMIZE_BANDWIDTH": {
+            "precision": 0.566,
+            "recall": 0.361,
+            "f1": 0.441,
+            "support": 155
+          },
+          "MINIMIZE_PACKET_LOSS": {
+            "precision": 0.535,
+            "recall": 0.303,
+            "f1": 0.387,
+            "support": 152
+          },
+          "MINIMIZE_JITTER": {
+            "precision": 0.833,
+            "recall": 0.161,
+            "f1": 0.27,
+            "support": 155
+          },
+          "AVOID_CONGESTION": {
+            "precision": 0.828,
+            "recall": 0.486,
+            "f1": 0.613,
+            "support": 148
+          },
+          "LOAD_BALANCE": {
+            "precision": 0.988,
+            "recall": 0.462,
+            "f1": 0.63,
+            "support": 173
+          }
+        },
+        "n": 800
+      },
+      "rules+model": {
+        "micro_precision": 0.857,
+        "micro_recall": 0.374,
+        "micro_f1": 0.521,
+        "exact_match": 0.357,
+        "per_objective": {
+          "MINIMIZE_LATENCY": {
+            "precision": 0.426,
+            "recall": 0.161,
+            "f1": 0.234,
+            "support": 180
+          },
+          "MAXIMIZE_BANDWIDTH": {
+            "precision": 1.0,
+            "recall": 0.439,
+            "f1": 0.61,
+            "support": 155
+          },
+          "MINIMIZE_PACKET_LOSS": {
+            "precision": 1.0,
+            "recall": 0.414,
+            "f1": 0.586,
+            "support": 152
+          },
+          "MINIMIZE_JITTER": {
+            "precision": 0.833,
+            "recall": 0.161,
+            "f1": 0.27,
+            "support": 155
+          },
+          "AVOID_CONGESTION": {
+            "precision": 0.864,
+            "recall": 0.642,
+            "f1": 0.736,
+            "support": 148
+          },
+          "LOAD_BALANCE": {
+            "precision": 0.988,
+            "recall": 0.462,
+            "f1": 0.63,
+            "support": 173
+          }
+        },
+        "n": 800
+      }
+    },
+    "hand": {
+      "rules": {
+        "micro_precision": 1.0,
+        "micro_recall": 0.375,
+        "micro_f1": 0.545,
+        "exact_match": 0.375,
+        "per_objective": {
+          "MINIMIZE_LATENCY": {
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.667,
+            "support": 4
+          },
+          "MAXIMIZE_BANDWIDTH": {
+            "precision": 1.0,
+            "recall": 0.667,
+            "f1": 0.8,
+            "support": 3
+          },
+          "MINIMIZE_PACKET_LOSS": {
+            "precision": 1.0,
+            "recall": 0.333,
+            "f1": 0.5,
+            "support": 3
+          },
+          "MINIMIZE_JITTER": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          },
+          "AVOID_CONGESTION": {
+            "precision": 1.0,
+            "recall": 0.333,
+            "f1": 0.5,
+            "support": 3
+          },
+          "LOAD_BALANCE": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          }
+        },
+        "n": 16
+      },
+      "model": {
+        "micro_precision": 0.833,
+        "micro_recall": 0.625,
+        "micro_f1": 0.714,
+        "exact_match": 0.625,
+        "per_objective": {
+          "MINIMIZE_LATENCY": {
+            "precision": 0.75,
+            "recall": 0.75,
+            "f1": 0.75,
+            "support": 4
+          },
+          "MAXIMIZE_BANDWIDTH": {
+            "precision": 0.667,
+            "recall": 0.667,
+            "f1": 0.667,
+            "support": 3
+          },
+          "MINIMIZE_PACKET_LOSS": {
+            "precision": 1.0,
+            "recall": 0.333,
+            "f1": 0.5,
+            "support": 3
+          },
+          "MINIMIZE_JITTER": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          },
+          "AVOID_CONGESTION": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 3
+          },
+          "LOAD_BALANCE": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          }
+        },
+        "n": 16
+      },
+      "rules+model": {
+        "micro_precision": 0.846,
+        "micro_recall": 0.688,
+        "micro_f1": 0.759,
+        "exact_match": 0.625,
+        "per_objective": {
+          "MINIMIZE_LATENCY": {
+            "precision": 0.75,
+            "recall": 0.75,
+            "f1": 0.75,
+            "support": 4
+          },
+          "MAXIMIZE_BANDWIDTH": {
+            "precision": 0.75,
+            "recall": 1.0,
+            "f1": 0.857,
+            "support": 3
+          },
+          "MINIMIZE_PACKET_LOSS": {
+            "precision": 1.0,
+            "recall": 0.333,
+            "f1": 0.5,
+            "support": 3
+          },
+          "MINIMIZE_JITTER": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          },
+          "AVOID_CONGESTION": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 3
+          },
+          "LOAD_BALANCE": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          }
+        },
+        "n": 16
+      }
+    }
+  }
+}
