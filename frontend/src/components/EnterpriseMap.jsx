@@ -136,7 +136,7 @@ function buildIspModel(t) {
   zones.push({ id: 'cust', label: 'CUSTOMERS', x: SX(320), y: SY(570), w: SX(520) - SX(320), h: SY(735) - SY(570), color: '#fb923c', top: true });
   return {
     name: 'isp', VB: { w: 1240, h: 820, x0: 0, y0: 0 }, ZONES: zones, NODES: nodes, HOSTS: hosts, LINKS: links,
-    LINK_STYLE: ISP_LINK_STYLE, GROUP_COLOR: ISP_GROUP_COLOR, nodeR: 19, hostW: 112, title: 'IS-IS · SR-MPLS · BGP live',
+    LINK_STYLE: ISP_LINK_STYLE, GROUP_COLOR: ISP_GROUP_COLOR, nodeR: 19, hostW: 112, title: 'IS-IS · BGP live',
     widthFor: (cap) => (cap >= 1000 ? 3.6 : cap >= 400 ? 3.0 : cap >= 100 ? 2.2 : 1.4),
     legend: [['Core 100G', '#818cf8', null, 3.6], ['Long-haul 40G', '#fbbf24', '12 6', 3.0], ['PE 40G', '#6ee7b7', null, 3.0],
       ['Metro 10G', '#7dd3fc', null, 2.2], ['eBGP', '#c084fc', '8 5', 2.2], ['IXP port', '#2dd4bf', '1 5', 2.2]],

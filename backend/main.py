@@ -3042,7 +3042,9 @@ def get_live_frr_status():
         "convergence_status": ("CONVERGED" if full_reach else "CONVERGING") if converged else ("DEGRADED" if adj_up else "DOWN"),
         # VERIFIED additionally needs every host LAN reachable from every router
         "connectivity_status": "VERIFIED" if (converged and full_reach and lans_ok) else ("PARTIAL" if adj_up else "UNAVAILABLE"),
-        "segment_routing": (f"IS-IS SR-MPLS (SRGB {TOPO.SRGB[0]}-{TOPO.SRGB[1]})" if hasattr(TOPO, "SRGB") else "disabled"),
+        "segment_routing": (f"IS-IS SR-MPLS (SRGB {TOPO.SRGB[0]}-{TOPO.SRGB[1]})" if getattr(TOPO, "SR_MPLS", False)
+                            else (f"SIDs planned (SRGB {TOPO.SRGB[0]}-{TOPO.SRGB[1]}), SR off: no MPLS kernel"
+                                  if hasattr(TOPO, "SRGB") else "disabled")),
         "sr_dataplane": sr_dataplane_status(),
         "topology": TOPOLOGY_NAME,
         "node_statuses": node_statuses,

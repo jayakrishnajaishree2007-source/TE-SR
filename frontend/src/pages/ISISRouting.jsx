@@ -141,7 +141,7 @@ export default function ISISRouting() {
             <Compass className="w-5 h-5 text-indigo-400" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-100">IS-IS Routing — Enterprise Lab (live)</h1>
+            <h1 className="text-xl font-bold text-slate-100">IS-IS Routing — {isEnterprise ? 'Enterprise Lab' : 'ISP Backbone'} (live)</h1>
             <p className="text-xs text-slate-400">
               Area CORE 49.0001 · Level-2 · data from FRR via vtysh{lastRefresh ? ` · refreshed ${lastRefresh}` : ''}
             </p>
@@ -188,7 +188,11 @@ export default function ISISRouting() {
           <div className="p-3 rounded-xl border border-slate-800 bg-slate-900/60">
             <div className="text-slate-400">Segment routing</div>
             <div className="text-lg font-bold text-slate-300">{status.segment_routing}</div>
-            <div className="text-slate-500">{status.sr_dataplane}</div>
+            <div className="text-slate-500">
+              {typeof status.sr_dataplane === 'object' && status.sr_dataplane
+                ? `intents: ${status.sr_dataplane.mode === 'sr-mpls' ? 'SR-MPLS label push' : 'per-hop policy routing'} · ${status.sr_dataplane.detail}`
+                : status.sr_dataplane}
+            </div>
           </div>
         </div>
       )}
