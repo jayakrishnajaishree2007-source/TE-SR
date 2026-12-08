@@ -1,4 +1,5 @@
 #!/bin/bash
+ROOT="$(cd "$(dirname "$0")" && pwd)"
 echo "=== Starting Persistent Services with tmux ==="
 
 # Kill existing tmux sessions if any
@@ -16,7 +17,7 @@ sleep 1
 if [ -z "$TOPOLOGY" ]; then
   if docker ps --format '{{.Names}}' | grep -qx 'clab-sr-project-P1'; then TOPOLOGY=isp; else TOPOLOGY=enterprise; fi
 fi
-DATA=/home/jayakrishna/sr-project/backend/data
+DATA=$ROOT/backend/data
 if [ "$TOPOLOGY" = "isp" ]; then
   ENVS="TOPOLOGY=isp INTENT_DB_PATH=$DATA/intents-isp.db POLICY_DEPLOY_STATE=$DATA/policy_deployments-isp.json"
 else
@@ -25,15 +26,15 @@ fi
 
 # Start Backend
 echo "Starting Backend on port 8000 in tmux:backend (topology: $TOPOLOGY)..."
-tmux new-session -d -s backend "bash -c 'source /home/jayakrishna/sr-project/.venv/bin/activate && $ENVS uvicorn backend.main:app --host 0.0.0.0 --port 8000 2>&1 | tee /tmp/backend.log'"
+tmux new-session -d -s backend "bash -c 'source $ROOT/.venv/bin/activate && $ENVS uvicorn backend.main:app --host 0.0.0.0 --port 8000 2>&1 | tee /tmp/backend.log'"
 
 # Start Frontend
 echo "Starting Frontend on port 3000 in tmux:frontend..."
-tmux new-session -d -s frontend "bash -c 'cd /home/jayakrishna/sr-project/frontend && npm run dev -- --host 0.0.0.0 --port 3000 2>&1 | tee /tmp/frontend.log'"
+tmux new-session -d -s frontend "bash -c 'cd $ROOT/frontend && npm run dev -- --host 0.0.0.0 --port 3000 2>&1 | tee /tmp/frontend.log'"
 
 # Start Traffic Generator
 echo "Starting Traffic Generator on port 3001 in tmux:trafficgen..."
-tmux new-session -d -s trafficgen "bash -c 'cd /home/jayakrishna/sr-project/traffic-generator && npm run dev -- --host 0.0.0.0 --port 3001 2>&1 | tee /tmp/traffic_gen.log'"
+tmux new-session -d -s trafficgen "bash -c 'cd $ROOT/traffic-generator && npm run dev -- --host 0.0.0.0 --port 3001 2>&1 | tee /tmp/traffic_gen.log'"
 
 sleep 5
 

@@ -102,9 +102,23 @@ def test_sids_match_loopbacks():
 # ----------------------------------------------------------------- generator
 @pytest.fixture(scope="module")
 def generated(tmp_path_factory):
-    subprocess.run([sys.executable, os.path.join(ROOT, "configs", "isp", "gen_isp.py")], check=True,
-                   capture_output=True)
-    return os.path.join(ROOT, "configs", "isp")
+    """SR-MPLS variant for the checks below; the committed default (IP dataplane) is restored afterwards."""
+    gen = [sys.executable, os.path.join(ROOT, "configs", "isp", "gen_isp.py")]
+    subprocess.run(gen, check=True, capture_output=True, env=dict(os.environ, SR_MPLS="1"))
+    yield os.path.join(ROOT, "configs", "isp")
+    subprocess.run(gen, check=True, capture_output=True, env={k: v for k, v in os.environ.items() if k != "SR_MPLS"})
+
+
+def test_default_ip_dataplane_runs_on_stock_kernel():
+    env = {k: v for k, v in os.environ.items() if k != "SR_MPLS"}
+    out = subprocess.run([sys.executable, os.path.join(ROOT, "configs", "isp", "gen_isp.py"), "--dataplane", "ip"],
+                         check=True, capture_output=True, text=True, env=env).stdout
+    assert "dataplane=ip" in out
+    with open(os.path.join(ROOT, "configs", "isp", "P1", "frr.conf")) as fh:
+        c = fh.read()
+    assert " ! segment-routing on" in c and "\n segment-routing on" not in c
+    with open(os.path.join(ROOT, T.CLAB_FILE)) as fh:
+        assert "net.mpls" not in fh.read()
 
 
 def read(generated, node):

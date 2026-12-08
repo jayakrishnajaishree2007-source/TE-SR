@@ -6,8 +6,10 @@ Output (relative to the repo root):
     configs/isp/<node>/frr.conf, daemons, vtysh.conf
     topology.isp.clab.yml
 
-    python3 configs/isp/gen_isp.py                 # SR-MPLS dataplane (needs an MPLS kernel)
-    python3 configs/isp/gen_isp.py --dataplane ip  # no SR / no MPLS sysctls / no L3VPN (stock WSL kernel)
+    python3 configs/isp/gen_isp.py                    # IP dataplane (default, stock WSL kernel):
+                                                      #   SR config generated commented out, no MPLS sysctls,
+                                                      #   VPN sites are plain BGP customer LANs
+    SR_MPLS=1 python3 configs/isp/gen_isp.py          # SR-MPLS + TI-LFA + L3VPN (needs an MPLS kernel)
 
 Design: docs/isp-design.md. Ordering note: the `router isis` block is written
 before the interfaces, so the per-interface `isis ...` lines always find the
@@ -110,12 +112,17 @@ def isp_frr(node, mpls):
           " log-adjacency-changes"]
     if is_rr:
         L.append(" set-overload-bit")
+    sr = [" segment-routing on",
+          f" segment-routing global-block {T.SRGB[0]} {T.SRGB[1]} local-block {T.SRLB[0]} {T.SRLB[1]}",
+          " segment-routing node-msd 8"]
+    if node in T.ROUTER_SIDS:
+        sr.append(f" segment-routing prefix {lo}/32 index {T.ROUTER_SIDS[node] - T.SRGB[0]}")
     if mpls:
-        L += [" segment-routing on",
-              f" segment-routing global-block {T.SRGB[0]} {T.SRGB[1]} local-block {T.SRLB[0]} {T.SRLB[1]}",
-              " segment-routing node-msd 8"]
-        if node in T.ROUTER_SIDS:
-            L.append(f" segment-routing prefix {lo}/32 index {T.ROUTER_SIDS[node] - T.SRGB[0]}")
+        L += sr
+    elif not is_rr:
+        L += [" ! SR-MPLS disabled: the stock WSL kernel has no CONFIG_MPLS_ROUTING, so labeled routes would be",
+              " ! rejected. Regenerate with SR_MPLS=1 on an MPLS kernel to enable (adds TI-LFA too):"]
+        L += [" !" + x for x in sr]
     L += ["exit", "!"]
     for l, intf, ip, peer, _pip in node_links(node):
         L += [f"interface {intf}", f" description {l['id']} {l['type']} to {peer} ({l['capacity']}): {l['meaning']}",
@@ -345,7 +352,8 @@ def clab(mpls):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--dataplane", choices=["mpls", "ip"], default="mpls")
+    ap.add_argument("--dataplane", choices=["mpls", "ip"], default="mpls" if T.SR_MPLS else "ip",
+                    help="default: mpls when SR_MPLS=1, else ip")
     args = ap.parse_args()
     mpls = args.dataplane == "mpls"
     _VPN["on"] = mpls

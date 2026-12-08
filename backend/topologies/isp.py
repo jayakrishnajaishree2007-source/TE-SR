@@ -12,7 +12,12 @@ Capacities are the real ones (``capacity``) and the lab values shaped with tc
 at 1/100 scale (``capacity_mbps``), so iperf3 can congest links.
 """
 
+import os as _os
+
 NAME = "isp"
+# SR_MPLS=1: SR-MPLS dataplane + L3VPN (needs a kernel with CONFIG_MPLS_ROUTING). Default: IP only, so the lab
+# runs on the stock WSL kernel (SR config is generated commented out, VPN sites are plain BGP customer LANs).
+SR_MPLS = _os.environ.get("SR_MPLS", "0") == "1"
 TITLE = "ISP backbone (3 POPs, SR-MPLS core, iBGP RR, eBGP transit/peering/IXP)"
 CLAB_FILE = "topology.isp.clab.yml"
 CONTAINER_PREFIX = "clab-sr-project-"   # same lab name, so only one topology runs at a time
@@ -197,7 +202,7 @@ for _n, (hid, label, role, site, router, subnet, vrf) in enumerate(_H):
     base = subnet.rsplit(".", 1)[0]
     HOSTS.append({"id": hid, "label": label, "role": role, "site": site, "router": router,
                   "router_intf": _next_if(router), "subnet": subnet, "ip": f"{base}.10", "gateway": f"{base}.1",
-                  "mgmt_ip": f"172.20.20.{160 + _n}", "vrf": vrf})
+                  "mgmt_ip": f"172.20.20.{160 + _n}", "vrf": vrf if SR_MPLS else None})
 _hx = {"sub-n1": (60, 515), "sub-n2": (220, 515), "sub-c1": (400, 515), "ent-1": (620, 600),
        "sub-s1": (720, 515), "sub-s2": (880, 515), "ent-2": (960, 600), "cust-a-srv": (420, 700),
        "inet-a": (70, 40), "inet-b": (950, 40), "cdn-a": (660, 20)}
