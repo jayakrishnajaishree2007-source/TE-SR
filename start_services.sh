@@ -13,9 +13,9 @@ fuser -k 3000/tcp 2>/dev/null || true
 fuser -k 3001/tcp 2>/dev/null || true
 sleep 1
 
-# Which lab is deployed? TOPOLOGY=enterprise|isp, or auto-detect from the running containers.
+# Which lab? TOPOLOGY=isp (default) or TOPOLOGY=enterprise; without TOPOLOGY, enterprise only if its R1 container runs.
 if [ -z "$TOPOLOGY" ]; then
-  if docker ps --format '{{.Names}}' | grep -qx 'clab-sr-project-P1'; then TOPOLOGY=isp; else TOPOLOGY=enterprise; fi
+  if docker ps --format "{{.Names}}" | grep -qx "clab-sr-project-R1"; then TOPOLOGY=enterprise; else TOPOLOGY=isp; fi
 fi
 DATA=$ROOT/backend/data
 if [ "$TOPOLOGY" = "isp" ]; then
