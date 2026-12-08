@@ -44,6 +44,12 @@ _SITE_WORDS = {
     "branch-b": ["branch-b", "branch b", "branch 2"],
 }
 # Link type -> phrases. "vpn" means the internet-VPN backup circuits.
+_ENTERPRISE_HOST_RULES = [
+    (r"(br)-([ab])-users$", r"branch[- ]?{1} (?:users?|clients?|lan|office)"),
+    (r"hq-users-([ab])$", r"hq (?:users? )?(?:floor )?{0}"),
+    (r"dc-srv-([ab])$", r"(?:(?:the )?dc )?(?:servers? )?(?:in )?pod {0}"),
+    (r"dc-srv-([ab])$", r"(?:the )?dc servers? {0}"),
+]
 _LINK_TYPE_WORDS = {
     "wan-vpn": ["vpn", "the vpn", "vpn links", "vpn backup", "internet-vpn", "internet vpn", "vpn tunnels?", "vpn circuits?"],
     "wan-mpls": ["mpls", "mpls wan", "mpls circuits?", "mpls links?"],
@@ -65,6 +71,12 @@ class Topology:
     node_info: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     hosts: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     site_routers: Dict[str, str] = field(default_factory=dict)
+    # Topology vocabulary (backend/topologies/<name>.py); defaults = enterprise words
+    site_words: Dict[str, List[str]] = field(default_factory=lambda: dict(_SITE_WORDS))
+    link_type_words: Dict[str, List[str]] = field(default_factory=lambda: dict(_LINK_TYPE_WORDS))
+    host_alias_rules: List[Tuple[str, str]] = field(default_factory=list)
+    no_transit: Set[str] = field(default_factory=set)      # route reflectors (IS-IS overload bit)
+    external: Set[str] = field(default_factory=set)        # eBGP neighbours / IXP: leave the AS once
 
     def __post_init__(self) -> None:
         self._adj: Dict[str, Set[str]] = {r: set() for r in self.routers}
@@ -91,16 +103,11 @@ class Topology:
             short = re.sub(r"\s*\(.*?\)\s*", "", label).strip().lower()  # "DC servers pod A (app)" -> "dc servers pod a"
             if short and short != label.lower():
                 add(re.escape(short), r, "host", hid, label)
-            m = re.match(r"(br)-([ab])-users$", hid)
-            if m:  # br-b-users -> "branch-b users", "branch b users"
-                add(rf"branch[- ]?{m.group(2)} (?:users?|clients?|lan|office)", r, "host", hid, label)
-            m = re.match(r"hq-users-([ab])$", hid)
-            if m:
-                add(rf"hq (?:users? )?(?:floor )?{m.group(1)}", r, "host", hid, label)
-            m = re.match(r"dc-srv-([ab])$", hid)
-            if m:
-                add(rf"(?:(?:the )?dc )?(?:servers? )?(?:in )?pod {m.group(1)}", r, "host", hid, label)
-                add(rf"(?:the )?dc servers? {m.group(1)}", r, "host", hid, label)
+            rules = self.host_alias_rules or _ENTERPRISE_HOST_RULES
+            for rx, template in rules:
+                m = re.match(rx, hid)
+                if m:  # e.g. br-b-users -> "branch-b users", sub-n1 -> "north subscribers 1"
+                    add(template.format(*m.groups()), r, "host", hid, label)
         for r, info in self.node_info.items():
             role, label = info.get("role_key") or info.get("role"), info.get("label") or r
             if role:
@@ -108,7 +115,7 @@ class Topology:
             if info.get("loopback"):
                 add(re.escape(info["loopback"]), r, "loopback", info["loopback"], label)
         for site, r in self.site_routers.items():
-            for w in _SITE_WORDS.get(site, [site]):
+            for w in self.site_words.get(site, [site]):
                 add(w, r, "site", site, f"{site} (via {r})")
         return out
 
@@ -120,8 +127,8 @@ class Topology:
                 by_type.setdefault(info["type"], []).append(info["id"])
             if info.get("id"):
                 out[re.escape(info["id"].lower())] = {"links": [info["id"]], "label": f"link {info['id']}"}
-        for ltype, words in _LINK_TYPE_WORDS.items():
-            ids = sorted(by_type.get(ltype, []), key=lambda x: int(re.sub(r"\D", "", x) or 0))
+        for ltype, words in self.link_type_words.items():
+            ids = sorted(by_type.get(ltype, []), key=lambda x: (re.sub(r"\d", "", x), int(re.sub(r"\D", "", x) or 0)))
             if ids:
                 for w in words:
                     out.setdefault(w, {"links": ids, "label": f"{ltype} links ({', '.join(ids)})"})
@@ -225,8 +232,15 @@ class Topology:
         if src == dst:
             return [src]
 
-        def ok(a: str, b: str) -> bool:
-            return not (bad_links and self.link_id(a, b) in bad_links)
+        def ok(a: str, b: str, path: Optional[List[str]] = None) -> bool:
+            if bad_links and self.link_id(a, b) in bad_links:
+                return False
+            if b in self.no_transit and b != dst:
+                return False
+            if path is not None and b not in self.external and a in self.external \
+                    and any(n not in self.external for n in path):
+                return False        # left the AS -> never re-enter
+            return True
 
         if self.link_metrics:
             heap = [(0, 1, [src])]
@@ -240,7 +254,7 @@ class Topology:
                     continue
                 settled.add(node)
                 for nb in self.neighbors(node):
-                    if nb in blocked or nb in settled or not ok(node, nb):
+                    if nb in blocked or nb in settled or nb in path or not ok(node, nb, path):
                         continue
                     heapq.heappush(heap, (cost + (self.metric(node, nb) or 10 ** 6), hops + 1, path + [nb]))
             return []
@@ -250,7 +264,7 @@ class Topology:
         while queue:
             path = queue.popleft()
             for nb in self.neighbors(path[-1]):
-                if nb in seen or not ok(path[-1], nb):
+                if nb in seen or not ok(path[-1], nb, path):
                     continue
                 if nb == dst:
                     return path + [nb]
@@ -383,6 +397,7 @@ def load_enterprise_topology(
     hosts: List[Dict[str, Any]] = (),
     node_sids: Optional[Dict[str, int]] = None,
     source: str = "backend.main ENTERPRISE_* topology",
+    vocabulary: Optional[Any] = None,
 ) -> Topology:
     """Build the topology from the backend's enterprise definition.
 
@@ -410,15 +425,24 @@ def load_enterprise_topology(
     # A site is represented by its core/edge router: the internet by the internet edge, a branch by its WAN
     # router, HQ by Core-1 and the data center by Core-2 (where present).
     site_routers: Dict[str, str] = {}
-    prefer = {"internet": ["internet-edge"], "hq-dmz": ["internet-edge"], "hq": ["core-1"], "datacenter": ["core-2"],
-              "branch-a": ["branch-a"], "branch-b": ["branch-b"]}
+    prefer = getattr(vocabulary, "SITE_PREFER", None) or {
+        "internet": ["internet-edge"], "hq-dmz": ["internet-edge"], "hq": ["core-1"], "datacenter": ["core-2"],
+        "branch-a": ["branch-a"], "branch-b": ["branch-b"]}
     for site, roles in prefer.items():
         for r, ni in node_info.items():
-            if ni.get("role_key") in roles:
+            if ni.get("role_key") in roles and (site not in site_routers) and \
+                    (ni.get("site") in (site, None) or site not in {x.get("site") for x in node_info.values()}):
                 site_routers[site] = r
     for h in host_map.values():
         if h.get("site") and h["site"] not in site_routers:
             site_routers[h["site"]] = h["router"]
+    extra = {}
+    if vocabulary is not None:
+        extra = {"site_words": dict(getattr(vocabulary, "SITE_WORDS", _SITE_WORDS)),
+                 "link_type_words": dict(getattr(vocabulary, "LINK_TYPE_WORDS", _LINK_TYPE_WORDS)),
+                 "host_alias_rules": list(getattr(vocabulary, "HOST_ALIAS_RULES", []))}
+    no_transit = {r for r, ni in node_info.items() if ni.get("role_key") == "route-reflector"}
+    external = {r for r, ni in node_info.items() if ni.get("group") in ("external", "ixp")}
     return Topology(routers=routers, links=pairs, link_capacity_mbps=caps, node_sids=dict(node_sids or {}),
                     source_file=None, link_metrics=metrics, link_info=info, node_info=node_info,
-                    hosts=host_map, site_routers=site_routers)
+                    hosts=host_map, site_routers=site_routers, no_transit=no_transit, external=external, **extra)

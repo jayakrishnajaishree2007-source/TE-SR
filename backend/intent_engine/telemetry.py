@@ -63,6 +63,8 @@ class LabTelemetry:
         return {"ok": ok and bool(counters), "counters": counters, "states": states, "error": None if ok else err}
 
     def _ping_link(self, link: Dict[str, Any]) -> Dict[str, Any]:
+        if not link.get("tgt_ip"):      # port into an L2 fabric (IXP bridge): state from operstate only
+            return {"loss_pct": 0.0, "rtt_ms": None}
         ok, out, _ = self.run(["docker", "exec", self.lab.container(link["source"]), "ping", "-c", "3", "-i", "0.2",
                                "-W", "1", link["tgt_ip"]], 8)
         loss = re.search(r"([\d.]+)% packet loss", out)

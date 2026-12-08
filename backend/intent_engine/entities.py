@@ -12,7 +12,7 @@ from .topology import Topology
 # Router references: "R1", "r-7", "router 3", "router R3", "node 5", "PE1", "N4".
 _ROUTER_RE = re.compile(
     r"\b(?:(?P<kw>router|node|rtr|device)s?\s+(?P<kwname>[A-Za-z]{0,4}-?\d{1,3})"
-    r"|(?P<name>(?:R|PE|CE|RTR|SW|N|CORE|EDGE)-?\d{1,3}))\b",
+    r"|(?P<name>(?:R|PE|CE|RTR|SW|N|CORE|EDGE|AGG|BR|RR|P)-?\d{1,3}))\b",   # + ISP: P5, AGG3, BR1, RR2
     re.IGNORECASE,
 )
 

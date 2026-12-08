@@ -503,7 +503,7 @@ class IntentService:
                                    n.min_bandwidth_mbps)
             cand["_shortfalls"] = shortfalls
             cand["hard_violations"] = []
-            cand["segment_list"] = [self.topology.node_sids.get(r) for r in cand.get("path", [])]
+            cand["segment_list"] = [self.topology.node_sids[r] for r in cand.get("path", []) if r in self.topology.node_sids]
             cand["links"] = self.topology.path_links(cand.get("path", []))
             cand["isis_metric"] = self.topology.path_metric(cand.get("path", []))
             cand["constraint_check"] = {"passed": not violations, "violations": violations}
