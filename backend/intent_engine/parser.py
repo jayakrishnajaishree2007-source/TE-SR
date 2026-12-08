@@ -30,10 +30,10 @@ from .validator import detect_unsupported, validate
 
 PARSER_VERSION = "1.0.0"
 
-_ROUTER_TOKEN = r"(?:(?:router|node)\s+)?(?:R|PE|CE|N)?-?\d{1,3}\b"
+_ROUTER_TOKEN = r"(?:(?:router|node)\s+)?(?:R|PE|CE|N|AGG|BR|RR|P)?-?\d{1,3}\b"
 _FLOW_START = re.compile(
     r"\b(?:from|between|source)\s+(?:the\s+)?" + _ROUTER_TOKEN
-    + r"|\b(?:R|PE|CE)-?\d{1,3}\s*(?:->|→|=>|to)\s*(?:router\s+)?(?:R|PE|CE)-?\d{1,3}\b",
+    + r"|\b(?:R|PE|CE|AGG|BR|P)-?\d{1,3}\s*(?:->|→|=>|to)\s*(?:router\s+)?(?:R|PE|CE|AGG|BR|P)-?\d{1,3}\b",
     re.IGNORECASE,
 )
 _CONJ = re.compile(r",?\s+(?:and(?:\s+also)?|also|then|plus|while|as well as)\s+|,\s*", re.IGNORECASE)

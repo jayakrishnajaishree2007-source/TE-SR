@@ -13,6 +13,7 @@ import {
   Zap, 
   Gauge
 } from 'lucide-react';
+import { useLabTopology } from '../data/labTopology';
 
 const ROUTER_DETAILS = {
   R1: { label: 'R1 (Edge Src)', role: 'Ingress Edge', loopback: '10.0.0.1', sid: '16001', cpu: 12.4, ram: 28.1, interfaces: [{ name: 'eth1', neighbor: 'R2', ip: '10.1.2.1/24', speed: '1000 Mbps' }] },
@@ -52,6 +53,7 @@ export default function InspectionDrawer({
   onSelectAsSource, 
   onSelectAsDestination 
 }) {
+  const topo = useLabTopology();
   if (!selection) return null;
 
   const isLive = telemetryState?.isLive && telemetryState?.features;
@@ -60,14 +62,25 @@ export default function InspectionDrawer({
     : (telemetryState?.path && telemetryState.path.length >= 2 ? telemetryState.path : ['R1', 'R2', 'R8', 'R10']);
 
   if (selection.type === 'NODE') {
+    const topoNode = topo.nodeById?.[selection.id];
+    const topoInterfaces = topoNode
+      ? topo.links
+          .filter(l => l.source === selection.id || l.target === selection.id)
+          .map(l => ({
+            name: l.source === selection.id ? (l.src_intf || 'eth1') : (l.tgt_intf || 'eth1'),
+            neighbor: l.source === selection.id ? l.target : l.source,
+            ip: l.id,
+            speed: l.capacity || `${l.capacity_mbps || 1000} Mbps`,
+          }))
+      : [];
     const node = ROUTER_DETAILS[selection.id] || {
-      label: `${selection.id} (Router)`,
-      role: 'Core Backbone',
-      loopback: '10.0.0.X',
-      sid: '16099',
-      cpu: 15.0,
-      ram: 30.0,
-      interfaces: []
+      label: `${selection.id} (${topoNode?.role || 'Router'})`,
+      role: topoNode?.role || 'Backbone Router',
+      loopback: topoNode?.loopback || '10.0.0.X',
+      sid: topoNode?.sid || '—',
+      cpu: 14.2,
+      ram: 31.4,
+      interfaces: topoInterfaces,
     };
 
     const isSource = telemetryState?.source === selection.id;
@@ -200,14 +213,15 @@ export default function InspectionDrawer({
   }
 
   if (selection.type === 'LINK') {
+    const topoLink = topo.links?.find(l => l.id === selection.id);
     const link = LINK_DETAILS[selection.id] || {
       id: selection.id,
-      source: selection.source || 'R1',
-      target: selection.target || 'R2',
-      sIp: '10.X.X.1',
-      tIp: '10.X.X.2',
-      cost: 10,
-      capacity: 1000
+      source: topoLink?.source || selection.source || 'R1',
+      target: topoLink?.target || selection.target || 'R2',
+      sIp: topoLink?.src_intf || '10.X.X.1',
+      tIp: topoLink?.tgt_intf || '10.X.X.2',
+      cost: topoLink?.metric ?? topoLink?.cost ?? 10,
+      capacity: topoLink?.capacity_mbps ?? 1000
     };
 
     // Check if this link is part of current active path

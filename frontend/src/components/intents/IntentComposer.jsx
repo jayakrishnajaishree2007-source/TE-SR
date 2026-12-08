@@ -3,8 +3,9 @@ import { Send, Wand2, MessageSquareText, Eye } from 'lucide-react';
 import { intentApi } from '../../services/intentApi';
 import { Panel, Spinner, ErrorNote, EmptyState, btn, inputCls } from './ui';
 import { AnalysisCard } from './AnalysisViews';
+import { useLabTopology } from '../../data/labTopology';
 
-const EXAMPLES = [
+const ENTERPRISE_EXAMPLES = [
   'Route voice traffic from R1 to R7 with latency under 20 ms and jitter below 5 ms.',
   'Send nightly backups from R2 to R10 with at least 500 Mbps, avoiding R4. Also stream video from R1 to R9 with low jitter.',
   'Critical financial transactions R1 -> R7: packet loss no more than 0.1% and keep link utilization below 70%.',
@@ -13,7 +14,17 @@ const EXAMPLES = [
   'Low latency from R1 to R15 with latency above 50 ms and below 10 ms.',
 ];
 
+const ISP_EXAMPLES = [
+  'Route traffic from North subscribers to the CDN avoiding long-haul links.',
+  'Send south subscribers 2 to transit-a with low latency avoiding P5.',
+  'Video from central subscribers to the CDN via BR2 with latency under 20 ms.',
+  'Backups from north subscribers 2 to south subscribers 2 with at least 50 Mbps, avoiding P3.',
+  'Route central subscribers to CUST-A with packet loss no more than 0.1%.',
+];
+
 export default function IntentComposer({ onSubmitted }) {
+  const topo = useLabTopology();
+  const EXAMPLES = topo.isIsp ? ISP_EXAMPLES : ENTERPRISE_EXAMPLES;
   const [text, setText] = useState('');
   const [name, setName] = useState('');
   const [preview, setPreview] = useState(null);

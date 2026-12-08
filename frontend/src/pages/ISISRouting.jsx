@@ -24,6 +24,7 @@ const GROUP_STYLE = {
 };
 const GROUP_FILL = {
   'internet-edge': '#a21caf', core: '#4f46e5', 'hq-distribution': '#0284c7', 'dc-edge': '#059669', wan: '#d97706',
+  pe: '#059669', agg: '#0284c7', border: '#a21caf', rr: '#475569',   // ISP backbone groups
 };
 const LINK_COLOR = { UP: '#22c55e', DEGRADED: '#f59e0b', DOWN: '#ef4444', UNKNOWN: '#64748b' };
 
@@ -89,9 +90,20 @@ export default function ISISRouting() {
 
   useEffect(() => { loadRouter(selected); }, [selected, loadRouter, lastRefresh]);
 
-  const nodes = topo?.nodes || [];
+  const isEnterprise = (topo?.nodes || []).some(n => n.id === 'R1');
+  // IS-IS speakers only (the ISP view leaves out eBGP neighbours and the IXP bridge)
+  const nodes = (topo?.nodes || []).filter(n => isEnterprise || n.profile);
   const links = topo?.links || [];
-  const hosts = topo?.hosts || [];
+  const hosts = (topo?.hosts || []).filter(h => !h.vrf && nodes.some(n => n.id === h.router));
+  // positions: fixed enterprise layout, otherwise the backend's coordinates scaled to the 960 x 600 view
+  const P = useMemo(() => (isEnterprise ? POS : Object.fromEntries(nodes.map(n => [n.id, [30 + n.x * 0.9, 10 + (n.y - 150) * 1.45]]))), [isEnterprise, nodes]);
+  const HP = useMemo(() => (isEnterprise ? HOST_POS : Object.fromEntries(hosts.map(h => [h.id, [30 + h.x * 0.9, 10 + (h.y - 150) * 1.45]]))), [isEnterprise, hosts]);
+  useEffect(() => {
+    if (nodes.length && !nodes.some(n => n.id === selected)) setSelected(nodes[0].id);
+    const eps = [...hosts.map(h => h.id), ...nodes.map(n => n.id)];
+    if (eps.length && !eps.includes(pingSrc)) setPingSrc(eps[0]);
+    if (eps.length > 1 && !eps.includes(pingDst)) setPingDst(eps[eps.length > 2 ? 2 : 1]);
+  }, [nodes, hosts]); // eslint-disable-line react-hooks/exhaustive-deps
   const nodeById = useMemo(() => Object.fromEntries(nodes.map(n => [n.id, n])), [nodes]);
   const sel = nodeById[selected];
   const endpoints = [...hosts.map(h => h.id), ...nodes.map(n => n.id)];
@@ -129,7 +141,7 @@ export default function ISISRouting() {
             <Compass className="w-5 h-5 text-indigo-400" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-100">IS-IS Routing — Enterprise Lab (live)</h1>
+            <h1 className="text-xl font-bold text-slate-100">IS-IS Routing — {isEnterprise ? 'Enterprise Lab' : 'ISP Backbone'} (live)</h1>
             <p className="text-xs text-slate-400">
               Area CORE 49.0001 · Level-2 · data from FRR via vtysh{lastRefresh ? ` · refreshed ${lastRefresh}` : ''}
             </p>
@@ -176,7 +188,11 @@ export default function ISISRouting() {
           <div className="p-3 rounded-xl border border-slate-800 bg-slate-900/60">
             <div className="text-slate-400">Segment routing</div>
             <div className="text-lg font-bold text-slate-300">{status.segment_routing}</div>
-            <div className="text-slate-500">{status.sr_dataplane}</div>
+            <div className="text-slate-500">
+              {typeof status.sr_dataplane === 'object' && status.sr_dataplane
+                ? `intents: ${status.sr_dataplane.mode === 'sr-mpls' ? 'SR-MPLS label push' : 'per-hop policy routing'} · ${status.sr_dataplane.detail}`
+                : status.sr_dataplane}
+            </div>
           </div>
         </div>
       )}
@@ -190,26 +206,26 @@ export default function ISISRouting() {
           </div>
           <svg viewBox="0 0 960 600" className="w-full h-auto select-none">
             {hosts.map(h => {
-              const [hx, hy] = HOST_POS[h.id] || [0, 0];
-              const [rx, ry] = POS[h.router] || [0, 0];
+              const [hx, hy] = HP[h.id] || [0, 0];
+              const [rx, ry] = P[h.router] || [0, 0];
               return <line key={`hl-${h.id}`} x1={hx} y1={hy} x2={rx} y2={ry} stroke="#475569" strokeDasharray="4 4" strokeWidth="1.5" />;
             })}
             {links.map(l => {
-              const [x1, y1] = POS[l.source] || [0, 0];
-              const [x2, y2] = POS[l.target] || [0, 0];
+              const [x1, y1] = P[l.source] || [0, 0];
+              const [x2, y2] = P[l.target] || [0, 0];
               const hot = onPath(l.source, l.target);
               return (
                 <g key={l.id}>
                   <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={hot ? '#22d3ee' : LINK_COLOR[l.state] || LINK_COLOR.UNKNOWN}
                         strokeWidth={hot ? 5 : 2.5} strokeDasharray={l.type && l.type.startsWith('wan') || l.type === 'branch-metro' ? '8 5' : undefined} />
-                  <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 6} fill="#94a3b8" fontSize="11" textAnchor="middle">
+                  {(isEnterprise || hot) && <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 6} fill="#94a3b8" fontSize="11" textAnchor="middle">
                     {l.id} · {l.metric}
-                  </text>
+                  </text>}
                 </g>
               );
             })}
             {hosts.map(h => {
-              const [hx, hy] = HOST_POS[h.id] || [0, 0];
+              const [hx, hy] = HP[h.id] || [0, 0];
               const up = h.state === 'RUNNING';
               return (
                 <g key={`h-${h.id}`}>
@@ -221,13 +237,13 @@ export default function ISISRouting() {
               );
             })}
             {nodes.map(n => {
-              const [x, y] = POS[n.id] || [0, 0];
+              const [x, y] = P[n.id] || [0, 0];
               const isSel = n.id === selected;
               return (
                 <g key={n.id} onClick={() => setSelected(n.id)} className="cursor-pointer">
-                  <circle cx={x} cy={y} r={isSel ? 27 : 23} fill={GROUP_FILL[n.group] || '#334155'} stroke={isSel ? '#f8fafc' : '#0f172a'} strokeWidth="3" />
-                  <text x={x} y={y + 4} fill="#fff" fontSize="13" fontWeight="700" textAnchor="middle">{n.id}</text>
-                  <text x={x} y={y + 40} fill="#cbd5e1" fontSize="10" textAnchor="middle">{n.role}</text>
+                  <circle cx={x} cy={y} r={isEnterprise ? (isSel ? 27 : 23) : (isSel ? 18 : 15)} fill={GROUP_FILL[n.group] || '#334155'} stroke={isSel ? '#f8fafc' : '#0f172a'} strokeWidth="3" />
+                  <text x={x} y={y + 4} fill="#fff" fontSize={isEnterprise ? 13 : 9} fontWeight="700" textAnchor="middle">{n.id}</text>
+                  {isEnterprise && <text x={x} y={y + 40} fill="#cbd5e1" fontSize="10" textAnchor="middle">{n.role}</text>}
                 </g>
               );
             })}

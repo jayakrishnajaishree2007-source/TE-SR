@@ -1,7 +1,7 @@
 import React from 'react';
 import { Server, Radio, ArrowRight, RefreshCw } from 'lucide-react';
 import TopologyCanvas from '../components/TopologyCanvas';
-import { ROUTER_NODES } from '../data/topologyData';
+import { ROUTER_NODES, HOST_NODES, TOPOLOGY_NAME } from '../data/topologyData';
 
 export default function TopologyPage({
   source,
@@ -27,7 +27,7 @@ export default function TopologyPage({
           </div>
           <div>
             <h2 className="text-sm font-bold text-slate-100 uppercase tracking-wider">
-              Enterprise Network Topology Map (10 routers, 7 hosts)
+              {TOPOLOGY_NAME === 'isp' ? 'ISP Backbone' : 'Enterprise Network'} Topology Map ({ROUTER_NODES.length} routers, {HOST_NODES.length} hosts)
             </h2>
             <div className="text-[10px] text-slate-400">
               Interactive Node & Link Inspection: Click any router or trunk link for telemetry drawer
