@@ -3,6 +3,7 @@ import { useLiveTelemetry } from '../context/LiveTelemetryContext';
 import { Server, Zap, Eye, Layers, Tag, Focus, ChevronRight, Info } from 'lucide-react';
 import InspectionDrawer from './InspectionDrawer';
 import EnterpriseMap from './EnterpriseMap';
+import IspBackboneMap from './IspBackboneMap';
 import { useLabTopology } from '../data/labTopology';
 
 export default function NetworkTopology() {
@@ -299,6 +300,25 @@ export default function NetworkTopology() {
       )}
 
       {/* Topology Map Canvas */}
+      {topo.isIsp ? (
+      <IspBackboneMap
+        apiBase="/api"
+        activePath={activePathNodes}
+        altPath={alternatePathNodes}
+        showAlt={!!(isCongestedIn15M || telemetry.earlyWarningActive)}
+        source={activeSrc}
+        destination={activeDst}
+        isLive={!!isLive}
+        throughputMbps={isLive ? (telemetry.features.throughput_mbps || 0) : 0}
+        prediction={prediction}
+        dataplaneMode={dataplane?.mode}
+        showZones={showZones}
+        showMetrics={showMetrics}
+        focusPath={focusPath}
+        onNodeClick={(id) => setInspectionSelection({ type: 'NODE', id })}
+        onLinkClick={(l) => setInspectionSelection({ type: 'LINK', id: l.id, source: l.source, target: l.target })}
+      />
+      ) : (
       <EnterpriseMap
         apiBase="/api"
         activePath={activePathNodes}
@@ -319,6 +339,7 @@ export default function NetworkTopology() {
         onLinkClick={(l) => setInspectionSelection({ type: 'LINK', id: l.id, source: l.source, target: l.target })}
         onHostClick={() => {}}
       />
+      )}
 
       {/* Inspection Drawer */}
       <InspectionDrawer
