@@ -64,5 +64,9 @@ export const intentApi = {
   reevaluate: (id) => request(`/api/intents/${id}/reevaluate`, { method: 'POST' }),
   withdraw: (id) => request(`/api/intents/${id}/withdraw`, { method: 'POST' }),
   deployments: () => request('/api/workflow/deployments'),
+  fallback: (id) => request(`/api/intents/${id}/fallback`),
+  setFallback: (id, body) => request(`/api/intents/${id}/fallback`, { method: 'PUT', body }),
+  overrideFallback: (id, step) => request(`/api/intents/${id}/fallback/override`, { method: 'POST', body: { step } }),
+  answerDecision: (id, step) => request(`/api/intents/${id}/decision`, { method: 'POST', body: { step } }),
   exportUrl: (policyId, version) => `${API_BASE}/api/policies/${policyId}/export${qs({ version })}`,
 };

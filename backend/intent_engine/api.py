@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
 from .schemas import (
     IntentListResponse,
@@ -23,6 +24,20 @@ from .schemas import (
     SubmitResponse,
 )
 from .service import ConflictError, IntentService, NotFoundError
+
+
+class FallbackRequest(BaseModel):
+    steps: List[Dict[str, Any]] = Field(..., description="Ordered steps: primary, relax {constraints}, best_effort, igp")
+    approve: bool = False
+    approved_by: Optional[str] = None
+    decision_timeout_s: Optional[int] = None
+    safe_default: Optional[str] = Field(None, description="fallback | igp (what a new intent gets on timeout)")
+    recovery_checks: Optional[int] = None
+
+
+class StepChoiceRequest(BaseModel):
+    step: Optional[int] = Field(None, description="Ladder index; null = keep on IS-IS / resume automatic")
+    by: Optional[str] = None
 
 
 def create_intent_router(service: IntentService) -> APIRouter:
@@ -154,5 +169,23 @@ def create_intent_router(service: IntentService) -> APIRouter:
         if best_effort:
             return _guard(service.deploy, intent_id, "administrator accepted the closest path", True)
         return _guard(service.deploy, intent_id)
+
+    # ------------------------------------------------- fallback orders
+    @router.get("/api/intents/{intent_id}/fallback")
+    def get_fallback(intent_id: str):
+        return _guard(service.get_fallback, intent_id)
+
+    @router.put("/api/intents/{intent_id}/fallback")
+    def set_fallback(intent_id: str, req: FallbackRequest):
+        return _guard(service.set_fallback, intent_id, req.steps, req.approve, req.approved_by,
+                      req.decision_timeout_s, req.safe_default, req.recovery_checks)
+
+    @router.post("/api/intents/{intent_id}/fallback/override")
+    def override_fallback(intent_id: str, req: StepChoiceRequest):
+        return _guard(service.override_fallback, intent_id, req.step, req.by)
+
+    @router.post("/api/intents/{intent_id}/decision", response_model=IntentRecord)
+    def answer_decision(intent_id: str, req: StepChoiceRequest):
+        return _guard(service.answer_decision, intent_id, req.step, req.by)
 
     return router

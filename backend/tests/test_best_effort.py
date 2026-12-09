@@ -127,7 +127,7 @@ def test_live_flow_moves_to_closest_path_without_waiting(topology, engine):
 
     engine.latency = [4.0, 6.0]               # a compliant path is back: return to it automatically
     ev = svc.reevaluate(iid, reason="recovered", trigger="at_risk")
-    assert ev["outcome"] == "REROUTED" and dep.get(iid)["path"] == shortest
+    assert ev["outcome"] == "RECOVERED" and dep.get(iid)["path"] == shortest
     rec = svc.get(iid)
     assert rec.status == "DEPLOYED" and not rec.deployment.get("best_effort")
 

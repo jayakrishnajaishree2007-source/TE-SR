@@ -31,16 +31,23 @@ class FakeLab:
 
     def __init__(self, trace_out=""):
         self.cmds, self.rules, self.routes, self.trace_out = [], {}, {}, trace_out
+        self.guards = {}
 
     def __call__(self, args, timeout=10):
         node, cmd = args[2].replace("clab-sr-project-", ""), args[3:]
         self.cmds.append((node, cmd))
-        if cmd[:3] == ["ip", "rule", "add"]:
+        if cmd[:3] == ["ip", "rule", "add"] and "iif" in cmd:      # loop guard: ... iif DEV lookup main
+            self.guards.setdefault(node, set()).add((int(cmd[-1]), cmd[4], cmd[6], cmd[8]))
+        elif cmd[:3] == ["ip", "rule", "del"] and "iif" in cmd:
+            self.guards.get(node, set()).discard((int(cmd[-1]), cmd[4], cmd[6], cmd[8]))
+        elif cmd[:3] == ["ip", "rule", "add"]:
             self.rules.setdefault(node, set()).add((int(cmd[-1]), cmd[4], cmd[6], int(cmd[8])))
         elif cmd[:3] == ["ip", "rule", "del"]:
             self.rules.get(node, set()).discard((int(cmd[-1]), cmd[4], cmd[6], int(cmd[8])))
         elif cmd[:3] == ["ip", "rule", "show"]:
-            return True, "\n".join(f"{p}:\tfrom {f} to {t} lookup {tb}" for p, f, t, tb in self.rules.get(node, ())), ""
+            lines = [f"{p}:\tfrom {f} to {t} lookup {tb}" for p, f, t, tb in self.rules.get(node, ())]
+            lines += [f"{p}:\tfrom {f} to {t} iif {d} lookup main" for p, f, t, d in self.guards.get(node, ())]
+            return True, "\n".join(lines), ""
         elif cmd[:3] == ["ip", "route", "replace"]:
             self.routes.setdefault((node, cmd[-1]), set()).add(cmd[3])
         elif cmd[:3] == ["ip", "route", "flush"]:
@@ -164,3 +171,20 @@ def test_reevaluation_hysteresis():
     assert should_reevaluate(["AT_RISK", "AT_RISK"], 100, 0, CFG) is None
     assert should_reevaluate(["AT_RISK", "VIOLATED", "AT_RISK"], 100, 0, CFG) == "at_risk"
     assert should_reevaluate(["VIOLATED", "VIOLATED"], 100, 80, CFG) is None          # cooldown after a reroute
+
+
+def test_every_hop_gets_a_loop_guard(lab):
+    """Worst case: controller down + a link fails mid-path. Traffic bounced back by the next hop goes to IS-IS."""
+    fake = FakeLab()
+    d = PolicyRoutingDeployer(lab, runner=fake, state_path=":memory:")
+    dep = d.deploy("int-1", ["R9", "R7", "R5", "R6"], SRC, DST, verify=False)
+    g = dep["priority"] - 10000
+    assert (g, "10.10.11.0/24", "10.20.1.0/24", "eth2") in fake.guards["R9"]     # R9 -> R7 leaves on eth2
+    assert (g, "10.10.11.0/24", "10.20.1.0/24", "eth3") in fake.guards["R5"]     # R5 -> R6 leaves on eth3
+    assert all(any(p == g for p, *_ in fake.guards[r]) for r in ("R9", "R7", "R5", "R6"))
+    fake.guards["R7"].clear()                                     # lost guard is repaired by reconcile
+    fake.guards["R6"].add((10500, "10.9.9.0/24", "10.8.8.0/24", "eth1"))   # orphan guard is removed
+    rep = d.reconcile(["R5", "R6", "R7", "R9"])
+    assert "R7" in rep["repaired"]["int-1"] and any("guard" in x for x in rep["orphans_removed"])
+    d.withdraw("int-1")
+    assert not any(fake.guards.values())

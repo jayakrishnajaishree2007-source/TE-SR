@@ -262,6 +262,8 @@ class IntentRecord(BaseModel):
     policy_version: Optional[int] = None
     path_computation: Optional[Dict[str, Any]] = None
     deployment: Optional[Dict[str, Any]] = None
+    # Fallback order (approved ladder or draft), its live state and any open administrator decision.
+    fallback: Optional[Dict[str, Any]] = None
 
 
 class IntentSummary(BaseModel):

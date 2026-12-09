@@ -110,3 +110,10 @@ goes through the validator.
 pip install -r backend/requirements.txt -r backend/requirements-dev.txt
 pytest            # runs backend/tests (pytest.ini)
 ```
+
+## Fallback orders and worst cases
+
+Each intent can carry an administrator-approved fallback order (`fallback.py`). Live flows walk down it on their
+own when the intent can't be met (DEGRADED + ALERT) and climb back up when it can; only new intents ask the
+administrator, with a timeout and a safe default. See `docs/worst-case-scenarios.md` for every worst case
+(controller crash or blindness, multiple failures, no path, partial deploys, flapping) and its test.
