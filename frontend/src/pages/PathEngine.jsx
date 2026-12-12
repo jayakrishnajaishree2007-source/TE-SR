@@ -181,22 +181,21 @@ export default function PathEngine() {
   return (
     <div className="space-y-6 font-mono text-xs text-slate-100 pb-16">
       
-      {/* Top Banner Header */}
-      <div className="glass-panel p-6 rounded-3xl border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+      {/* Top Header */}
+      <div className="rounded-lg bg-slate-900/90 p-5 border border-slate-800 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2 text-cyan-400 font-bold uppercase text-[11px] mb-1">
-            <Compass className="w-4 h-4" />
-            <span>ANY-TO-ANY INGRESS/EGRESS MESH & PROACTIVE AI PATH ASSESSMENT</span>
+          <div className="flex items-center space-x-2 text-sky-400 font-semibold uppercase text-[10px] mb-1">
+            <Compass className="w-3.5 h-3.5" />
+            <span>SEGMENT ROUTING PATH COMPUTATION</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-3">
-            <span>Dynamic Path Engine & Segment Routing</span>
-            <span className="text-cyan-400 font-extrabold text-lg px-3 py-0.5 rounded-full bg-cyan-950/70 border border-cyan-800">
-              {source} ➔ {destination}
+          <h1 className="text-xl font-semibold text-slate-100 font-sans flex items-center gap-3">
+            <span>Segment Routing &amp; Candidate Paths</span>
+            <span className="text-sky-400 font-mono text-sm px-2.5 py-0.5 rounded bg-slate-950 border border-slate-800">
+              {source} → {destination}
             </span>
           </h1>
-          <p className="text-slate-400 text-xs mt-1.5 font-sans max-w-3xl leading-relaxed">
-            Every router in the 10-node topology operates as a full ingress and egress peer. 
-            Before traffic is steered or admitted, the AI inference engine proactively assesses candidate paths across the mesh to classify congestion level (LOW / MEDIUM / HIGH).
+          <p className="text-slate-400 text-xs mt-1 font-sans max-w-3xl">
+            Discover candidate paths between ingress and egress peers, inspect path metrics and Segment ID (SID) lists, and apply SR-TE policies.
           </p>
         </div>
 
@@ -204,14 +203,14 @@ export default function PathEngine() {
           <button 
             onClick={() => handleApplySRPolicy()}
             disabled={triggering || !currentPathObj}
-            className={`px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center gap-2 border shadow-lg transition-all ${
+            className={`px-4 py-2 rounded-md font-medium text-xs font-sans flex items-center gap-2 border transition ${
               triggering
-                ? 'bg-cyan-950 text-cyan-400 border-cyan-700 animate-pulse cursor-wait'
-                : 'bg-gradient-to-r from-cyan-600 to-amber-500 hover:from-cyan-500 hover:to-amber-400 text-slate-950 border-cyan-400 font-extrabold shadow-cyan-950/50 hover:scale-105 active:scale-95'
+                ? 'bg-slate-800 text-sky-400 border-slate-700 cursor-wait'
+                : 'bg-sky-600 hover:bg-sky-500 text-white border-sky-500'
             }`}
           >
-            <Zap className={`w-4 h-4 ${triggering ? 'animate-spin' : 'fill-slate-950'}`} />
-            <span>{triggering ? 'Applying SR Policy...' : '⚡ STEER FLOW TO SELECTED PATH'}</span>
+            <Zap className={`w-3.5 h-3.5 ${triggering ? 'animate-spin' : ''}`} />
+            <span>{triggering ? 'Applying SR Policy...' : 'Apply Selected Path'}</span>
           </button>
         </div>
       </div>

@@ -25,9 +25,9 @@ import {
 const ENSEMBLES = {
   xgb_mlp_gated: {
     id: 'xgb_mlp_gated',
-    name: 'Proposed XGBoost + MLP Dynamic Gated Ensemble',
+    name: 'Hybrid XGBoost + MLP (Dynamic Gated)',
     subtitle: 'Soft Confidence Gating (θ=0.85) + 4 Boundary Transition Metrics',
-    badge: '👑 State-of-the-Art Champion: 97.33%',
+    badge: 'Selected Model: 97.33%',
     badgeColor: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/40 shadow-sm shadow-emerald-500/20',
     endpoint: '/model/hybrid/predict',
     mode: 'gated',
@@ -54,9 +54,9 @@ const ENSEMBLES = {
   },
   xgb_mlp_stacking: {
     id: 'xgb_mlp_stacking',
-    name: 'XGBoost + MLP Stacking Meta-Learner',
+    name: 'Hybrid XGBoost + MLP (Stacking)',
     subtitle: 'Cross-Validated Stacking Meta-Classifier on [P_xgb(3), P_mlp(3)]',
-    badge: '🏆 Stacking Meta Champion: 97.20%',
+    badge: 'Stacking Meta: 97.20%',
     badgeColor: 'bg-cyan-500/10 text-cyan-300 border-cyan-500/40',
     endpoint: '/model/hybrid/predict',
     mode: 'stacking',
@@ -171,8 +171,8 @@ const ENSEMBLES = {
 };
 
 const COMPLETE_BENCHMARK_RESULTS = [
-  { name: "Proposed XGBoost + MLP Dynamic Gated Ensemble", acc: "97.33%", f1_macro: "97.33%", f1_weighted: "97.33%", recall_high: "97.10%", high_as_low: "0 (0.00%)", latency: "5.72 µs (batch) / 0.018 ms (live)", color: "text-emerald-300", role: "State-of-the-Art Champion 👑", highlighted: true },
-  { name: "XGBoost + MLP Stacking Meta-Learner", acc: "97.20%", f1_macro: "97.20%", f1_weighted: "97.20%", recall_high: "98.10%", high_as_low: "0 (0.00%)", latency: "5.72 µs (batch) / 0.011 ms (live)", color: "text-cyan-300", role: "Stacking Meta Champion", highlighted: true },
+  { name: "Hybrid XGBoost + MLP (Dynamic Gated)", acc: "97.33%", f1_macro: "97.33%", f1_weighted: "97.33%", recall_high: "97.10%", high_as_low: "0 (0.00%)", latency: "5.72 µs (batch) / 0.018 ms (live)", color: "text-emerald-300", role: "Selected Ensemble", highlighted: true },
+  { name: "Hybrid XGBoost + MLP (Stacking)", acc: "97.20%", f1_macro: "97.20%", f1_weighted: "97.20%", recall_high: "98.10%", high_as_low: "0 (0.00%)", latency: "5.72 µs (batch) / 0.011 ms (live)", color: "text-cyan-300", role: "Stacking Meta-Learner", highlighted: true },
   { name: "Random Forest + MLP Hybrid (50/50)", acc: "97.18%", f1_macro: "97.18%", f1_weighted: "97.18%", recall_high: "98.18%", high_as_low: "0 (0.00%)", latency: "5.72 µs (batch) / 1.27 ms (single)", color: "text-amber-300", role: "Bagged Tree + Neural Hybrid", highlighted: false },
   { name: "XGBoost + Random Forest Hybrid (70/30)", acc: "97.15%", f1_macro: "97.14%", f1_weighted: "97.15%", recall_high: "98.18%", high_as_low: "0 (0.00%)", latency: "5.72 µs (batch) / 1.27 ms (single)", color: "text-indigo-300", role: "Dual-Tree Ensemble", highlighted: false },
   { name: "Proposed XGBoost + MLP Hybrid (Linear 70/30)", acc: "97.14%", f1_macro: "97.14%", f1_weighted: "97.14%", recall_high: "98.18%", high_as_low: "0 (0.00%)", latency: "5.72 µs (batch) / 0.039 ms (live)", color: "text-slate-200", role: "Baseline Probability Fusion", highlighted: false },
@@ -328,7 +328,7 @@ export default function HybridModel() {
           <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/40">
             <div className="flex justify-between items-center mb-1">
               <span className="text-[10px] font-bold text-emerald-400">Level 3: Dynamic Confidence Gating</span>
-              <span className="font-mono text-emerald-300 font-bold">97.33% 👑</span>
+              <span className="font-mono text-emerald-300 font-bold">97.33%</span>
             </div>
             <p className="text-[11px] text-emerald-300/80">4 boundary metrics + LayerNorm MLP + soft gating</p>
           </div>

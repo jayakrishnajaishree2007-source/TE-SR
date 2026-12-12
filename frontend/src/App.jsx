@@ -2,33 +2,35 @@ import React, { useState } from 'react';
 import MainLayout from './layouts/MainLayout';
 
 import Overview from './pages/Overview';
-import Intents from './pages/Intents';
-import IntentWorkflow from './pages/IntentWorkflow';
-import AICopilot from './pages/AICopilot';
+import Topology from './pages/Topology';
+import Telemetry from './pages/Telemetry';
+import AIPrediction from './pages/AIPrediction';
 import XGBoostTraining from './pages/XGBoostTraining';
 import RandomForestTraining from './pages/RandomForestTraining';
 import MLPTraining from './pages/MLPTraining';
 import HybridModel from './pages/HybridModel';
 import ModelComparison from './pages/ModelComparison';
+import PathEngine from './pages/PathEngine';
 import ISISRouting from './pages/ISISRouting';
-import Topology from './pages/Topology';
-import Telemetry from './pages/Telemetry';
-import AIPrediction from './pages/AIPrediction';
+import Intents from './pages/Intents';
+import PolicyManagement from './pages/PolicyManagement';
+import Assurance from './pages/Assurance';
+import IntentWorkflow from './pages/IntentWorkflow';
+import AICopilot from './pages/AICopilot';
 import System from './pages/System';
 
 import { LiveTelemetryProvider } from './context/LiveTelemetryContext';
-
-import { 
-  INITIAL_NODES, 
-  INITIAL_LINKS, 
-  MOCK_AI_METRICS, 
-  MOCK_SR_POLICY 
+import {
+  INITIAL_NODES,
+  INITIAL_LINKS,
+  MOCK_AI_METRICS,
+  MOCK_SR_POLICY,
 } from './data/topologyData';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('overview');
-  const [nodes, setNodes] = useState(INITIAL_NODES);
-  const [links, setLinks] = useState(INITIAL_LINKS);
+  const [nodes] = useState(INITIAL_NODES);
+  const [links] = useState(INITIAL_LINKS);
   const [isRerouted, setIsRerouted] = useState(false);
 
   const handleToggleReroute = () => {
@@ -58,24 +60,6 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'intents' && <Intents />}
-        {activeTab === 'workflow' && <IntentWorkflow onOpenIntents={() => setActiveTab('intents')} />}
-        {(activeTab === 'copilot' || activeTab === 'agent') && (
-          <AICopilot />
-        )}
-
-        {activeTab === 'training' && <XGBoostTraining />}
-
-        {activeTab === 'rf-training' && <RandomForestTraining />}
-
-        {activeTab === 'mlp-training' && <MLPTraining />}
-
-        {activeTab === 'hybrid' && <HybridModel />}
-
-        {activeTab === 'comparison' && <ModelComparison />}
-
-        {activeTab === 'isis' && <ISISRouting />}
-
         {activeTab === 'topology' && (
           <Topology
             nodes={nodes}
@@ -94,7 +78,22 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'system' && <System />}
+        {activeTab === 'training' && <XGBoostTraining />}
+        {activeTab === 'rf-training' && <RandomForestTraining />}
+        {activeTab === 'mlp-training' && <MLPTraining />}
+        {activeTab === 'hybrid' && <HybridModel />}
+        {activeTab === 'comparison' && <ModelComparison />}
+
+        {activeTab === 'segment-routing' && <PathEngine />}
+        {activeTab === 'isis' && <ISISRouting />}
+
+        {activeTab === 'intents' && <Intents />}
+        {activeTab === 'policies' && <PolicyManagement />}
+        {activeTab === 'assurance' && <Assurance />}
+        {activeTab === 'workflow' && <IntentWorkflow onOpenIntents={() => setActiveTab('intents')} />}
+        {(activeTab === 'copilot' || activeTab === 'agent') && <AICopilot />}
+
+        {(activeTab === 'events' || activeTab === 'system') && <System />}
       </MainLayout>
     </LiveTelemetryProvider>
   );
