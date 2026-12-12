@@ -29,23 +29,23 @@ const API_BASE = "http://localhost:8000";
 const MODELS = [
   {
     id: 'hybrid_xgb_mlp_gated',
-    name: 'Proposed XGB + MLP (Gated)',
+    name: 'Hybrid XGBoost + MLP (Gated)',
     tag: 'Soft Gating (θ=0.85)',
     icon: GitMerge,
-    isChampion: true,
-    badge: '👑 SOTA Champion: 97.33%',
-    badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+    isDefault: true,
+    badge: '97.33% Acc (Gated)',
+    badgeColor: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
     color: 'emerald',
-    desc: 'Dynamic soft confidence gating routing uncertain boundary packets to modern neural representation manifold.'
+    desc: 'Dynamic soft confidence gating routing uncertain boundary packets to neural representation manifold.'
   },
   {
     id: 'hybrid_xgb_mlp_stacking',
-    name: 'XGB + MLP (Stacking)',
+    name: 'Hybrid XGBoost + MLP (Stacking)',
     tag: 'Logistic Meta-Learner',
     icon: Layers,
-    isChampion: false,
-    badge: '⚡ Stacking Meta (97.20%)',
-    badgeColor: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
+    isDefault: false,
+    badge: '97.20% Acc (Stacking)',
+    badgeColor: 'bg-sky-500/10 text-sky-300 border-sky-500/30',
     color: 'blue',
     desc: 'Meta-classifier trained on 75,000 validation probability vectors to learn non-linear model correlations.'
   },
@@ -54,70 +54,70 @@ const MODELS = [
     name: 'Random Forest + MLP',
     tag: '50% RF + 50% MLP',
     icon: GitMerge,
-    isChampion: false,
-    badge: '🥉 Dual-Paradigm: 97.18%',
-    badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+    isDefault: false,
+    badge: '97.18% Acc',
+    badgeColor: 'bg-amber-500/10 text-amber-300 border-amber-500/30',
     color: 'amber',
-    desc: 'Probability-level late fusion combining 300 bagged trees with continuous deep neural representations.'
+    desc: 'Probability-level late fusion combining 300 bagged trees with continuous neural representations.'
   },
   {
     id: 'hybrid',
-    name: 'XGB + MLP (Linear)',
+    name: 'Hybrid XGBoost + MLP (Linear)',
     tag: '70% XGB + 30% MLP Baseline',
     icon: GitMerge,
-    isChampion: false,
-    badge: '⚡ Linear Fusion (97.14%)',
-    badgeColor: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
+    isDefault: false,
+    badge: '97.14% Acc (Linear)',
+    badgeColor: 'bg-indigo-500/10 text-indigo-300 border-indigo-500/30',
     color: 'indigo',
-    desc: 'Baseline probability-level late fusion combining tree threshold splits with continuous neural manifold gradients.'
+    desc: 'Baseline probability-level late fusion combining tree threshold splits with neural manifold gradients.'
   },
   {
     id: 'hybrid_xgb_rf',
     name: 'XGBoost + Random Forest',
     tag: '70% XGB + 30% RF',
     icon: Trees,
-    isChampion: false,
-    badge: '🌲 Dual-Tree Hybrid (97.15%)',
-    badgeColor: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+    isDefault: false,
+    badge: '97.15% Acc',
+    badgeColor: 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30',
     color: 'cyan',
     desc: 'Dual tree ensemble fusing gradient boosted orthogonal partitions with bootstrap variance reduction.'
   },
   {
     id: 'xgboost',
-    name: 'XGBoost Classifier',
-    tag: 'Extreme Gradient Boosting',
+    name: 'XGBoost',
+    tag: 'Gradient Boosted Trees',
     icon: Award,
-    badge: '⚡ Ultra-Fast Trees (97.10% / 97.21%)',
-    badgeColor: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
+    badge: '97.10% / 97.21% Acc',
+    badgeColor: 'bg-indigo-500/10 text-indigo-300 border-indigo-500/30',
     color: 'indigo',
-    desc: 'Deep boosted decision trees providing sharp orthogonal boundaries on primary tabular link metrics.'
+    desc: 'Gradient boosted decision trees providing sharp orthogonal boundaries on tabular link metrics.'
   },
   {
     id: 'mlp',
-    name: 'MLP Neural Network',
-    tag: 'Deep Neural Net',
+    name: 'Multilayer Perceptron (MLP)',
+    tag: 'Neural Network',
     icon: Brain,
-    badge: '🧠 Deep Representation (97.03% / 97.25%)',
-    badgeColor: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
+    badge: '97.03% / 97.25% Acc',
+    badgeColor: 'bg-purple-500/10 text-purple-300 border-purple-500/30',
     color: 'purple',
-    desc: 'StandardScaler + deep perceptron with smooth non-linear activation for multi-metric degradation.'
+    desc: 'StandardScaler + perceptron with non-linear activation for multi-metric degradation.'
   },
   {
     id: 'random_forest',
     name: 'Random Forest',
     tag: '300 Bagged Trees',
     icon: Trees,
-    badge: '🌲 Baseline Ensemble (97.11%)',
-    badgeColor: 'bg-slate-500/20 text-slate-300 border-slate-500/40',
+    badge: '97.11% Acc',
+    badgeColor: 'bg-slate-500/10 text-slate-300 border-slate-500/30',
     color: 'slate',
-    desc: 'Bootstrap-aggregated ensemble of decision trees serving as the fundamental benchmark.'
+    desc: 'Bootstrap-aggregated ensemble of decision trees serving as a tree-ensemble baseline.'
   },
   {
     id: 'all',
-    name: '8-Model Comparison Matrix',
+    name: 'All Models Matrix',
     tag: 'Simultaneous Multi-Model',
     icon: Layers,
-    badge: '🔬 Live Matrix (8 Models)',
+    badge: '8 Models',
     badgeColor: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
     color: 'cyan',
     desc: 'Execute all standalone models and hybrid ensembles simultaneously to inspect consensus and probability divergence.'
@@ -250,22 +250,22 @@ export default function AIPrediction() {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
         <div>
           <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-              REAL-TIME INFERENCE ENGINE
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase tracking-wider bg-slate-800 text-sky-400 border border-slate-700">
+              CONGESTION PREDICTION
             </span>
             <span className="flex items-center gap-1.5 text-[11px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-              {inputMode === 'live' ? 'Connected to Live ISIS/SR Network' : 'Interactive Stress Simulator'}
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              {inputMode === 'live' ? 'Connected to Live IS-IS/SR Network' : 'Stress Simulator'}
             </span>
-            <span className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/20">
-              👑 Champion: XGBoost + MLP Hybrid
+            <span className="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-slate-800 text-slate-300 border border-slate-700">
+              Active ML Model: Hybrid XGBoost + MLP
             </span>
           </div>
-          <h1 className="text-3xl font-bold text-slate-100 font-['Outfit',sans-serif] tracking-tight">
-            AI Congestion Prediction &amp; Proactive Routing
+          <h1 className="text-xl font-semibold text-slate-100 tracking-tight">
+            Congestion Prediction &amp; Classification
           </h1>
           <p className="text-slate-400 text-xs mt-1 max-w-3xl">
-            Real-time inference pipeline translating 20 telemetry dimensions into predictive bottleneck states for automated Segment Routing (SR-TE) path diversion.
+            Real-time inference pipeline classifying 20 telemetry dimensions into LOW, MEDIUM, and HIGH congestion states.
           </p>
         </div>
 
@@ -331,9 +331,9 @@ export default function AIPrediction() {
                     : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700 hover:bg-slate-900/40 text-slate-400'
                 }`}
               >
-                {m.isChampion && (
-                  <span className="absolute top-1 right-1.5 text-[9px] font-black text-emerald-400 font-mono">
-                    CHAMPION
+                {m.isDefault && (
+                  <span className="absolute top-1 right-1.5 text-[9px] font-semibold text-sky-400 font-mono">
+                    DEFAULT
                   </span>
                 )}
                 <div className="flex items-center gap-2 mb-1">

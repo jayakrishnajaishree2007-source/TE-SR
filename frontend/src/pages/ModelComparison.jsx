@@ -91,15 +91,15 @@ export default function ModelComparison() {
 
   const externalModelsDetailed = [
     {
-      model: "Proposed XGBoost + MLP (Dynamic Gating θ=0.85)",
-      role: "SOTA S-Rank Champion 👑",
+      model: "Hybrid XGBoost + MLP (Dynamic Gating θ=0.85)",
+      role: "Selected Ensemble",
       westermoAcc: "99.64%",
       vanetAcc: "98.04%",
       wiresharkAcc: "93.22%",
       iotAcc: "90.20%",
       highRecall: "98.24% avg (100% on Westermo/VANET)",
-      highAsLow: "0 (0.00% - Absolute Zero)",
-      badge: "Champion 👑",
+      highAsLow: "0 (0.00%)",
+      badge: "Selected Model",
       badgeColor: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
       highlighted: true
     },
@@ -201,8 +201,8 @@ export default function ModelComparison() {
   // ==========================================
   const balanced30kData = [
     {
-      model: "Proposed XGBoost + MLP (Dynamic Gating θ=0.85)",
-      role: "SOTA S-Rank Champion 👑",
+      model: "Hybrid XGBoost + MLP (Dynamic Gating θ=0.85)",
+      role: "Selected Ensemble",
       accuracy: "97.33%",
       macroF1: "97.33%",
       macroPrec: "97.33%",
@@ -212,7 +212,7 @@ export default function ModelComparison() {
       highAsLow: "0 (0.00%)",
       batchLatency: "5.85 µs",
       singleLatency: "1.28 ms",
-      badge: "Champion 👑",
+      badge: "Selected Model",
       badgeColor: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
       highlighted: true
     },
@@ -480,7 +480,7 @@ export default function ModelComparison() {
       recall: "97.68%",
       f1: "98.83%",
       fn: "232",
-      badge: "Peak Specialist 👑"
+      badge: "High-Recall Specialist"
     }
   ];
 
@@ -664,17 +664,17 @@ export default function ModelComparison() {
           </p>
         </div>
 
-        {/* CHAMPION BANNER */}
+        {/* ACTIVE MODEL BANNER */}
         <div className="flex items-center gap-3 p-4 rounded-2xl bg-gradient-to-r from-emerald-950/80 via-slate-900 to-slate-900 border border-emerald-500/40 shadow-xl self-start lg:self-auto">
           <div className="p-3 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
             <Award className="w-6 h-6" />
           </div>
           <div>
             <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">
-              👑 Production Champion
+              Active ML Model
             </span>
-            <span className="text-base font-bold text-slate-100 font-['Outfit',sans-serif]">
-              XGBoost + MLP Hybrid
+            <span className="text-base font-bold text-slate-100">
+              Hybrid XGBoost + MLP
             </span>
             <span className="text-[11px] text-emerald-300 block font-mono mt-0.5">
               96.83% Accuracy • 97.29% Macro F1
@@ -690,7 +690,7 @@ export default function ModelComparison() {
         <div className="rounded-2xl bg-slate-900/60 border border-emerald-500/30 p-5 backdrop-blur-sm relative overflow-hidden space-y-3 shadow-lg">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span>Overall Accuracy</span>
-            <span className="text-emerald-400 font-bold font-mono">🏆 Hybrid Winner</span>
+            <span className="text-emerald-400 font-semibold font-mono">Top Ranked: Hybrid</span>
           </div>
           <div className="flex items-baseline justify-between">
             <div>
@@ -711,7 +711,7 @@ export default function ModelComparison() {
         <div className="rounded-2xl bg-slate-900/60 border border-slate-800 p-5 backdrop-blur-sm relative overflow-hidden space-y-3 shadow-lg">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span>Balanced Macro F1</span>
-            <span className="text-emerald-400 font-bold font-mono">🏆 Hybrid Winner</span>
+            <span className="text-emerald-400 font-semibold font-mono">Top Ranked: Hybrid</span>
           </div>
           <div className="flex items-baseline justify-between">
             <div>
@@ -875,7 +875,7 @@ export default function ModelComparison() {
                       EXTERNALLY VALIDATED BENCHMARKS
                     </span>
                     <span className="text-[11px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 font-mono">
-                      4 Diverse Production Domains
+                      4 Diverse Network Domains
                     </span>
                   </div>
                   <h3 className="text-base font-bold text-slate-100 font-['Outfit',sans-serif]">
@@ -1017,8 +1017,8 @@ export default function ModelComparison() {
                     Statistically audited independent test reserve with zero training data leakage (SHA-256 confirmed: 0 rows overlap across 350,000 train &amp; 75,000 val reserves).
                   </p>
                 </div>
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
-                  👑 Proposed XGB + MLP Champion: 97.33% Accuracy
+                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
+                  Selected Model: Hybrid XGBoost + MLP (97.33% Accuracy)
                 </span>
               </div>
 
@@ -1091,7 +1091,7 @@ export default function ModelComparison() {
                   Benchmark Findings:
                 </span>
                 <p>
-                  • <strong>Accuracy Champion:</strong> <strong>Proposed XGBoost + MLP Dynamic Gated Ensemble (θ=0.85)</strong> delivers the highest overall accuracy across the benchmark at <strong className="text-emerald-300">97.33% (29,199 / 30,000 correct)</strong>, followed by <strong>XGBoost + MLP Stacking Meta-Learner (97.20%)</strong>, outperforming <strong>Random Forest + MLP (97.18%)</strong>.
+                  • <strong>Top Accuracy:</strong> <strong>Hybrid XGBoost + MLP (Dynamic Gating θ=0.85)</strong> achieves <strong className="text-emerald-300">97.33% (29,199 / 30,000 correct)</strong>, followed by <strong>Hybrid XGBoost + MLP (Stacking) (97.20%)</strong> and <strong>Random Forest + MLP (97.18%)</strong>.
                 </p>
                 <p>
                   • <strong>Severe Bottleneck Elimination:</strong> Zero critical misclassifications (exactly <strong>0 High-congestion samples misclassified into Low</strong>, 0.00% error) across all hybrid variants, ensuring 100% fail-safe traffic steering.
@@ -1112,8 +1112,8 @@ export default function ModelComparison() {
                     Evaluated across identical 75,000 holdout records with stratified Low, Medium, and High traffic distributions.
                   </p>
                 </div>
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
-                  👑 Hybrid Wins: Accuracy &amp; Macro F1
+                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
+                  Hybrid XGBoost + MLP: Accuracy &amp; Macro F1
                 </span>
               </div>
 
@@ -1123,12 +1123,12 @@ export default function ModelComparison() {
                     <tr className="border-b border-slate-800 text-xs font-mono text-slate-400 uppercase tracking-wider">
                       <th className="py-3 px-4">Evaluation Metric</th>
                       <th className="py-3 px-4 text-emerald-400 font-bold bg-emerald-500/5">
-                        👑 XGBoost + MLP Hybrid
+                        Hybrid XGBoost + MLP
                       </th>
-                      <th className="py-3 px-4 text-indigo-400">⚡ XGBoost</th>
-                      <th className="py-3 px-4 text-purple-400">🧠 MLP (64, 32)</th>
-                      <th className="py-3 px-4 text-amber-400">🌲 Random Forest</th>
-                      <th className="py-3 px-4 text-slate-300">Winner</th>
+                      <th className="py-3 px-4 text-indigo-400">XGBoost</th>
+                      <th className="py-3 px-4 text-purple-400">MLP (64, 32)</th>
+                      <th className="py-3 px-4 text-amber-400">Random Forest</th>
+                      <th className="py-3 px-4 text-slate-300">Top Ranked</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/80 text-xs font-mono">
@@ -1357,8 +1357,8 @@ export default function ModelComparison() {
                   <GitMerge className="w-4 h-4 text-emerald-400" />
                   <span className="text-sm font-bold text-slate-100 font-['Outfit',sans-serif]">XGB + MLP Hybrid</span>
                 </div>
-                <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300">
-                  CHAMPION
+                <span className="px-2 py-0.5 rounded text-[9px] font-semibold bg-emerald-500/15 text-emerald-300">
+                  SELECTED
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2 text-center font-mono text-xs">
@@ -1459,10 +1459,10 @@ export default function ModelComparison() {
                 <thead>
                   <tr className="border-b border-slate-800 text-slate-400 font-mono">
                     <th className="pb-3 font-medium">Evaluation Metric</th>
-                    <th className="pb-3 font-medium text-emerald-400 bg-emerald-500/5 px-2">👑 Hybrid (70/30)</th>
-                    <th className="pb-3 font-medium text-indigo-400 px-2">⚡ XGBoost</th>
-                    <th className="pb-3 font-medium text-purple-400 px-2">🧠 MLP</th>
-                    <th className="pb-3 font-medium text-amber-400 px-2">🌲 Random Forest</th>
+                    <th className="pb-3 font-medium text-emerald-400 bg-emerald-500/5 px-2">Hybrid (70/30)</th>
+                    <th className="pb-3 font-medium text-indigo-400 px-2">XGBoost</th>
+                    <th className="pb-3 font-medium text-purple-400 px-2">MLP</th>
+                    <th className="pb-3 font-medium text-amber-400 px-2">Random Forest</th>
                     <th className="pb-3 font-medium text-emerald-400">Advantage</th>
                     <th className="pb-3 font-medium">Description</th>
                   </tr>
@@ -1505,7 +1505,7 @@ export default function ModelComparison() {
                 <div className="space-y-2.5">
                   {/* Hybrid */}
                   <div className="p-3 rounded-xl bg-slate-950/80 border border-emerald-500/30 space-y-1">
-                    <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider block">👑 Hybrid Performance</span>
+                    <span className="text-[10px] font-semibold text-emerald-400 uppercase tracking-wider block">Hybrid XGBoost + MLP</span>
                     <div className="grid grid-cols-3 gap-1 text-center font-mono text-xs">
                       <div><span className="text-[9px] text-slate-500 block">Prec</span><span className="font-bold text-slate-200">{c.hybrid.prec}</span></div>
                       <div><span className="text-[9px] text-slate-500 block">Rec</span><span className="font-bold text-slate-200">{c.hybrid.rec}</span></div>
@@ -1613,7 +1613,7 @@ export default function ModelComparison() {
           {/* 1. Hybrid Matrix */}
           <div className="rounded-2xl bg-slate-900/60 border border-emerald-500/40 p-5 space-y-4 shadow-xl">
             <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-              <span className="text-xs font-bold text-emerald-400 font-mono uppercase">👑 Hybrid Confusion Matrix</span>
+              <span className="text-xs font-semibold text-emerald-400 font-mono uppercase">Hybrid Confusion Matrix</span>
               <span className="text-xs text-emerald-300 font-mono font-bold">96.83% Accuracy</span>
             </div>
 
