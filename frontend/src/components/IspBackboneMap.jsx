@@ -93,11 +93,14 @@ function Shape({ roleKey, r, fill, stroke, sw, dash }) {
   return <circle r={r} fill={fill} stroke={stroke} strokeWidth={sw} strokeDasharray={dash} />;
 }
 
-function usePoll(url, ms) {
+function usePoll(url, ms, onFail) {
   const [data, setData] = useState(null);
   useEffect(() => {
     let alive = true;
-    const load = () => fetch(url).then(r => (r.ok ? r.json() : null)).then(d => { if (alive && d) setData(d); }).catch(() => {});
+    const load = () => fetch(url).then(r => (r.ok ? r.json() : null)).then(d => {
+      if (!alive) return;
+      if (d) setData(d); else if (onFail) onFail();
+    }).catch(() => { if (alive && onFail) onFail(); });
     load();
     const id = setInterval(load, ms);
     return () => { alive = false; clearInterval(id); };
@@ -118,7 +121,8 @@ export default function IspBackboneMap({
   const [hover, setHover] = useState(null);
   const [full, setFull] = useState(false);
 
-  const isis = usePoll(`${apiBase}/isis/topology`, 10000);
+  const [isisFailed, setIsisFailed] = useState(false);
+  const isis = usePoll(`${apiBase}/isis/topology`, 10000, () => setIsisFailed(true));
   const tele = usePoll(`${apiBase}/workflow/telemetry`, 5000);
 
   // ---------------------------------------------------------------- model
@@ -168,7 +172,9 @@ export default function IspBackboneMap({
   }, [altPath, showAlt, linkBetween]);
   const hasPath = routerPath.length >= 2;
   const pathColor = prediction === 'HIGH' ? C.danger : prediction === 'MEDIUM' ? C.warning : '#22d3ee';
-  const srcHost = hostById[source], dstHost = hostById[destination];
+  // Endpoints: the named host, else the first host behind the path's first / last router (intent paths are router lists)
+  const srcHost = hostById[source] || (hasPath ? hosts.find(h => h.router === routerPath[0]) : null);
+  const dstHost = hostById[destination] || (hasPath ? hosts.find(h => h.router === routerPath[routerPath.length - 1]) : null);
   const segList = routerPath.slice(1).map(id => nodeById[id]?.sid).filter(Boolean);
 
   const geo = (l) => curve(nodeById[l.source], nodeById[l.target], BEND[l.id] || 0, BEND[l.id] ? 0.5 : 0.5);
@@ -289,9 +295,9 @@ export default function IspBackboneMap({
         </div>
         <div className={`flex flex-wrap items-center gap-2 font-mono ${full ? 'text-sm' : 'text-[11px]'}`}>
           <Chip icon={Activity} color={liveOk ? (downCount ? C.danger : C.success) : C.dim}
-                label="IS-IS" value={liveOk ? `${upCount}/${isisLinks.length} up` : 'offline'} pulse={liveOk && !downCount} />
+                label="IS-IS" value={liveOk ? `${upCount}/${isisLinks.length} up` : isisFailed ? 'offline' : 'connecting…'} pulse={liveOk && !downCount} />
           <Chip icon={Cpu} color={hottest && hottest.utilization_pct >= 70 ? C.warning : C.accent}
-                label="Hottest link" value={hottest && hottest.utilization_pct != null ? `${hottest.id} ${hottest.utilization_pct.toFixed(0)}%` : '—'} />
+                label="Hottest link" value={hottest && hottest.utilization_pct != null ? `${hottest.id} ${Math.min(100, hottest.utilization_pct).toFixed(0)}%` : '—'} />
           <Chip icon={GitBranch} color="#a78bfa" label="Dataplane" value={mode} />
           {hasPath && <Chip icon={Network} color={pathColor} label={isLive ? 'Flow' : 'Path'} value={`${routerPath[0]} → ${routerPath[routerPath.length - 1]} · ${routerPath.length - 1} hops`} />}
         </div>
@@ -396,7 +402,7 @@ export default function IspBackboneMap({
                 {showU && showMetrics && (
                   <g transform={`translate(${g.lx},${g.ly})`}>
                     <rect x="-20" y="-9" width="40" height="18" rx="9" fill="#0b1220" stroke={utilColor(u)} strokeWidth="1.2" />
-                    <text y="4" textAnchor="middle" fontSize="10" fontWeight="700" fill={utilColor(u)} fontFamily="ui-monospace, monospace">{u.toFixed(0)}%</text>
+                    <text y="4" textAnchor="middle" fontSize="10" fontWeight="700" fill={utilColor(u)} fontFamily="ui-monospace, monospace">{Math.min(100, u).toFixed(0)}%</text>
                   </g>
                 )}
               </g>
@@ -419,7 +425,7 @@ export default function IspBackboneMap({
 
           {/* Hosts */}
           {hosts.map(h => {
-            const isSrc = source === h.id, isDst = destination === h.id;
+            const isSrc = srcHost?.id === h.id, isDst = dstHost?.id === h.id;
             const st = hostState[h.id];
             const up = !liveOk || st === 'RUNNING';
             const col = isSrc ? C.success : isDst ? C.purple : up ? '#fcd34d' : '#475569';

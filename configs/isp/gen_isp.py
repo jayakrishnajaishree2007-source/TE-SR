@@ -29,12 +29,13 @@ IMAGE_HOST = "alpine:3.20"
 OUT_DIR = os.path.join(ROOT, "configs", "isp")
 IPERF = 'sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"'
 # Fast failure detection that does not depend on the controller (docs/worst-case-scenarios.md):
-# BFD every 100 ms x3 on every IS-IS link, so a dead link or neighbour is noticed in ~300 ms even when the
-# interface stays up (silent drops), and IETF SPF back-off so IS-IS recomputes within ~50 ms of the first event.
+# BFD every 300 ms x3 on every IS-IS link, so a dead link or neighbour is noticed in ~0.9 s even when the
+# interface stays up (silent drops). 100 ms x3 flapped every adjacency when the WSL host was CPU-saturated;
+# BFD_INTERVAL_MS=100 restores the faster profile on a dedicated host, and IETF SPF back-off so IS-IS recomputes within ~50 ms of the first event.
 # Set FAST_CONVERGENCE=0 to generate the previous plain-IS-IS configs.
 FAST_CONVERGENCE = os.environ.get("FAST_CONVERGENCE", "1") != "0"
 BFD_PROFILE = "core-fast"
-BFD_INTERVAL_MS = int(os.environ.get("BFD_INTERVAL_MS", 100))
+BFD_INTERVAL_MS = int(os.environ.get("BFD_INTERVAL_MS", 300))
 BFD_MULT = int(os.environ.get("BFD_MULT", 3))
 LAB_ROUTES = ["10.0.0.0/8", "172.16.0.0/12", "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24", "198.18.0.0/15"]
 
