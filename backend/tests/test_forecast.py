@@ -206,3 +206,20 @@ def test_loss_uses_iptables_when_available_and_rejects_bad_requests():
         ctrl.start("NOPE", "loss")
     with pytest.raises(ValueError):
         ctrl.start("L1", "explode")
+
+
+def test_fault_api_takes_a_json_body():
+    # Lab regression (Dec 12): the request model was local to the router factory, so with postponed
+    # annotations FastAPI read ``req`` as a query parameter and every POST failed with 422.
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from backend.intent_engine.faults import create_fault_router
+    f, ctrl, cmds = _faults(False)
+    app = FastAPI()
+    app.include_router(create_fault_router(ctrl))
+    c = TestClient(app)
+    r = c.post("/api/lab/faults", json={"link": "L1", "kind": "loss", "level": 3, "seconds": 20})
+    assert r.status_code == 200, r.text
+    assert c.get("/api/lab/faults").json()["active"][0]["link"] == "L1"
+    assert c.post("/api/lab/faults", json={"link": "L1", "kind": "explode"}).status_code == 400
+    assert c.delete("/api/lab/faults").status_code == 200

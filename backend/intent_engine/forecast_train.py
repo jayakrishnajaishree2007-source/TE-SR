@@ -82,7 +82,7 @@ def build_rows(series: Dict[str, List[Dict[str, Any]]], run: str) -> List[Dict[s
                 f = link_features(hist, baseline_rtt=base, last_down_t=last_down[i])
                 now_bad = pts[i].get("up") != 1.0 or degraded(pts[i], base)
                 rows.append({"run": run, "link": lid, "t": pts[i]["t"], "stride": stride, "label": labels[i],
-                             "healthy_now": not now_bad, "x": [f[k] for k in FEATURES], "f": f})
+                             "healthy_now": not now_bad, "up_now": pts[i].get("up") == 1.0, "x": [f[k] for k in FEATURES], "f": f})
     return rows
 
 
@@ -135,33 +135,49 @@ def decide(probs, classes, th) -> str:
 
 
 def pick_thresholds(model, rows) -> Dict[str, float]:
+    """Per class, the probability threshold with the best F1 on the validation rows that class is scored on."""
+    best = {"FAIL": 0.5, "DEGRADE": 0.5}
     if not rows:
-        return {"FAIL": 0.5, "DEGRADE": 0.5}
+        return best
     probs = model.predict_proba([r["x"] for r in rows])
     classes = list(model.classes_)
-    best = {}
     for cls in ("FAIL", "DEGRADE"):
         if cls not in classes:
-            best[cls] = 0.5
             continue
         k = classes.index(cls)
+        idx = [i for i, r in enumerate(rows) if eligible(r, cls)]
         cand = []
-        for th in [x / 20 for x in range(4, 19)]:
-            yp = [cls if p[k] >= th else "OTHER" for p in probs]
-            cand.append((prf([r["label"] for r in rows], yp, cls)["f1"], th))
+        for th in [x / 20 for x in range(3, 19)]:
+            yp = [cls if probs[i][k] >= th else "-" for i in idx]
+            yt = [rows[i]["label"] if rows[i]["label"] == cls else "-" for i in idx]
+            cand.append((prf(yt, yp, cls)["f1"], th))
         best[cls] = max(cand)[1]
     return best
 
 
+def eligible(r: Dict[str, Any], cls: str) -> bool:
+    """Which rows a class is scored on: a failure can be predicted while the link is still up (even if it is
+    already lossy); a degradation only while the link still looks healthy."""
+    return r["up_now"] if cls == "FAIL" else r["healthy_now"]
+
+
+def class_metrics(rows: List[Dict[str, Any]], key: str, cls: str) -> Dict[str, float]:
+    rs = [r for r in rows if eligible(r, cls)]
+    return prf([r["label"] if r["label"] == cls else "-" for r in rs],
+               [r[key] if r[key] == cls else "-" for r in rs], cls)
+
+
 def events_eval(rows: List[Dict[str, Any]], pred_key: str) -> Dict[str, Any]:
-    """Per incident: was it flagged while the link still looked healthy, and how early?"""
+    """Per incident: was it flagged before it became visible, and how early?
+
+    A FAIL incident starts at the first row (link still up) whose next 30 s contain a down sample; it counts as
+    flagged if the predictor said FAIL on an up row before the link went down. A DEGRADE incident is the same
+    for a healthy link that becomes congested / lossy / slow, flagged by any non-OK prediction."""
     by_link = defaultdict(list)
     for r in rows:
         if r["stride"] == 1:
             by_link[(r["run"], r["link"])].append(r)
-    hits = defaultdict(int)
-    total = defaultdict(int)
-    leads = defaultdict(list)
+    hits, total, leads = defaultdict(int), defaultdict(int), defaultdict(list)
     false_alarms, healthy_s = 0, 0.0
     for key, rs in by_link.items():
         rs.sort(key=lambda r: r["t"])
@@ -169,27 +185,30 @@ def events_eval(rows: List[Dict[str, Any]], pred_key: str) -> Dict[str, Any]:
             nxt = rs[i + 1]["t"] - r["t"] if i + 1 < len(rs) else 0
             if r["healthy_now"]:
                 healthy_s += min(nxt, 10.0)
-        # incident onsets: the first row whose label turns from OK to trouble
-        prev = "OK"
-        for i, r in enumerate(rs):
-            lab = r["label"]
-            if r["healthy_now"] and lab != "OK" and prev == "OK":
-                total[lab] += 1
-                # rows in the next horizon while the link is still healthy and the label still says trouble
-                window = [x for x in rs[i:] if x["t"] <= r["t"] + HORIZON_S and x["healthy_now"] and x["label"] != "OK"]
-                flagged = [x for x in window if x[pred_key] != "OK"]
-                if flagged:
-                    hits[lab] += 1
-                    onset = next((x["t"] for x in rs[i:] if not x["healthy_now"]), r["t"] + HORIZON_S)
-                    leads[lab].append(onset - flagged[0]["t"])
-            if r["healthy_now"] and lab == "OK" and r[pred_key] != "OK":
-                false_alarms += 1
-            prev = lab if r["healthy_now"] else "BAD"
+                if r["label"] == "OK" and r[pred_key] != "OK":
+                    false_alarms += 1
+        for cls in ("FAIL", "DEGRADE"):
+            prev = None
+            for i, r in enumerate(rs):
+                if not eligible(r, cls):
+                    prev = None
+                    continue
+                if r["label"] == cls and prev not in (cls,):
+                    total[cls] += 1
+                    visible = next((x["t"] for x in rs[i:] if not eligible(x, cls)), r["t"] + HORIZON_S)
+                    window = [x for x in rs[i:] if x["t"] < visible and eligible(x, cls)]
+                    ok = (lambda x: x[pred_key] == "FAIL") if cls == "FAIL" else (lambda x: x[pred_key] != "OK")
+                    flagged = [x for x in window if ok(x)]
+                    if flagged:
+                        hits[cls] += 1
+                        leads[cls].append(visible - flagged[0]["t"])
+                prev = r["label"]
     out = {}
     for lab in ("FAIL", "DEGRADE"):
         n = total[lab]
+        ls = sorted(leads[lab])
         out[lab] = {"incidents": n, "flagged_before": hits[lab], "share": round(hits[lab] / n, 3) if n else None,
-                    "median_lead_s": round(sorted(leads[lab])[len(leads[lab]) // 2], 1) if leads[lab] else None}
+                    "median_lead_s": round(ls[len(ls) // 2], 1) if ls else None}
     out["false_alarms_per_link_hour"] = round(false_alarms / (healthy_s / 3600.0), 2) if healthy_s else None
     return out
 
@@ -218,7 +237,7 @@ def train(run_dirs: List[str], out_path: str, report_path: str) -> Dict[str, Any
     model = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.06, max_leaf_nodes=31, l2_regularization=1.0,
                                            random_state=7)
     model.fit([r["x"] for r in tr], [r["label"] for r in tr], sample_weight=[weights[r["label"]] for r in tr])
-    th = pick_thresholds(model, [r for r in va if r["healthy_now"]])
+    th = pick_thresholds(model, va)
     classes = list(model.classes_)
     probs = model.predict_proba([r["x"] for r in te]) if te else []
     for r, p in zip(te, probs):
@@ -230,7 +249,7 @@ def train(run_dirs: List[str], out_path: str, report_path: str) -> Dict[str, Any
     metrics: Dict[str, Any] = {"test_rows_healthy_now": len(hte), "label_counts": {c: y.count(c) for c in CLASSES}}
     for name, key in (("model", "pred"), ("rules_before", "rule")):
         yp = [r[key] for r in hte]
-        metrics[name] = {c: prf(y, yp, c) for c in ("FAIL", "DEGRADE")}
+        metrics[name] = {c: class_metrics(te, key, c) for c in ("FAIL", "DEGRADE")}
         yt, yb = [a != "OK" for a in y], [b != "OK" for b in yp]
         metrics[name]["trouble_any"] = prf(["T" if a else "N" for a in yt], ["T" if b else "N" for b in yb], "T")
         metrics[name]["events"] = events_eval(te, key)

@@ -488,12 +488,16 @@ def create_workflow_router(engine: AssuranceEngine) -> APIRouter:
         return engine.last_snapshot or {}
 
     @router.get("/api/forecast/links")
-    def forecast_links():
+    async def forecast_links():
         """Every link's predicted outlook for the next 30 s (link health forecaster)."""
+        # The prediction takes ~0.2 s. As a plain sync endpoint it queued behind telemetry and assurance work
+        # in FastAPI's shared thread pool (10-14 s on the lab PC); run it on the loop's own executor instead,
+        # so it neither waits for that pool nor blocks the event loop.
         fc = getattr(engine.telemetry, "forecaster", None)
         if fc is None:
             return {"model": {"available": False, "error": "forecaster not configured"}, "links": {}}
-        preds = fc.predict_all() if fc.available else {}
+        import asyncio
+        preds = (await asyncio.get_running_loop().run_in_executor(None, fc.predict_all)) if fc.available else {}
         for v in preds.values():
             f = v.pop("features", None) or {}
             v["now"] = {"utilization_pct": round(f.get("util_now", 0.0), 1), "loss_pct": round(f.get("loss_now", 0.0), 1),
