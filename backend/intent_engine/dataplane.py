@@ -510,24 +510,33 @@ def compress_segments(lab: LabModel, path: List[str], down_links: Sequence[str] 
     """Fewest node-SID segments that steer exactly along ``path`` (all routers with SIDs).
 
     From each node, jump to the farthest node of the path whose IGP shortest path from here is unique
-    and is exactly that stretch of the path. None if some stretch cannot be expressed with node SIDs
+    and is exactly that stretch of the path, in the current topology and in the full one (so the list
+    stays on the path when the down links recover). None if some stretch cannot be expressed with node SIDs
     (an adjacency SID would be needed).
     """
     if any(n not in lab.sids for n in path[1:]):
         return None
+
+    def follows(spt, j, i):
+        t = path[j]
+        if spt["count"].get(t) != 1:
+            return False
+        walk, n = [t], t
+        while spt["pred"].get(n) is not None:
+            n = spt["pred"][n]
+            walk.append(n)
+        return list(reversed(walk)) == path[i:j + 1]
+
     segs, i = [], 0
     while i < len(path) - 1:
-        spt = _unique_spt(lab, path[i], down_links)
+        # A segment must follow the path both now (with the down links) and once they recover: a list
+        # compressed only against the degraded IGP would be pulled off the path when a link comes back.
+        spts = [_unique_spt(lab, path[i], down_links)]
+        if down_links:
+            spts.append(_unique_spt(lab, path[i], ()))
         best = None
         for j in range(len(path) - 1, i, -1):
-            t = path[j]
-            if spt["count"].get(t) != 1:
-                continue
-            walk, n = [t], t
-            while spt["pred"].get(n) is not None:
-                n = spt["pred"][n]
-                walk.append(n)
-            if list(reversed(walk)) == path[i:j + 1]:
+            if all(follows(spt, j, i) for spt in spts):
                 best = j
                 break
         if best is None:

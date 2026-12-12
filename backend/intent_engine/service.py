@@ -902,12 +902,16 @@ class IntentService:
             res, error = {}, str(exc)
         ver = res.get("verification") or {}
         ok = not error and bool(res)
+        sr = res.get("mechanism") == "sr-mpls"
         return {
             "status": "DEPLOYED" if ok else "FAILED",
             "attempted_at": ts,
-            "engine": "policy-routing deployer (backend/intent_engine/dataplane.py)",
+            "engine": ("SR-MPLS deployer (backend/intent_engine/dataplane.py)" if sr
+                       else "policy-routing deployer (backend/intent_engine/dataplane.py)"),
+            "mechanism": res.get("mechanism"),
             "engine_status": ("FORWARDING_VERIFIED" if ver.get("matches_policy") else "INSTALLED_UNVERIFIED") if ok else "FAILED",
-            "engine_status_label": ("steered via policy routing (SR labels computed, MPLS dataplane unavailable)"
+            "engine_status_label": (("SR-MPLS label stack pushed at the headend" if sr else
+                                     "steered via policy routing (SR labels computed, MPLS dataplane unavailable)")
                                     if ok else "deployment failed"),
             "path": path,
             "segment_list": segment_list,
@@ -915,6 +919,7 @@ class IntentService:
             "bidirectional": res.get("bidirectional"),
             "steered_prefixes": {"source": eps["source"]["prefixes"], "destination": eps["destination"]["prefixes"]},
             "entries": [{"router": x["router"], "direction": x["direction"], "next_hop": x["next_hop_router"],
+                         "kind": x.get("kind", "policy-routing"), "labels": x.get("labels"),
                          "link": x["link"], "dev": x["dev"], "via": x["via"], "table": x["table"],
                          "rules": [f"from {r['from']} to {r['to']} lookup {x['table']} prio {x['priority']}" for r in x["rules"]],
                          "routes": [f"{r['dst']} via {r['via']} dev {r['dev']} table {x['table']}" for r in x["routes"]]}
@@ -987,7 +992,10 @@ class IntentService:
                                 step_kind=(fi or {}).get("kind", "primary"),
                                 label=(fi or {}).get("label"), since=self.clock(), recovery_streak=0)
             v = deployment.get("verification") or {}
-            detail = (f"{' → '.join(path)} via policy routing ({len(deployment['entries'])} router entries); "
+            how = ("SR-MPLS, labels " + ", ".join("/".join(str(x) for x in e["labels"]) + f" at {e['router']}"
+                                                  for e in deployment["entries"] if e.get("labels"))
+                   if deployment.get("mechanism") == "sr-mpls" else "policy routing")
+            detail = (f"{' → '.join(path)} via {how} ({len(deployment['entries'])} router entries); "
                       f"traceroute {' → '.join(v.get('traceroute_routers') or [])} "
                       f"{'matches' if v.get('matches_policy') else 'DOES NOT match'} the policy path"
                       if deployed else deployment["error"])
