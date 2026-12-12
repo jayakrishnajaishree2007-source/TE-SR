@@ -31,6 +31,7 @@ from typing import Any, Callable, Deque, Dict, List, Optional
 from fastapi import APIRouter, HTTPException
 
 from .schemas import IntentAnalysis
+from .telemetry import trust
 
 ORDER = {"SATISFIED": 0, "AT_RISK": 1, "VIOLATED": 2, "UNKNOWN": 1}
 
@@ -169,6 +170,7 @@ class AssuranceEngine:
         self._thread: Optional[threading.Thread] = None
         self._busy = threading.Lock()
         self.enabled = os.environ.get("ASSURANCE_ENABLED", "1") != "0"
+        self.blind_since: Optional[float] = None
 
     def start(self) -> None:
         if self._thread or not self.enabled:
@@ -195,9 +197,36 @@ class AssuranceEngine:
     # ------------------------------------------------------------------ cycle
     def run_cycle(self) -> Dict[str, Any]:
         with self._busy:
-            snap = self.telemetry.sample()
+            try:
+                snap = self.telemetry.sample()
+            except Exception as exc:  # the controller can't reach the lab at all
+                snap = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "t": time.time(), "links": {},
+                        "trusted": False, "issues": [f"telemetry collection failed: {exc}"]}
             self.last_snapshot = snap
             results = {}
+            tr = trust(snap)
+            if not tr["telemetry_trusted"]:
+                # Worst case: the controller is blind (lost contact with routers / stale or bogus counters).
+                # Do nothing to the network: installed policies keep forwarding on the routers by themselves and
+                # IS-IS still reroutes around real failures. Alert once per blind period.
+                if not self.blind_since:
+                    self.blind_since = time.time()
+                    for key in self.deployer.deployments():
+                        self.service.repo.add_event(key, snap["ts"], "ALERT",
+                                                    "Controller blind: " + "; ".join(tr["telemetry_issues"]) +
+                                                    ". Automatic changes paused; last good forwarding state kept.")
+                return {key: {"skipped": "telemetry untrusted", "issues": tr["telemetry_issues"]}
+                        for key in self.deployer.deployments()}
+            if self.blind_since:
+                for key in self.deployer.deployments():
+                    self.service.repo.add_event(key, snap["ts"], "TELEMETRY_RESTORED",
+                                                f"Controller can see the network again after "
+                                                f"{time.time() - self.blind_since:.0f} s; automatic changes resumed")
+                self.blind_since = None
+            try:
+                results["_fallback"] = self.service.fallback_tick()
+            except Exception as exc:  # pragma: no cover
+                results["_fallback"] = {"error": str(exc)}
             for key, dep in self.deployer.deployments().items():
                 try:
                     results[key] = self.assure(key, dep, snap)

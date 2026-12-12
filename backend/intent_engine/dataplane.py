@@ -39,6 +39,12 @@ MECHANISM_NOTE = ("Steered via Linux policy routing on every hop (ip rule + per-
 PRIO_BASE = 30000      # rule priority = PRIO_BASE - seq (lower number wins -> newer policy wins)
 TABLE_BASE = 20000     # route table   = TABLE_BASE + seq
 PRIO_RANGE = (20001, 29999)
+# Loop guard: on every hop, traffic of the policy that comes *back* from the hop's own next hop is handed to
+# the IS-IS main table (rule priority = policy priority - GUARD_OFFSET, so it is checked first). Without it,
+# a link failure in the middle of a pinned path while the controller is down makes the downstream router
+# fall back to IS-IS, which can point back upstream, where the upstream policy sends it down again: a loop.
+GUARD_OFFSET = 10000
+GUARD_RANGE = (PRIO_RANGE[0] - GUARD_OFFSET, PRIO_RANGE[1] - GUARD_OFFSET)
 DEFAULT_STATE_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data",
                                   "policy_deployments.json")
 
@@ -180,12 +186,18 @@ def plan_commands(entry: Dict[str, Any]) -> List[List[str]]:
                                                      if r.get("labels") else [])
             + ["via", r["via"], "dev", r["dev"], "table", t] for r in entry["routes"]]
     cmds += [["ip", "rule", "add", "from", ru["from"], "to", ru["to"], "lookup", t, "priority", p] for ru in entry["rules"]]
+    g = str(entry["priority"] - GUARD_OFFSET)
+    cmds += [["ip", "rule", "add", "from", ru["from"], "to", ru["to"], "iif", entry["dev"], "lookup", "main",
+              "priority", g] for ru in entry["rules"]]
     return cmds
 
 
 def withdraw_commands(entry: Dict[str, Any]) -> List[List[str]]:
     t, p = str(entry["table"]), str(entry["priority"])
     cmds = [["ip", "rule", "del", "from", ru["from"], "to", ru["to"], "lookup", t, "priority", p] for ru in entry["rules"]]
+    g = str(entry["priority"] - GUARD_OFFSET)
+    cmds += [["ip", "rule", "del", "from", ru["from"], "to", ru["to"], "iif", entry["dev"], "lookup", "main",
+              "priority", g] for ru in entry["rules"]]
     cmds.append(["ip", "route", "flush", "table", t])
     return cmds
 
@@ -320,6 +332,19 @@ class PolicyRoutingDeployer:
         entries, extra = self._plan(path, src_ep["prefixes"], dst_ep["prefixes"], table, prio, bidirectional, seq)
         errors = self._apply_entries(entries)                      # make ...
         errors += self._after_apply(extra)
+        if errors:
+            # Partial install (a router unreachable, a command rejected): roll the new entries back so no
+            # half-built path is left in the network. The previous policy (if any) was never touched and keeps
+            # carrying the traffic; without one, traffic stays on IS-IS.
+            partial = {"entries": entries, "sr": extra.get("sr"), "path": path}
+            self._withdraw_entries(entries)
+            try:
+                self._withdraw_extra(partial)
+            except Exception:  # pragma: no cover - best effort cleanup
+                pass
+            return {"key": key, "path": path, "errors": errors, "rolled_back": True, "entries": [],
+                    "table": table, "priority": prio, "kept": {"path": old["path"], "table": old["table"]} if old else None,
+                    "mechanism_note": extra.get("mechanism_note", MECHANISM_NOTE)}
         dep = {
             "key": key, "path": path, "segment_list": segment_list, "table": table, "priority": prio,
             "bidirectional": bidirectional, "src": src_ep, "dst": dst_ep, "entries": entries,
@@ -379,21 +404,35 @@ class PolicyRoutingDeployer:
         return out
 
     # -------------------------------------------------------------- reconcile
-    def _installed_rules(self, router: str) -> List[Tuple[int, str, str, int]]:
+    def _rule_lines(self, router: str) -> List[str]:
         ok, out, _ = self._exec(router, ["ip", "rule", "show"])
+        return [l.strip() for l in out.splitlines()]
+
+    def _installed_rules(self, router: str, lines: Optional[List[str]] = None) -> List[Tuple[int, str, str, int]]:
         rules = []
-        for line in out.splitlines():
-            m = re.match(r"^(\d+):\s+from (\S+) to (\S+) lookup (\d+)", line.strip())
+        for line in (lines if lines is not None else self._rule_lines(router)):
+            m = re.match(r"^(\d+):\s+from (\S+) to (\S+) lookup (\d+)", line)
             if m:
                 rules.append((int(m.group(1)), m.group(2), m.group(3), int(m.group(4))))
         return rules
 
+    def _installed_guards(self, router: str, lines: Optional[List[str]] = None) -> List[Tuple[int, str, str, str]]:
+        guards = []
+        for line in (lines if lines is not None else self._rule_lines(router)):
+            m = re.match(r"^(\d+):\s+from (\S+) to (\S+) iif (\S+) lookup main", line)
+            if m and GUARD_RANGE[0] <= int(m.group(1)) <= GUARD_RANGE[1]:
+                guards.append((int(m.group(1)), m.group(2), m.group(3), m.group(4)))
+        return guards
+
     def _missing_entries(self, dep: Dict[str, Any]) -> List[Dict[str, Any]]:
         missing = []
         for e in dep["entries"]:
-            have = {(p, f, t) for p, f, t, _ in self._installed_rules(e["router"])}
+            lines = self._rule_lines(e["router"])
+            have = {(p, f, t) for p, f, t, _ in self._installed_rules(e["router"], lines)}
+            guards = {(p, f, t, i) for p, f, t, i in self._installed_guards(e["router"], lines)}
             ok, routes, _ = self._exec(e["router"], ["ip", "route", "show", "table", str(e["table"])])
-            need_rules = any((e["priority"], r["from"], r["to"]) not in have for r in e["rules"])
+            need_rules = any((e["priority"], r["from"], r["to"]) not in have for r in e["rules"]) or \
+                any((e["priority"] - GUARD_OFFSET, r["from"], r["to"], e["dev"]) not in guards for r in e["rules"])
             need_routes = any(r["dst"].split("/")[0] not in routes for r in e["routes"])
             if need_rules or need_routes:
                 missing.append(e)
@@ -410,8 +449,16 @@ class PolicyRoutingDeployer:
                 report["repaired"][key] = [e["router"] for e in missing]
         known = {(e["router"], e["priority"], r["from"], r["to"]) for d in deps.values() for e in d["entries"]
                  for r in e["rules"]}
+        known_guards = {(e["router"], e["priority"] - GUARD_OFFSET, r["from"], r["to"], e["dev"])
+                        for d in deps.values() for e in d["entries"] for r in e["rules"]}
         for router in routers:
-            for prio, frm, to, table in self._installed_rules(router):
+            lines = self._rule_lines(router)
+            for prio, frm, to, dev in self._installed_guards(router, lines):
+                if (router, prio, frm, to, dev) not in known_guards:
+                    self._exec(router, ["ip", "rule", "del", "from", frm, "to", to, "iif", dev, "lookup", "main",
+                                        "priority", str(prio)])
+                    report["orphans_removed"].append(f"{router}: guard {prio} {frm}->{to} iif {dev}")
+            for prio, frm, to, table in self._installed_rules(router, lines):
                 if PRIO_RANGE[0] <= prio <= PRIO_RANGE[1] and (router, prio, frm, to) not in known:
                     self._exec(router, ["ip", "rule", "del", "from", frm, "to", to, "lookup", str(table),
                                         "priority", str(prio)])

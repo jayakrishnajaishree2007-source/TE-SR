@@ -28,6 +28,14 @@ IMAGE_FRR = "quay.io/frrouting/frr:10.5.1"
 IMAGE_HOST = "alpine:3.20"
 OUT_DIR = os.path.join(ROOT, "configs", "isp")
 IPERF = 'sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"'
+# Fast failure detection that does not depend on the controller (docs/worst-case-scenarios.md):
+# BFD every 100 ms x3 on every IS-IS link, so a dead link or neighbour is noticed in ~300 ms even when the
+# interface stays up (silent drops), and IETF SPF back-off so IS-IS recomputes within ~50 ms of the first event.
+# Set FAST_CONVERGENCE=0 to generate the previous plain-IS-IS configs.
+FAST_CONVERGENCE = os.environ.get("FAST_CONVERGENCE", "1") != "0"
+BFD_PROFILE = "core-fast"
+BFD_INTERVAL_MS = int(os.environ.get("BFD_INTERVAL_MS", 100))
+BFD_MULT = int(os.environ.get("BFD_MULT", 3))
 LAB_ROUTES = ["10.0.0.0/8", "172.16.0.0/12", "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24", "198.18.0.0/15"]
 
 
@@ -107,9 +115,15 @@ def isp_frr(node, mpls):
          "no ipv6 forwarding", "service integrated-vtysh-config", "!"]
     if vpn:
         L += [f"vrf {T.L3VPN['vrf']}", "exit-vrf", "!"]
+    if FAST_CONVERGENCE:
+        L += ["bfd", f" profile {BFD_PROFILE}", f"  detect-multiplier {BFD_MULT}",
+              f"  receive-interval {BFD_INTERVAL_MS}", f"  transmit-interval {BFD_INTERVAL_MS}", " exit", "exit", "!"]
     # IS-IS process first, then interfaces
     L += ["router isis CORE", " is-type level-2-only", f" net {T.isis_net(node)}", " metric-style wide",
           " log-adjacency-changes"]
+    if FAST_CONVERGENCE:
+        L += [" spf-delay-ietf init-delay 50 short-delay 200 long-delay 2000 holddown 1000 time-to-learn 500",
+              " lsp-gen-interval 1", " spf-interval 1"]
     if is_rr:
         L.append(" set-overload-bit")
     sr = [" segment-routing on",
@@ -130,6 +144,9 @@ def isp_frr(node, mpls):
         if l["isis"]:
             L += [" ip router isis CORE", " isis circuit-type level-2-only", " isis network point-to-point",
                   f" isis metric {l['metric']}"]
+            if FAST_CONVERGENCE:
+                L += [" isis hello-interval 3", " isis hello-multiplier 3", " isis bfd",
+                      f" isis bfd profile {BFD_PROFILE}"]
             if mpls and not is_rr:
                 L.append(" isis fast-reroute ti-lfa")
         L += ["exit", "!"]
@@ -264,11 +281,13 @@ def ext_frr(node):
 # ------------------------------------------------------------ daemons etc
 def daemons(isp_router, mpls):
     on = {"zebra", "staticd", "bgpd"} | ({"isisd"} | ({"pathd"} if mpls else set()) if isp_router else set())
+    if isp_router and FAST_CONVERGENCE:
+        on.add("bfdd")
     names = ["zebra", "staticd", "bgpd", "isisd", "pathd", "bfdd", "ospfd", "ospf6d", "ripd", "ripngd", "pimd",
              "pim6d", "ldpd", "nhrpd", "eigrpd", "babeld", "sharpd", "pbrd", "fabricd", "vrrpd"]
     L = [f"{n}={'yes' if n in on else 'no'}" for n in names]
     L += ["vtysh_enable=yes", 'zebra_options="  -A 127.0.0.1 -s 90000000"', 'bgpd_options="   -A 127.0.0.1"',
-          'isisd_options="  -A 127.0.0.1"', 'staticd_options="-A 127.0.0.1"', 'pathd_options="  -A 127.0.0.1"', ""]
+          'isisd_options="  -A 127.0.0.1"', 'bfdd_options="   -A 127.0.0.1"', 'staticd_options="-A 127.0.0.1"', 'pathd_options="  -A 127.0.0.1"', ""]
     return "\n".join(L)
 
 

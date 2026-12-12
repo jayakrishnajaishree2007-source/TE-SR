@@ -199,7 +199,7 @@ export function ClassificationView({ analysis }) {
           <ul className="space-y-1.5">
             {c.conflicts.map((cf, i) => (
               <li key={i} className={cx('text-[11px] p-2 rounded-lg border', cf.type === 'CONTRADICTION' ? 'border-rose-800/60 bg-rose-950/30 text-rose-200' : 'border-amber-800/50 bg-amber-950/20 text-amber-100')}>
-                <span className="font-mono font-bold mr-1">{cf.type === 'CONTRADICTION' ? 'Contradiction' : 'Trade-off'}:</span>{cf.message}
+                <span className="font-mono font-bold mr-1">{cf.type === 'CONTRADICTION' ? 'Contradiction' : cf.type === 'MIXED' ? 'Mixed goals' : 'Trade-off'}:</span>{cf.message}
               </li>
             ))}
           </ul>

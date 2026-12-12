@@ -210,7 +210,18 @@ def extract_constraints(text: str) -> ExtractionResult:
         notes: List[str] = []
         if metric_span is None:
             if dimension is None:
-                continue  # a bare number with no metric nearby is not a constraint
+                # A bare number is not a constraint, but "keep it under 30" clearly tries to set a limit:
+                # flag it instead of silently dropping it.
+                near = work[max(clause[0], q.start() - 25):q.start()]
+                cmp_bare = _find_comparator(near)
+                if cmp_bare and cmp_bare[0] in ("max", "min") and not re.search(r"[A-Za-z]-?$", near):
+                    result.unresolved.append({
+                        "text": f"{cmp_bare[1]} {q.group(0).strip()}",
+                        "reason": "A limit was given without saying what it limits or its unit.",
+                        "suggestion": "Name the metric and unit, e.g. 'latency under 30 ms', 'at least 30 Mbps' "
+                                      "or 'utilisation below 30%'.",
+                    })
+                continue
             if dimension in ("rate", "rate_bytes"):
                 metric = "bandwidth"
             elif dimension == "time":

@@ -15,7 +15,8 @@ export default function PathComputationView({ intent, catalog, onUpdated }) {
     setBusy(kind);
     setError(null);
     try {
-      const rec = kind === 'compute' ? await intentApi.computePath(intent.id) : await intentApi.deploy(intent.id);
+      const rec = kind === 'compute' ? await intentApi.computePath(intent.id)
+        : kind === 'best_effort' ? await intentApi.deployBestEffort(intent.id) : await intentApi.deploy(intent.id);
       setConfirmDeploy(false);
       onUpdated?.(rec);
     } catch (err) {
@@ -111,6 +112,27 @@ export default function PathComputationView({ intent, catalog, onUpdated }) {
             <li>* Estimated by the path engine model.</li>
           </ul>
         </>
+      )}
+
+      {pc?.status === 'NO_COMPLIANT_PATH' && pc.best_effort && (
+        <div className="rounded-xl border border-amber-700/50 bg-amber-950/20 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-xs font-semibold text-amber-200 flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" />Closest path (best effort)</span>
+            {intent.status === 'DEGRADED' && dep?.best_effort && <Pill className="text-amber-200 border-amber-500/40 bg-amber-500/10">Running best effort</Pill>}
+          </div>
+          <div className="font-mono text-[11px] text-amber-100">{pc.best_effort.path.join(' → ')}</div>
+          <ul className="text-[11px] text-slate-300 space-y-0.5">
+            {pc.best_effort.shortfalls.map((s) => (
+              <li key={s.field}>Misses {s.label}: {s.value} {s.unit} vs limit {s.limit} {s.unit} ({s.miss_pct}% off). It would meet a limit of {pc.best_effort.suggested_constraints[s.field]} {s.unit}.</li>
+            ))}
+          </ul>
+          <p className="text-[10px] text-slate-500">New intents use it only if you accept. Traffic that is already deployed is moved here automatically when its path stops meeting the intent, and moved back once a compliant path exists.</p>
+          {catalog?.deploy_available && !(intent.status === 'DEGRADED' && dep?.best_effort) && (
+            <button className={btn.secondary} disabled={busy === 'best_effort'} onClick={() => run('best_effort')}>
+              {busy === 'best_effort' ? <Spinner label="" /> : <Rocket className="w-3.5 h-3.5" />}Accept closest path
+            </button>
+          )}
+        </div>
       )}
 
       {catalog?.deploy_available && pc?.status === 'COMPLIANT_PATH_FOUND' && (

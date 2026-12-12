@@ -40,7 +40,8 @@ CREATE TABLE IF NOT EXISTS intents (
     priority TEXT,
     validation_status TEXT,
     feasibility TEXT,
-    confidence REAL
+    confidence REAL,
+    fallback TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_intents_status ON intents(status);
 CREATE INDEX IF NOT EXISTS idx_intents_created ON intents(created_at);
@@ -66,7 +67,7 @@ CREATE TABLE IF NOT EXISTS intent_events (
 CREATE INDEX IF NOT EXISTS idx_events_intent ON intent_events(intent_id);
 """
 
-_JSON_COLS = ("analysis", "review", "path_computation", "deployment")
+_JSON_COLS = ("analysis", "review", "path_computation", "deployment", "fallback")
 SORTABLE = {"created_at", "updated_at", "priority", "status", "name"}
 
 
@@ -81,6 +82,9 @@ class IntentRepository:
         self._conn.execute("PRAGMA foreign_keys = ON")
         with self._lock:
             self._conn.executescript(_SCHEMA)
+            cols = {r[1] for r in self._conn.execute("PRAGMA table_info(intents)")}
+            if "fallback" not in cols:  # databases created before fallback orders existed
+                self._conn.execute("ALTER TABLE intents ADD COLUMN fallback TEXT")
             self._conn.commit()
 
     @contextmanager
@@ -120,6 +124,11 @@ class IntentRepository:
         with self._lock:
             row = self._conn.execute("SELECT * FROM intents WHERE id = ?", (intent_id,)).fetchone()
         return self._row(row) if row else None
+
+    def intents_with_fallback(self) -> List[Dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute("SELECT * FROM intents WHERE fallback IS NOT NULL").fetchall()
+        return [self._row(r) for r in rows]
 
     def delete_intent(self, intent_id: str) -> bool:
         with self.tx() as c:

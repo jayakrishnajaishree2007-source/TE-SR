@@ -3663,7 +3663,7 @@ intent_telemetry = LabTelemetry(intent_lab, ROUTER_IDS, feature_fn=compute_telem
 
 def _down_links() -> List[str]:
     snap = intent_telemetry.latest or {}
-    return [lid for lid, l in (snap.get("links") or {}).items() if l.get("state") != "UP"]
+    return [lid for lid, l in (snap.get("links") or {}).items() if l.get("state") == "DOWN"]
 
 
 # SR-MPLS (segment list at the headend, label-switched core) when the topology runs SR and the kernel

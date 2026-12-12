@@ -7,6 +7,7 @@ import PolicyViewer from './PolicyViewer';
 import PathComputationView from './PathComputationView';
 import ReviewForm from './ReviewForm';
 import WorkflowView from './WorkflowView';
+import FallbackView from './FallbackView';
 
 const TABS = [
   ['workflow', 'Workflow'],
@@ -16,6 +17,7 @@ const TABS = [
   ['validation', 'Validation'],
   ['policy', 'Policy JSON'],
   ['path', 'SR path'],
+  ['fallback', 'Fallbacks'],
   ['history', 'History'],
 ];
 
@@ -183,6 +185,8 @@ export default function IntentDetail({ intentId, initialMode = 'view', catalog, 
                           className={cx('px-3 py-2 text-[11px] font-semibold whitespace-nowrap border-b-2 -mb-px transition',
                             tab === id ? 'border-indigo-400 text-indigo-200' : 'border-transparent text-slate-400 hover:text-slate-200')}>
                     {labelText}
+                    {id === 'fallback' && intent.fallback?.pending?.status === 'OPEN' && <span className="ml-1 text-amber-400">needs decision</span>}
+                    {id === 'fallback' && intent.status === 'DEGRADED' && intent.fallback?.pending?.status !== 'OPEN' && <span className="ml-1 text-amber-400">step {(intent.fallback?.state?.active_step ?? 1) + 1}</span>}
                     {id === 'validation' && a.validation.error_count > 0 && <span className="ml-1 text-rose-400">{a.validation.error_count}</span>}
                     {id === 'validation' && !a.validation.error_count && a.validation.warning_count > 0 && <span className="ml-1 text-amber-400">{a.validation.warning_count}</span>}
                   </button>
@@ -195,6 +199,7 @@ export default function IntentDetail({ intentId, initialMode = 'view', catalog, 
               {tab === 'validation' && <ValidationReportView validation={a.validation} />}
               {tab === 'policy' && <PolicyViewer intent={intent} onChanged={async () => { await load(); onChanged?.(); }} />}
               {tab === 'path' && <PathComputationView intent={intent} catalog={catalog} onUpdated={applyUpdate} />}
+              {tab === 'fallback' && <FallbackView intent={intent} onUpdated={applyUpdate} />}
               {tab === 'history' && <EventList intentId={intent.id} version={`${intent.policy_version}-${intent.updated_at}`} />}
             </>
           )}

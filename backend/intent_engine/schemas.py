@@ -94,7 +94,7 @@ class NormalizedConstraints(BaseModel):
 
 # ----------------------------------------------------------- classification
 class ObjectiveEvidence(BaseModel):
-    source: Literal["explicit", "constraint", "application", "admin"]
+    source: Literal["explicit", "constraint", "application", "admin", "model"]
     text: str
     weight: float
 
@@ -109,7 +109,7 @@ class Objective(BaseModel):
 
 
 class Conflict(BaseModel):
-    type: Literal["TRADE_OFF", "CONTRADICTION"]
+    type: Literal["TRADE_OFF", "CONTRADICTION", "MIXED"]
     items: List[str]
     message: str
 
@@ -262,6 +262,8 @@ class IntentRecord(BaseModel):
     policy_version: Optional[int] = None
     path_computation: Optional[Dict[str, Any]] = None
     deployment: Optional[Dict[str, Any]] = None
+    # Fallback order (approved ladder or draft), its live state and any open administrator decision.
+    fallback: Optional[Dict[str, Any]] = None
 
 
 class IntentSummary(BaseModel):

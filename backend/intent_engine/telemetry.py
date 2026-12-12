@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import re
 import threading
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional, Sequence
@@ -28,6 +29,12 @@ from .dataplane import LabModel, Runner, default_runner
 
 CONGESTION_PENALTY = {"LOW": 0.0, "MEDIUM": 40.0, "HIGH": 150.0}
 FAILURE_PENALTY = {"LOW": 0.0, "MEDIUM": 60.0, "HIGH": 10_000.0}
+# Telemetry trust (worst cases: the controller loses contact with the routers, or counters go wrong).
+# When fewer than this share of routers can be read, the whole sample is untrusted: an unreachable router
+# looks exactly like a dead one, and rerouting every flow because the controller went blind would be harmful.
+MIN_READABLE_SHARE = float(os.environ.get("TELEMETRY_MIN_READABLE_SHARE", 0.5))
+STALE_AFTER_S = float(os.environ.get("TELEMETRY_STALE_AFTER_S", 60))
+MAX_PLAUSIBLE_UTIL_PCT = 120.0   # links are shaped to capacity; far above 100% means a bad counter/capacity
 
 
 class LabTelemetry:
@@ -81,6 +88,7 @@ class LabTelemetry:
         with self._lock:
             prev = self._prev
             links = {}
+            anomalies: List[str] = []
             for l in self.lab.links:
                 a, b = reads.get(l["source"], {}), reads.get(l["target"], {})
                 st_a = a.get("states", {}).get(l["src_intf"], "unknown")
@@ -98,10 +106,15 @@ class LabTelemetry:
                         mbps_ba = max(0, cb[1] - pb[1]) * 8 / dt / 1e6
                 rate = max([x for x in (mbps_ab, mbps_ba) if x is not None], default=None)
                 cap = float(l.get("capacity_mbps") or 1000.0)
+                if rate is not None and 100.0 * rate / cap > MAX_PLAUSIBLE_UTIL_PCT:
+                    anomalies.append(f"{l['id']} reads {100.0 * rate / cap:.0f}% of capacity (ignored)")
+                    rate = None
                 ping = pings.get(l["id"], {})
                 up = st_a == "up" and st_b == "up" and (not self.ping_links or ping.get("loss_pct", 0) < 100)
+                blind = not a.get("ok") and not b.get("ok")   # neither end readable: we don't know
                 links[l["id"]] = {
-                    "id": l["id"], "a": l["source"], "b": l["target"], "state": "UP" if up else "DOWN",
+                    "id": l["id"], "a": l["source"], "b": l["target"],
+                    "state": "UP" if up else ("UNKNOWN" if blind else "DOWN"),
                     "operstate": {l["source"]: st_a, l["target"]: st_b},
                     "mbps": round(rate, 3) if rate is not None else None,
                     "mbps_by_dir": {f"{l['source']}->{l['target']}": None if mbps_ab is None else round(mbps_ab, 3),
@@ -111,10 +124,17 @@ class LabTelemetry:
                     "rtt_ms": ping.get("rtt_ms"), "loss_pct": ping.get("loss_pct"),
                 }
             raw = {r: v.get("counters", {}) for r, v in reads.items()}
+            readable = sum(1 for v in reads.values() if v.get("ok"))
+            share = readable / len(reads) if reads else 0.0
+            issues = []
+            if share < MIN_READABLE_SHARE:
+                issues.append(f"only {readable}/{len(reads)} routers readable (controller lost contact?)")
             self._prev = {"t": t, "raw": raw}
             snap = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t)), "t": t,
                     "interval_sec": round(t - prev["t"], 1) if prev else None, "links": links,
                     "router_errors": {r: v["error"] for r, v in reads.items() if not v["ok"]},
+                    "readable_share": round(share, 2), "anomalies": anomalies,
+                    "trusted": not issues, "issues": issues,
                     "method": "/proc/net/dev tx byte deltas + /sys operstate + 3x ping per link"}
             self.latest = snap
             return snap
@@ -133,12 +153,13 @@ class LabTelemetry:
         for a, b in zip(path, path[1:]):
             l = self.lab.link(a, b)
             hops.append(snap["links"].get(l["id"]) if l else {"id": None, "state": "DOWN"})
-        down = [h["id"] for h in hops if h.get("state") != "UP"]
+        down = [h["id"] for h in hops if h.get("state") not in ("UP", "UNKNOWN")]
+        unknown = [h["id"] for h in hops if h.get("state") == "UNKNOWN"]
         lossy = [h["id"] for h in hops if (h.get("loss_pct") or 0) > 0 and h.get("state") == "UP"]
         util_hops = [h for h in hops if h.get("utilization_pct") is not None]
         bott = max(util_hops, key=lambda h: h["utilization_pct"]) if util_hops else None
         rtts = [h["rtt_ms"] for h in hops if h.get("rtt_ms") is not None]
-        return {"links": [h.get("id") for h in hops], "down_links": down, "lossy_links": lossy,
+        return {"links": [h.get("id") for h in hops], "down_links": down, "unknown_links": unknown, "lossy_links": lossy,
                 "bottleneck": bott, "est_latency_ms": round(sum(rtts) / 2, 3) if rtts else None,
                 "hops": hops}
 
@@ -163,9 +184,10 @@ class LabTelemetry:
                 except Exception as exc:  # pragma: no cover
                     ml = {"error": str(exc)}
         congestion = (ml or {}).get("prediction") or "LOW"
-        failure = "HIGH" if view["down_links"] else ("MEDIUM" if view["lossy_links"] else "LOW")
+        failure = "HIGH" if view["down_links"] else ("MEDIUM" if view["lossy_links"] or view["unknown_links"] else "LOW")
         return {
-            "path": path, "links": view["links"], "down_links": view["down_links"], "lossy_links": view["lossy_links"],
+            "path": path, "links": view["links"], "down_links": view["down_links"], "unknown_links": view["unknown_links"],
+            "lossy_links": view["lossy_links"],
             "bottleneck_link": bott.get("id"), "bottleneck_mbps": round(mbps, 3), "bottleneck_capacity_mbps": cap,
             "bottleneck_utilization_pct": bott.get("utilization_pct"), "est_latency_ms": view["est_latency_ms"],
             "features": features,
@@ -175,4 +197,18 @@ class LabTelemetry:
             "failure_risk": failure,
             "risk_penalty": CONGESTION_PENALTY.get(congestion, 0.0) + FAILURE_PENALTY[failure],
             "telemetry_ts": snap["ts"],
+            **trust(snap),
         }
+
+
+def trust(snap: Optional[Dict[str, Any]], now: Optional[float] = None) -> Dict[str, Any]:
+    """Whether a telemetry sample can be acted on: enough routers readable and recent enough."""
+    if not snap:
+        return {"telemetry_trusted": False, "telemetry_issues": ["no telemetry sample"]}
+    issues = list(snap.get("issues") or [])
+    if snap.get("trusted") is False and not issues:
+        issues.append("sample marked untrusted")
+    age = (now or time.time()) - float(snap.get("t") or 0)
+    if snap.get("t") and age > STALE_AFTER_S:
+        issues.append(f"sample is {age:.0f} s old (stale)")
+    return {"telemetry_trusted": not issues, "telemetry_issues": issues}
