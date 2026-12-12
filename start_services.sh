@@ -23,6 +23,8 @@ if [ "$TOPOLOGY" = "isp" ]; then
 else
   ENVS="TOPOLOGY=enterprise"
 fi
+# SR_MPLS=1 (MPLS kernel, see docs/mpls-kernel.md): SR-MPLS topology metadata + label-stack deployment
+[ -n "$SR_MPLS" ] && ENVS="$ENVS SR_MPLS=$SR_MPLS"
 
 # Start Backend
 echo "Starting Backend on port 8000 in tmux:backend (topology: $TOPOLOGY)..."
