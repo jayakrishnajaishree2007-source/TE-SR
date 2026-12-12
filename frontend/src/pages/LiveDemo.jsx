@@ -73,9 +73,10 @@ const NARRATION = {
   cut: {
     title: 'And when there is no warning?',
     say: [
-      'A link on the new path is cut instantly, like a fibre cut. No model can predict that.',
+      'The old link is repaired. Now a link on the new path is cut instantly, like a fibre cut. No model can predict that.',
       'BFD detects the loss in under a second, IS-IS converges, and the assurance loop moves the intent to the next fallback path.',
       'Compare this reactive reroute with the proactive one: the proactive one happened before anything broke.',
+      'The assurance loop samples every 10 s and confirms a violation twice before acting, so expect the policy move about 20-30 s after the cut.',
     ],
     next: 'Show the recap',
   },
@@ -198,11 +199,14 @@ export default function LiveDemo() {
   const [error, setError] = useState(null);
   const [intentId, setIntentId] = useState(() => { try { return localStorage.getItem(LS_KEY) || ''; } catch { return ''; } });
   const [deps, setDeps] = useState([]);
+  const [dataplane, setDataplane] = useState(null);
+  const [cooldown, setCooldown] = useState(45);
+  const [tick, setTick] = useState(0);
   const [forecast, setForecast] = useState(null);
   const [faults, setFaults] = useState([]);
   const [events, setEvents] = useState([]);
   const [log, setLog] = useState([]);
-  const [series, setSeries] = useState([]);
+  const [seriesBy, setSeriesBy] = useState({});         // link -> [{t, p, p_degrade}]
   const [m, setM] = useState({});                       // milestones: { tStart, tFault, tPredicted, tRerouted, tKill, tCut, tReactive }
   const [watch, setWatch] = useState({ target: null, cut: null, oldPath: null, cutPath: null });
   const fcBusy = useRef(false);
@@ -216,7 +220,8 @@ export default function LiveDemo() {
   const loadFast = useCallback(async () => {
     try {
       const [d, f] = await Promise.all([intentApi.deployments(), intentApi.faults().catch(() => ({ active: [] }))]);
-      setDeps(d.deployments || []); setFaults(f.active || []);
+      setDeps(d.deployments || []); setDataplane(d.dataplane?.mode || null);
+      if (d.config?.cooldown_sec != null) setCooldown(Number(d.config.cooldown_sec)); setFaults(f.active || []);
     } catch (e) { setError(e.message); }
   }, []);
   const loadForecast = useCallback(async () => {
@@ -239,36 +244,58 @@ export default function LiveDemo() {
   }, [intentId]);
 
   // record the risk of the watched link while a fault is on
-  const watched = S === 'cut' || S === 'recap' ? (watch.cut || watch.target) : watch.target;
+  const watched = S === 'cut' ? (watch.cut || watch.target) : watch.target;
+  const series = seriesBy[watched] || [];
   useEffect(() => {
-    if (!watched || !m.tFault || !forecast?.links?.[watched]) return;
-    const r = forecast.links[watched];
-    setSeries(s => {
-      const last = s[s.length - 1];
-      if (last && now() - last.t < 1500) return s;
-      return [...s, { t: now(), p: r.p_fail || 0, p_degrade: r.p_degrade || 0, outlook: r.outlook, now: r.now }].slice(-200);
+    if (!m.tFault || S === 'recap') return;
+    setSeriesBy(all => {
+      const out = { ...all };
+      for (const [link, from] of [[watch.target, m.tFault], [watch.cut, m.tCut]]) {
+        const r = link && from && forecast?.links?.[link];
+        if (!r) continue;
+        const s = out[link] || [];
+        const last = s[s.length - 1];
+        if (last && now() - last.t < 1500) continue;
+        out[link] = [...s, { t: now(), p: r.p_fail || 0, p_degrade: r.p_degrade || 0 }].slice(-200);
+      }
+      return out;
     });
-  }, [forecast, watched, m.tFault]);
+  }, [forecast, watch, m.tFault, m.tCut, S]);
+
+  // the assurance loop's own forecast alarm for the target link counts as the prediction too
+  useEffect(() => {
+    if (!m.tFault || m.tPredicted || !watch.target) return;
+    const hit = events.find(e => /^ASSURANCE_/.test(e.event) && (e.detail || '').includes(`trouble on ${watch.target}`)
+      && Date.parse(e.ts) >= m.tFault - 1000);
+    if (hit) {
+      setM(x => (x.tPredicted ? x : { ...x, tPredicted: Date.parse(hit.ts) }));
+    }
+  }, [events, m.tFault, m.tPredicted, watch.target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // milestones driven by live data
   const tgt = watch.target ? forecast?.links?.[watch.target] : null;
   useEffect(() => {
-    if (S === 'predict' && m.tFault && tgt && ['FAIL_PREDICTED', 'DEGRADE_PREDICTED', 'DOWN'].includes(tgt.outlook) && !m.tPredicted) {
+    if (m.tFault && !m.tKill && tgt && ['FAIL_PREDICTED', 'DEGRADE_PREDICTED'].includes(tgt.outlook) && !m.tPredicted) {
       mark('tPredicted');
       say(`Forecaster flags ${watch.target}: P(fail) ${pct(tgt.p_fail)}, outlook ${tgt.outlook.replace('_', ' ').toLowerCase()}`, 'warn');
     }
-  }, [S, tgt, m.tFault, m.tPredicted]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tgt, m.tFault, m.tKill, m.tPredicted]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (S === 'predict' && m.tFault && dep && watch.target && !dep.links.includes(watch.target)) {
       mark('tRerouted');
       say(`Proactive reroute: ${dep.path.join(' → ')} (off ${watch.target})`, 'good');
       setStage(STAGES.findIndex(s => s.id === 'reroute'));
     }
-    if (S === 'cut' && m.tCut && dep && watch.cut && !dep.links.includes(watch.cut) && !m.tReactive) {
+    if (S === 'cut' && m.tCut && watch.cut && !m.tReactive && (!dep || !dep.links.includes(watch.cut))) {
       mark('tReactive');
-      say(`Reactive reroute: ${dep.path.join(' → ')} (off ${watch.cut})`, 'good');
+      say(dep ? `Reactive reroute: ${dep.path.join(' → ')} (off ${watch.cut})`
+              : `No SR fallback left: policy withdrawn, IS-IS carries the traffic around ${watch.cut}`, 'good');
     }
   }, [S, dep, watch, m.tFault, m.tCut, m.tReactive]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { const t = setInterval(() => setTick(x => x + 1), 1000); return () => clearInterval(t); }, []);
+  // the assurance loop will not move an intent twice within its cooldown: wait it out before the sudden cut
+  const cutWait = m.tRerouted ? Math.max(0, Math.ceil((m.tRerouted + cooldown * 1000 + 3000 - now()) / 1000)) : 0;
 
   // ------------------------------------------------------------------ actions
   const run = async (label, fn) => {
@@ -278,7 +305,13 @@ export default function LiveDemo() {
 
   const deployIntent = () => run('Deploying the intent…', async () => {
     const d0 = (await intentApi.deployments()).deployments || [];
-    if (intentId && d0.some(d => d.intent_id === intentId)) { say('Demo intent already deployed, reusing it'); return; }
+    const mine = (await intentApi.list({ limit: 100 }).catch(() => ({ items: [] }))).items || [];
+    const existing = d0.find(d => d.intent_id === intentId) ||
+      d0.find(d => mine.some(i => i.id === d.intent_id && i.name === DEMO_NAME));
+    if (existing) {
+      setIntentId(existing.intent_id); try { localStorage.setItem(LS_KEY, existing.intent_id); } catch { /* private mode */ }
+      say('Demo intent already deployed, reusing it'); return;
+    }
     say(`Intent: "${DEMO_TEXT}"`);
     const sub = await intentApi.submit(DEMO_TEXT, DEMO_NAME);
     const id = sub?.intents?.[0]?.id;
@@ -293,7 +326,7 @@ export default function LiveDemo() {
   const injectSlow = () => run('Injecting a slow fault…', async () => {
     const link = pickLink(dep);
     if (!link) throw new Error('The intent has no link to break yet; wait for its deployment to show.');
-    setWatch(w => ({ ...w, target: link, oldPath: dep.path })); setSeries([]);
+    setWatch(w => ({ ...w, target: link, oldPath: dep.path }));
     await intentApi.startFault({ link, kind: 'loss', level: SLOW_LOSS_PCT, seconds: FAULT_SECONDS });
     mark('tFault');
     say(`${SLOW_LOSS_PCT}% packet loss on ${link} (slowly failing optic)`, 'warn');
@@ -305,18 +338,24 @@ export default function LiveDemo() {
   });
 
   const killOld = () => run('Taking the old link down…', async () => {
-    await intentApi.startFault({ link: watch.target, kind: 'down', seconds: 120 });
+    await intentApi.startFault({ link: watch.target, kind: 'down', seconds: 25 });
     mark('tKill');
-    say(`${watch.target} goes down. The intent was already moved off it.`, 'bad');
+    say(`${watch.target} goes down (back in 25 s). The intent was already moved off it.`, 'bad');
   });
 
   const cutNew = () => run('Cutting a link…', async () => {
+    if (watch.target && faults.some(f => f.link === watch.target)) {
+      await intentApi.clearFault(watch.target);
+      say(`${watch.target} repaired and back up`, 'good');
+      await new Promise(r => setTimeout(r, 4000));
+    }
     const link = pickLink(dep, [watch.target]);
     if (!link) throw new Error('No other link on the current path to cut.');
-    setWatch(w => ({ ...w, cut: link, cutPath: dep.path })); setSeries([]);
+    setWatch(w => ({ ...w, cut: link, cutPath: dep.path }));
     await intentApi.startFault({ link, kind: 'down', seconds: 120 });
     mark('tCut');
     say(`${link} cut with no warning`, 'bad');
+    say('Packets keep flowing: BFD sees the loss in about 1 s and IS-IS routes around it; the SR policy is recomputed next', 'info');
   });
 
   const clearAll = () => run('Clearing faults…', async () => {
@@ -326,7 +365,7 @@ export default function LiveDemo() {
 
   const reset = () => run('Resetting…', async () => {
     await intentApi.clearFault().catch(() => {});
-    setStage(0); setM({}); setSeries([]); setLog([]); setWatch({ target: null, cut: null, oldPath: null, cutPath: null });
+    setStage(0); setM({}); setSeriesBy({}); setLog([]); setWatch({ target: null, cut: null, oldPath: null, cutPath: null });
   });
 
   const go = async (i) => {
@@ -366,6 +405,7 @@ export default function LiveDemo() {
   const timeline = [...log, ...backendEvents].sort((a, b) => b.t - a.t).slice(0, 40);
   const toneCls = { info: 'text-slate-300', warn: 'text-amber-300', bad: 'text-rose-300', good: 'text-emerald-300' };
   const toneDot = { info: 'bg-slate-500', warn: 'bg-amber-400', bad: 'bg-rose-500', good: 'bg-emerald-400' };
+  void tick;
   const lead = m.tRerouted && m.tKill ? m.tKill - m.tRerouted : null;
 
   return (
@@ -407,10 +447,10 @@ export default function LiveDemo() {
             <ChevronLeft className="w-3.5 h-3.5" />Back
           </button>
           {n.next ? (
-            <button onClick={() => go(stage + 1)} disabled={!!busy}
+            <button onClick={() => go(stage + 1)} disabled={!!busy || (S === 'reroute' && cutWait > 0)}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-xs font-semibold shadow-lg shadow-fuchsia-900/40 border border-fuchsia-400/30 disabled:opacity-60">
               {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : stage === 0 ? <Play className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-              {busy || n.next}
+              {busy || (S === 'reroute' && cutWait > 0 ? `${n.next} (ready in ${cutWait} s)` : n.next)}
             </button>
           ) : S === 'predict' ? (
             <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">
@@ -449,7 +489,7 @@ export default function LiveDemo() {
           </div>
           <div className="h-[560px]">
             <IspBackboneMap apiBase="/api" activePath={dep?.path || []} altPath={altPath} showAlt={altPath.length > 0}
-                            isLive focusPath={!!dep && S !== 'network'} showZones showMetrics className="h-full" />
+                            isLive dataplaneMode={dataplane} focusPath={!!dep && S !== 'network'} showZones showMetrics className="h-full" />
           </div>
         </div>
 
