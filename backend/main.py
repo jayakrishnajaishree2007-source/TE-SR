@@ -3615,6 +3615,8 @@ try:
     from backend.intent_engine.topology import load_enterprise_topology
     from backend.intent_engine.dataplane import LabModel, PolicyRoutingDeployer, SrMplsDeployer
     from backend.intent_engine.telemetry import LabTelemetry
+    from backend.intent_engine.forecast import LinkForecaster
+    from backend.intent_engine.faults import FaultController, LabFaults, create_fault_router
     from backend.intent_engine.assurance import AssuranceEngine, create_workflow_router
 except ImportError:  # started from inside backend/ (uvicorn main:app)
     from intent_engine.api import create_intent_router
@@ -3623,6 +3625,8 @@ except ImportError:  # started from inside backend/ (uvicorn main:app)
     from intent_engine.topology import load_enterprise_topology
     from intent_engine.dataplane import LabModel, PolicyRoutingDeployer, SrMplsDeployer
     from intent_engine.telemetry import LabTelemetry
+    from intent_engine.forecast import LinkForecaster
+    from intent_engine.faults import FaultController, LabFaults, create_fault_router
     from intent_engine.assurance import AssuranceEngine, create_workflow_router
 
 
@@ -3657,8 +3661,11 @@ intent_lab = LabModel.from_backend(ENTERPRISE_LINKS, ENTERPRISE_HOSTS, LOOPBACKS
                                    container_prefix=TOPO.CONTAINER_PREFIX)
 # INTENT_DATAPLANE=0 (used by the test suite) keeps the intent service off the live lab.
 INTENT_DATAPLANE_ON = os.environ.get("INTENT_DATAPLANE", "1") != "0"
+# Link health forecaster (trained on recorded lab telemetry, see backend/intent_engine/ml/FORECAST.md):
+# predicts per link whether it fails or degrades in the next 30 s; LINK_FORECAST=0 turns it off.
+intent_forecaster = LinkForecaster()
 intent_telemetry = LabTelemetry(intent_lab, ROUTER_IDS, feature_fn=compute_telemetry_features,
-                                predict_fn=predict_features_vector)
+                                predict_fn=predict_features_vector, forecaster=intent_forecaster)
 
 
 def _down_links() -> List[str]:
@@ -3699,5 +3706,9 @@ intent_assurance = AssuranceEngine(intent_service, intent_telemetry, routers=L3_
 if intent_assurance:
     app.include_router(create_workflow_router(intent_assurance))
 app.include_router(create_intent_router(intent_service))
+# What-if faults for demos (loss / link down / real TCP load past the shaped capacity), undone on expiry.
+if INTENT_DATAPLANE_ON and os.environ.get("LAB_FAULTS", "1") != "0":
+    intent_faults = FaultController(LabFaults(intent_lab), intent_lab.links)
+    app.include_router(create_fault_router(intent_faults))
 if intent_assurance:
     intent_assurance.start()

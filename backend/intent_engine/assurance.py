@@ -7,6 +7,10 @@ Every ``interval`` seconds, for each policy installed by the deployer:
 * sla         - end-to-end ping: latency / loss against the intent's limits
 * utilization - measured bottleneck utilisation (and bandwidth headroom)
 * ml_risk     - ML congestion class on the path's live feature vector
+* forecast    - link health forecaster: a hop predicted to FAIL or DEGRADE within 30 s -> AT_RISK.
+                Proactive re-evaluation: when the forecast flags the path ``forecast_cycles`` cycles in a
+                row (or once with probability >= ``forecast_urgent_p``), the intent is re-evaluated at once
+                instead of waiting for the SLA to break, so traffic moves before the link does
 * bgp         - (topologies with BGP) sessions of the path's routers: an eBGP session towards the next
                 hop of the path down -> VIOLATED, any other session of those routers down -> AT_RISK
 * labels      - (SR-MPLS deployments) the pushed label stack, followed through every router's MPLS
@@ -116,6 +120,17 @@ def evaluate_checks(path: List[str], constraints: Dict[str, Any], risk: Dict[str
             add("bgp", "SATISFIED", f"{bgp.get('established', 0)}/{bgp.get('total', 0)} BGP sessions of the path "
                                     f"routers established", bgp)
 
+    fc = risk.get("forecast")
+    if fc and "p_fail" in fc:
+        flagged = fc.get("predicted_links") or []
+        h = int(fc.get("horizon_s") or 30)
+        if flagged:
+            add("forecast", "AT_RISK", f"forecaster predicts trouble on {', '.join(flagged)} within {h} s "
+                f"(P(fail) {fc['p_fail']:.0%}, P(degrade) {fc['p_degrade']:.0%})", fc)
+        else:
+            add("forecast", "SATISFIED", f"no failure or degradation predicted within {h} s "
+                f"(P(fail) {fc['p_fail']:.0%}, P(degrade) {fc['p_degrade']:.0%}, worst {fc.get('worst_link')})", fc)
+
     cong = risk.get("congestion_risk")
     if not risk.get("features"):
         add("ml_risk", "UNKNOWN", "model not available", None)
@@ -126,13 +141,21 @@ def evaluate_checks(path: List[str], constraints: Dict[str, Any], risk: Dict[str
     return checks
 
 
-def should_reevaluate(history: List[str], now: float, last_reroute: float, cfg: Dict[str, float]) -> Optional[str]:
-    """'violated' / 'at_risk' when the recent statuses call for re-evaluation, else None (unit tested)."""
+def should_reevaluate(history: List[str], now: float, last_reroute: float, cfg: Dict[str, float],
+                      forecast_history: Optional[List[float]] = None) -> Optional[str]:
+    """'violated' / 'at_risk' / 'predicted' when recent cycles call for re-evaluation, else None (unit tested).
+
+    ``forecast_history``: per cycle, the path's flagged trouble probability (0 when nothing was flagged).
+    """
     if now - last_reroute < cfg["cooldown_sec"]:
         return None
     v, a = int(cfg["violated_cycles"]), int(cfg["at_risk_cycles"])
     if len(history) >= v and all(s == "VIOLATED" for s in history[-v:]):
         return "violated"
+    fh = forecast_history or []
+    f = int(cfg.get("forecast_cycles", 2))
+    if fh and (fh[-1] >= cfg.get("forecast_urgent_p", 0.8) or (len(fh) >= f and all(x > 0 for x in fh[-f:]))):
+        return "predicted"
     if len(history) >= a and all(s in ("AT_RISK", "VIOLATED") for s in history[-a:]):
         return "at_risk"
     return None
@@ -148,6 +171,8 @@ def default_config() -> Dict[str, float]:
         "violated_cycles": float(env("ASSURANCE_VIOLATED_CYCLES", 2)),
         "at_risk_cycles": float(env("ASSURANCE_AT_RISK_CYCLES", 3)),
         "cooldown_sec": float(env("ASSURANCE_COOLDOWN_SEC", 45)),
+        "forecast_cycles": float(env("ASSURANCE_FORECAST_CYCLES", 2)),
+        "forecast_urgent_p": float(env("ASSURANCE_FORECAST_URGENT_P", 0.8)),
     }
 
 
@@ -254,12 +279,18 @@ class AssuranceEngine:
         prev = hist[-1]["status"] if hist else None
         now = time.time()
         recent = [h["status"] for h in hist] + [status]
-        trigger = should_reevaluate(recent, now, self.last_reroute.get(key, 0.0), self.cfg)
+        fc = risk.get("forecast") or {}
+        fc_p = max(fc.get("p_fail", 0.0), fc.get("p_degrade", 0.0)) if fc.get("predicted_links") else 0.0
+        fc_hist = [h.get("forecast_p", 0.0) for h in hist] + [fc_p]
+        trigger = should_reevaluate(recent, now, self.last_reroute.get(key, 0.0), self.cfg, fc_hist)
         satisfied = status == "SATISFIED" or (status == "AT_RISK" and trigger is None)
         entry = {"ts": snap["ts"], "t": now, "status": status, "satisfied": satisfied, "path": path,
                  "checks": checks, "risk": {k: risk.get(k) for k in (
                      "bottleneck_link", "bottleneck_mbps", "bottleneck_utilization_pct", "congestion_risk",
-                     "congestion_confidence", "failure_risk", "down_links", "est_latency_ms")},
+                     "congestion_confidence", "failure_risk", "failure_basis", "down_links", "est_latency_ms")},
+                 "forecast": {k: fc.get(k) for k in ("p_fail", "p_degrade", "worst_link", "worst_outlook",
+                                                     "predicted_links")} if fc else None,
+                 "forecast_p": fc_p,
                  "trace": trace.get("routers"), "sla": sla, "trigger": trigger}
         hist.append(entry)
         if status != prev:
@@ -269,6 +300,8 @@ class AssuranceEngine:
         if trigger:
             self.last_reroute[key] = now
             reason = "; ".join(f"{c['check']}: {c['detail']}" for c in checks if c["state"] in ("VIOLATED", "AT_RISK"))
+            if trigger == "predicted":
+                reason = "proactive (predicted before the SLA broke): " + reason
             try:
                 ev = self.service.reevaluate(key, reason=reason, trigger=trigger)
             except Exception as exc:
@@ -348,7 +381,10 @@ class AssuranceEngine:
                          "failure": (x.get("ml_risk") or {}).get("failure_risk"),
                          "bottleneck": (x.get("ml_risk") or {}).get("bottleneck_link"),
                          "utilization_pct": (x.get("ml_risk") or {}).get("bottleneck_utilization_pct"),
-                         "models": (x.get("ml_risk") or {}).get("models")} for x in cands]},
+                         "models": (x.get("ml_risk") or {}).get("models"),
+                         "forecast": {k: ((x.get("ml_risk") or {}).get("forecast") or {}).get(k)
+                                      for k in ("p_fail", "p_degrade", "worst_link", "predicted_links")}}
+                        for x in cands]},
             {"id": "path", "label": "SR Path Computation", "state": st(bool(sel), bad=bool(pc) and not sel),
              "ts": pc.get("computed_at"),
              "output": {"status": pc.get("status"), "selected": sel.get("path"), "segment_list": sel.get("segment_list"),
@@ -435,7 +471,9 @@ def create_workflow_router(engine: AssuranceEngine) -> APIRouter:
         out = []
         for k, d in engine.deployer.deployments().items():
             h = engine.history.get(k)
-            out.append({"intent_id": k, "path": d["path"], "table": d["table"], "installed_at": d["installed_at"],
+            lab = engine.deployer.lab
+            hop_links = [(lab.link(a, b) or {}).get("id") for a, b in zip(d["path"], d["path"][1:])]
+            out.append({"intent_id": k, "path": d["path"], "links": [x for x in hop_links if x], "table": d["table"], "installed_at": d["installed_at"],
                         "status": h[-1]["status"] if h else None, "src": d["src"]["prefixes"], "dst": d["dst"]["prefixes"],
                         "mechanism": d.get("mechanism"), "mechanism_note": d.get("mechanism_note"),
                         "sr_policies": [{k2: p.get(k2) for k2 in ("headend", "egress", "endpoint", "color", "labels",
@@ -448,5 +486,25 @@ def create_workflow_router(engine: AssuranceEngine) -> APIRouter:
     @router.get("/api/workflow/telemetry")
     def workflow_telemetry():
         return engine.last_snapshot or {}
+
+    @router.get("/api/forecast/links")
+    def forecast_links():
+        """Every link's predicted outlook for the next 30 s (link health forecaster)."""
+        fc = getattr(engine.telemetry, "forecaster", None)
+        if fc is None:
+            return {"model": {"available": False, "error": "forecaster not configured"}, "links": {}}
+        preds = fc.predict_all() if fc.available else {}
+        for v in preds.values():
+            f = v.pop("features", None) or {}
+            v["now"] = {"utilization_pct": round(f.get("util_now", 0.0), 1), "loss_pct": round(f.get("loss_now", 0.0), 1),
+                        "rtt_x_baseline": round(f.get("rtt_ratio_now", 1.0), 1),
+                        "queue_kb": round(f.get("backlog_kb_now", 0.0), 1)}
+        return {"model": {k: v for k, v in fc.info().items() if k != "training"}, "links": preds,
+                "ts": (engine.last_snapshot or {}).get("ts")}
+
+    @router.get("/api/forecast/model")
+    def forecast_model():
+        fc = getattr(engine.telemetry, "forecaster", None)
+        return fc.info() if fc is not None else {"available": False}
 
     return router

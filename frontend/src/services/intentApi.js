@@ -68,5 +68,10 @@ export const intentApi = {
   setFallback: (id, body) => request(`/api/intents/${id}/fallback`, { method: 'PUT', body }),
   overrideFallback: (id, step) => request(`/api/intents/${id}/fallback/override`, { method: 'POST', body: { step } }),
   answerDecision: (id, step) => request(`/api/intents/${id}/decision`, { method: 'POST', body: { step } }),
+  forecastLinks: () => request('/api/forecast/links'),
+  forecastModel: () => request('/api/forecast/model'),
+  faults: () => request('/api/lab/faults'),
+  startFault: (body) => request('/api/lab/faults', { method: 'POST', body }),
+  clearFault: (link) => request(link ? `/api/lab/faults/${link}` : '/api/lab/faults', { method: 'DELETE' }),
   exportUrl: (policyId, version) => `${API_BASE}/api/policies/${policyId}/export${qs({ version })}`,
 };

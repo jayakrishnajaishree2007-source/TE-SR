@@ -171,6 +171,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
       title: "AI & ML MODELS",
       items: [
         { id: 'prediction', label: 'AI Prediction', icon: Cpu, badge: 'Live', badgeType: 'green', shortcut: '5' },
+        { id: 'forecast', label: 'Failure Forecast', icon: ShieldCheck, badge: '30 s ahead', badgeType: 'green' },
         { id: 'training', label: 'XGBoost Training', icon: Award, badge: '97.10%', badgeType: 'cyan', shortcut: '6' },
         { id: 'rf-training', label: 'Random Forest', icon: Trees, badge: '97.11%', badgeType: 'emerald', shortcut: '7' },
         { id: 'mlp-training', label: 'MLP Classifier', icon: Brain, badge: '97.03%', badgeType: 'indigo', shortcut: '8' },
