@@ -36,18 +36,18 @@ export default function XGBoostTraining() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-              PRODUCTION MODEL
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase tracking-wider bg-slate-800 text-sky-400 border border-slate-700">
+              ML MODEL EVALUATION
             </span>
             <span className="text-[11px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 font-medium">
-              Ready &amp; Serving
+              Model Loaded
             </span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-100 font-['Outfit',sans-serif] tracking-tight">
-            XGBoost Gradient Boosted Classifier
+          <h1 className="text-xl font-semibold text-slate-100 tracking-tight">
+            XGBoost Classifier
           </h1>
           <p className="text-slate-400 text-xs mt-0.5">
-            Production model for sub-millisecond multi-class congestion classification and proactive SR steering.
+            Gradient boosted decision tree model for multi-class congestion classification.
           </p>
         </div>
 

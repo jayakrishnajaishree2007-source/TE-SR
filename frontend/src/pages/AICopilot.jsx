@@ -23,7 +23,7 @@ export default function AICopilot() {
     {
       id: 'm-1',
       sender: 'copilot',
-      text: "Hello! I am your SR-TE Network Copilot. You can give me natural language intents to inspect topology, reroute traffic around congested links, optimize SLAs, or analyze ML telemetry.",
+      text: "Hello. I am the SR-TE Intent Assistant. Enter a natural language network intent to inspect topology, steer traffic around congested links, or query ML telemetry.",
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -285,10 +285,10 @@ export default function AICopilot() {
         {/* Live Copilot Diagnostics in Sidepanel Footer */}
         <div className="pt-3 border-t border-slate-800 text-[10px] text-slate-400 space-y-1.5 font-mono">
           <div className="flex justify-between items-center">
-            <span>AI Model:</span>
+            <span>LLM Engine:</span>
             <span className="text-emerald-400 font-semibold flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-              Ollama Copilot
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              Ollama LLM
             </span>
           </div>
           <div className="flex justify-between items-center">
@@ -297,7 +297,7 @@ export default function AICopilot() {
           </div>
           <div className="flex justify-between items-center">
             <span>Intent Engine:</span>
-            <span className="text-indigo-400">Autonomous Active</span>
+            <span className="text-sky-400">Active</span>
           </div>
         </div>
       </div>
@@ -320,20 +320,20 @@ export default function AICopilot() {
                 <Bot className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-xs font-bold text-slate-200 font-['Outfit',sans-serif]">
-                  AI Network Copilot
+                <h2 className="text-xs font-semibold text-slate-200">
+                  Natural Language Intent Assistant
                 </h2>
                 <span className="text-[10px] text-emerald-400 flex items-center gap-1 font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-                  Autonomous Engine Ready
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                  Intent Parser Ready
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="text-[11px] text-slate-400 font-mono bg-slate-950/80 px-2.5 py-1 rounded-lg border border-slate-800 flex items-center gap-2">
-            <Shield className="w-3 h-3 text-indigo-400" />
-            <span>SLA: <strong className="text-indigo-300">Strict Guaranteed</strong></span>
+          <div className="text-[11px] text-slate-400 font-mono bg-slate-950/80 px-2.5 py-1 rounded-md border border-slate-800 flex items-center gap-2">
+            <Shield className="w-3 h-3 text-sky-400" />
+            <span>Policy Mode: <strong className="text-slate-200">Validated</strong></span>
           </div>
         </div>
 
