@@ -225,15 +225,23 @@ class FaultController:
         return {"cleared": cleared}
 
 
-def create_fault_router(ctrl: FaultController):
-    from fastapi import APIRouter, HTTPException
+try:
     from pydantic import BaseModel
 
     class FaultRequest(BaseModel):
+        """Body of POST /api/lab/faults. Module level: with ``from __future__ import annotations`` FastAPI
+        resolves the annotation by name in the module globals, and a class local to the router factory
+        would be taken for a query parameter (422 ``query.req``)."""
         link: str
         kind: str               # loss | down | congest
         level: float = 0.0      # loss %, or load as % of the link's shaped capacity
         seconds: float = 60.0
+except ImportError:  # pragma: no cover - the engine works without the API layer
+    FaultRequest = None  # type: ignore
+
+
+def create_fault_router(ctrl: FaultController):
+    from fastapi import APIRouter, HTTPException
 
     router = APIRouter(tags=["Lab what-if faults"])
 

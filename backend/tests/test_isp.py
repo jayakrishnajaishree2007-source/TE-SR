@@ -208,6 +208,13 @@ def test_compress_uses_node_sids(lab):
     assert compress_segments(lab, ["AGG1", "P3", "BR1"]) == ["P3", "BR1"]
 
 
+def test_compress_with_a_down_link_stays_on_path_after_it_recovers(lab):
+    # Lab regression (Dec 12): with C6 (P1-P5) down, P1 -> AGG6 via P2/P6 was the IGP path, so the list
+    # compressed to [P1, AGG6]; when C6 came back, IS-IS pulled the traffic onto P5, off the intent path.
+    path = ["AGG4", "P1", "P2", "P6", "AGG6"]
+    assert compress_segments(lab, path, ["C6"]) == compress_segments(lab, path) == ["P1", "P2", "AGG6"]
+
+
 def test_sr_plan_headend_push_and_policy_routing_tail(lab):
     path = ["AGG1", "P3", "BR1", "IXP", "PEER-A"]
     entries, pols = build_sr_plan(lab, path, ["10.100.1.0/24"], ["203.0.113.0/24"], 20001, 29999, seq=1)

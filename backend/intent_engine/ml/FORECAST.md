@@ -71,3 +71,17 @@ TOPOLOGY=isp .venv/bin/python -m tools.chaos.campaign --minutes 75 --out backend
 
 The trainer writes `link_forecast_model.joblib`, `link_forecast_model_evaluation.json` and
 `FORECAST_EVALUATION.md` next to this file. Restart the backend to load a new model.
+
+## End-to-end test on the SR-MPLS lab (Dec 12, 2026)
+
+Intent: voice, Central subscribers (AGG4) to South subscribers 1 (AGG6), max 30 ms. Deployed path
+AGG4 → P1 → P2 → P6 → AGG6, pushed as `encap mpls 16002/16026` at AGG4 (SR-TE policy color 1008 active).
+Ping at 0.2 s between the sites throughout.
+
+| Test | What happened |
+|---|---|
+| Slow failure on C7 (P2–P6): 3% loss, then 8%, then down | Forecaster put C7 at p_fail 0.95 seven seconds after the loss started; the intent went AT_RISK and was rerouted *proactively* to AGG4 → P1 → P5 → AGG6 (16005/16026) about 25 s in, 57 s before C7 went down. 6 of 1,045 pings lost, all before the reroute; none when the link failed. |
+| Sudden failure on C6 (P1–P5), no warning | Not predictable (as expected). BFD + IS-IS rerouted in 0.4 s (2 pings lost); the intent went VIOLATED and was moved by the normal reactive re-evaluation 28 s later. |
+
+Fixed after the test: the fault API rejected JSON bodies (422), segment lists computed while a link was
+down could be pulled off the path when it recovered, and SR deployments were labelled "policy routing".

@@ -488,7 +488,9 @@ def create_workflow_router(engine: AssuranceEngine) -> APIRouter:
         return engine.last_snapshot or {}
 
     @router.get("/api/forecast/links")
-    def forecast_links():
+    async def forecast_links():
+        # async on purpose: the prediction itself takes ~0.2 s, but as a sync endpoint it queued behind the
+        # telemetry and assurance work in the shared thread pool (10-14 s responses on the lab PC)
         """Every link's predicted outlook for the next 30 s (link health forecaster)."""
         fc = getattr(engine.telemetry, "forecaster", None)
         if fc is None:
