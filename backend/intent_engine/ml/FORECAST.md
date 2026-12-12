@@ -85,3 +85,8 @@ Ping at 0.2 s between the sites throughout.
 
 Fixed after the test: the fault API rejected JSON bodies (422), segment lists computed while a link was
 down could be pulled off the path when it recovered, and SR deployments were labelled "policy routing".
+
+Re-run after the fixes (same day): fault API 200 with netem applied; deployment records say SR-MPLS with the
+pushed labels; slow failure on C7 rerouted proactively 74 s before the link went down (4 of 1,125 pings lost);
+after a reroute computed with C6 down the headend pushed 16002/16006/16005/16026, and when C6 recovered the
+traffic stayed on the planned path (no second violation for 95 s).
