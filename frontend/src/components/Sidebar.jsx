@@ -24,6 +24,7 @@ import {
   X,
   Radio,
   TrendingDown,
+  Presentation,
 } from 'lucide-react';
 import { useLiveTelemetry } from '../context/LiveTelemetryContext';
 
@@ -59,6 +60,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
       title: 'NETWORK OPERATIONS',
       items: [
         { id: 'overview', label: 'Network Overview', icon: LayoutDashboard, shortcut: '1' },
+        { id: 'demo', label: 'Live Demo', icon: Presentation, badge: 'PRESENT', badgeType: 'success' },
         { id: 'topology', label: 'Network Topology', icon: Network, shortcut: '2' },
         { id: 'telemetry', label: 'Live Telemetry', icon: Activity, badge: isLive ? 'LIVE' : null, badgeType: 'success', shortcut: '3' },
       ],

@@ -18,6 +18,7 @@ import Assurance from './pages/Assurance';
 import IntentWorkflow from './pages/IntentWorkflow';
 import AICopilot from './pages/AICopilot';
 import LinkForecast from './pages/LinkForecast';
+import LiveDemo from './pages/LiveDemo';
 import System from './pages/System';
 
 import { LiveTelemetryProvider } from './context/LiveTelemetryContext';
@@ -86,6 +87,7 @@ export default function App() {
         {activeTab === 'comparison' && <ModelComparison />}
 
         {activeTab === 'forecast' && <LinkForecast />}
+        {activeTab === 'demo' && <LiveDemo />}
 
         {activeTab === 'segment-routing' && <PathEngine />}
         {activeTab === 'isis' && <ISISRouting />}
