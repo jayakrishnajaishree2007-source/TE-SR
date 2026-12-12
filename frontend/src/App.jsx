@@ -14,6 +14,7 @@ import ISISRouting from './pages/ISISRouting';
 import Topology from './pages/Topology';
 import Telemetry from './pages/Telemetry';
 import AIPrediction from './pages/AIPrediction';
+import LinkForecast from './pages/LinkForecast';
 import System from './pages/System';
 
 import { LiveTelemetryProvider } from './context/LiveTelemetryContext';
@@ -93,6 +94,8 @@ export default function App() {
             isRerouted={isRerouted}
           />
         )}
+
+        {activeTab === 'forecast' && <LinkForecast />}
 
         {activeTab === 'system' && <System />}
       </MainLayout>
