@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import random
+import re
 import threading
 import time
 import subprocess
@@ -44,13 +45,43 @@ class LabFaults:
         self.ex(node, "iptables -N CHAOS 2>/dev/null; iptables -C INPUT -j CHAOS 2>/dev/null || iptables -I INPUT -j CHAOS;"
                       " iptables -C FORWARD -j CHAOS 2>/dev/null || iptables -I FORWARD -j CHAOS")
 
+    def _has_iptables(self, node: str) -> bool:
+        key = "ipt:" + node
+        if key not in self.has_iperf:
+            ok, out, _ = self.ex(node, "command -v iptables")
+            self.has_iperf[key] = ok and bool(out.strip())
+        return self.has_iperf[key]
+
+    def _shaper(self, node: str, intf: str) -> str:
+        """The link's original tbf shaper ('rate .. burst .. latency ..'), remembered before netem goes on top."""
+        key = f"tbf:{node}:{intf}"
+        if key not in self.has_iperf:
+            ok, out, _ = self.ex(node, f"tc qdisc show dev {intf}")
+            m = re.search(r"tbf \S+ (?:root|parent \S+) .*?rate (\S+) burst (\S+) lat (\S+)", out or "")
+            self.has_iperf[key] = f"rate {m.group(1)} burst {m.group(2)} latency {m.group(3)}" if m else ""
+        return self.has_iperf[key]
+
     def set_loss(self, link: Dict[str, Any], pct: float) -> None:
-        """Random ingress drop on both ends of the link (each direction loses ``pct``)."""
+        """Random drop on both ends of the link (each direction loses ``pct``).
+
+        iptables statistic drop on ingress where the router image has iptables; otherwise (FRR images
+        without iptables) netem loss on egress, with the link's tbf shaper re-attached under it."""
         for node, intf in ((link["target"], link["tgt_intf"]), (link["source"], link["src_intf"])):
-            self.chaos_chain(node)
-            self.ex(node, f"iptables -S CHAOS | grep -- '-i {intf} ' | sed 's/^-A/-D/' | while read r; do iptables $r; done")
+            if self._has_iptables(node):
+                self.chaos_chain(node)
+                self.ex(node, f"iptables -S CHAOS | grep -- '-i {intf} ' | sed 's/^-A/-D/' | while read r; do iptables $r; done")
+                if pct > 0:
+                    self.ex(node, f"iptables -A CHAOS -i {intf} -m statistic --mode random --probability {pct / 100.0:.4f} -j DROP")
+                continue
+            shaper = self._shaper(node, intf)
             if pct > 0:
-                self.ex(node, f"iptables -A CHAOS -i {intf} -m statistic --mode random --probability {pct / 100.0:.4f} -j DROP")
+                cmd = f"tc qdisc replace dev {intf} root handle 1: netem loss {pct:.3f}%"
+                if shaper:
+                    cmd += f" && (tc qdisc replace dev {intf} parent 1: handle 2: tbf {shaper} 2>/dev/null || true)"
+                self.ex(node, cmd)
+            else:
+                self.ex(node, f"tc qdisc replace dev {intf} root tbf {shaper}" if shaper
+                        else f"tc qdisc del dev {intf} root 2>/dev/null; true")
 
     def set_link(self, link: Dict[str, Any], up: bool) -> None:
         self.ex(link["source"], f"ip link set dev {link['src_intf']} {'up' if up else 'down'}")

@@ -160,3 +160,49 @@ def test_shipped_model_loads_and_separates_obvious_cases():
     assert p_calm["p_trouble"] < 0.3
     assert fc.predict_points(sick)["p_trouble"] > p_calm["p_trouble"] + 0.3
     assert fc.predict_points(hot)["p_trouble"] > p_calm["p_trouble"] + 0.3
+
+
+def _faults(has_iptables):
+    from backend.intent_engine.dataplane import LabModel
+    from backend.intent_engine.faults import FaultController, LabFaults
+    cmds = []
+
+    def runner(args, timeout):
+        cmd = args[-1]
+        cmds.append((args[2], cmd))
+        if cmd == "command -v iptables":
+            return (has_iptables, "/sbin/iptables" if has_iptables else "", "")
+        if cmd.startswith("tc qdisc show"):
+            return (True, "qdisc tbf 8001: root refcnt 5 rate 100Mbit burst 50000b lat 50ms\n", "")
+        return (True, "", "")
+    lab = LabModel(links=[{"id": "L1", "source": "A", "target": "B", "src_intf": "eth1", "tgt_intf": "eth2",
+                           "src_ip": "10.0.0.0", "tgt_ip": "10.0.0.1", "capacity_mbps": 100}], hosts={}, loopbacks={})
+    f = LabFaults(lab, runner=runner)
+    return f, FaultController(f, lab.links), cmds
+
+
+def test_loss_uses_netem_when_router_has_no_iptables():
+    f, ctrl, cmds = _faults(False)
+    ctrl.start("L1", "loss", 5, 30)
+    sets = [c for _, c in cmds if "netem" in c]
+    assert len(sets) == 2 and all("netem loss 5.000%" in c and "tbf rate 100Mbit burst 50000b latency 50ms" in c
+                                  for c in sets)
+    assert ctrl.list()["active"][0]["kind"] == "loss"
+    ctrl.clear("L1")
+    assert [c for _, c in cmds][-1] == "tc qdisc replace dev eth1 root tbf rate 100Mbit burst 50000b latency 50ms"
+    assert ctrl.list()["active"] == []
+
+
+def test_loss_uses_iptables_when_available_and_rejects_bad_requests():
+    f, ctrl, cmds = _faults(True)
+    ctrl.start("L1", "loss", 2, 30)
+    assert any("--probability 0.0200 -j DROP" in c for _, c in cmds)
+    ctrl.start("L1", "down", 0, 30)                    # replaces the loss fault on the same link
+    assert any(c.endswith("--probability 0.0200 -j DROP") is False and "sed 's/^-A/-D/'" in c for _, c in cmds)
+    assert cmds[-1] == ("clab-sr-project-A", "ip link set dev eth1 down")
+    ctrl.clear()
+    assert cmds[-1] == ("clab-sr-project-A", "ip link set dev eth1 up")
+    with pytest.raises(ValueError):
+        ctrl.start("NOPE", "loss")
+    with pytest.raises(ValueError):
+        ctrl.start("L1", "explode")
