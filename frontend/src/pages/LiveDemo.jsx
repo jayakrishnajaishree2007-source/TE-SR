@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Presentation, Play, ChevronRight, ChevronLeft, RotateCcw, Network, Route, TrendingUp, ShieldCheck,
-  Scissors, Trophy, Loader2, Zap, Clock, Tag, AlertTriangle, CheckCircle2, Radio,
+  Scissors, Trophy, Loader2, Zap, Clock, Tag, AlertTriangle, CheckCircle2, Radio, Maximize2, Minimize2,
 } from 'lucide-react';
 import IspBackboneMap from '../components/IspBackboneMap';
 import { intentApi } from '../services/intentApi';
@@ -132,10 +132,10 @@ function RiskChart({ series, threshold, marks }) {
           <text x={W - P.r} y={y(threshold) - 4} textAnchor="end" fontSize="9" fill="#fbbf24">alarm threshold</text>
         </g>
       )}
-      {(marks || []).filter(m => m.t >= t0).map(m => (
+      {(marks || []).filter(m => m.t >= t0).map((m, i) => (
         <g key={m.label}>
           <line x1={x(m.t)} x2={x(m.t)} y1={P.t} y2={H - P.b} stroke={m.color} strokeDasharray="3 3" />
-          <text x={x(m.t) + 3} y={P.t + 9} fontSize="9" fill={m.color}>{m.label}</text>
+          <text x={x(m.t) + 3} y={P.t + 9 + i * 11} fontSize="9" fill={m.color}>{m.label}</text>
         </g>
       ))}
       {series.length > 0 && (
@@ -193,7 +193,173 @@ function LabelStack({ policies }) {
   );
 }
 
+// ---------------------------------------------------------------- presentation widgets
+
+function useCountUp(target, ms = 900) {
+  const [v, setV] = useState(target);
+  const from = useRef(target);
+  useEffect(() => {
+    if (target == null || Number.isNaN(target)) { setV(target); return undefined; }
+    const start = performance.now(), a = from.current ?? 0;
+    let raf;
+    const step = (t) => {
+      const k = Math.min(1, (t - start) / ms), e = 1 - Math.pow(1 - k, 3);
+      setV(a + (target - a) * e);
+      if (k < 1) raf = requestAnimationFrame(step); else from.current = target;
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return v;
+}
+
+// Semicircle gauge of the predicted probability of failure, with the alarm threshold marked.
+function RiskGauge({ p, threshold, link, outlook }) {
+  const v = useCountUp(p == null ? 0 : p * 100, 700);
+  const R = 92, cx = 120, cy = 112;
+  const ang = (x) => Math.PI * (1 - Math.max(0, Math.min(100, x)) / 100);
+  const pt = (x, r = R) => [cx + r * Math.cos(ang(x)), cy - r * Math.sin(ang(x))];
+  const arc = (x) => { const [x1, y1] = pt(0); const [x2, y2] = pt(x); return `M${x1},${y1} A${R},${R} 0 0 1 ${x2},${y2}`; };
+  const hot = threshold != null && v >= threshold * 100;
+  const color = v >= 75 ? '#f43f5e' : v >= 40 ? '#fbbf24' : '#34d399';
+  const [nx, ny] = pt(v, R - 24);
+  const [tx1, ty1] = pt((threshold ?? 0) * 100, R - 16);
+  const [tx2, ty2] = pt((threshold ?? 0) * 100, R + 14);
+  return (
+    <div className="relative">
+      <svg viewBox="0 0 240 140" className="w-full max-w-[340px] mx-auto block" role="img" aria-label={`Predicted failure probability ${Math.round(v)}%`}>
+        <defs>
+          <linearGradient id="gaugeGrad" x1="0" x2="1">
+            <stop offset="0%" stopColor="#34d399" /><stop offset="55%" stopColor="#fbbf24" /><stop offset="100%" stopColor="#f43f5e" />
+          </linearGradient>
+          <filter id="gaugeGlow"><feGaussianBlur stdDeviation="4" /></filter>
+        </defs>
+        <path d={arc(100)} fill="none" stroke="#1e293b" strokeWidth="16" strokeLinecap="round" />
+        {v > 0.5 && <path d={arc(v)} fill="none" stroke="url(#gaugeGrad)" strokeWidth="16" strokeLinecap="round" />}
+        {hot && <path d={arc(v)} fill="none" stroke={color} strokeWidth="16" strokeLinecap="round" opacity="0.5" filter="url(#gaugeGlow)" className="demo-pulse" />}
+        {threshold != null && <line x1={tx1} y1={ty1} x2={tx2} y2={ty2} stroke="#fbbf24" strokeWidth="2.5" strokeDasharray="3 2" />}
+        <line x1={cx} y1={cy} x2={nx} y2={ny} stroke="#e2e8f0" strokeWidth="3" strokeLinecap="round" style={{ transition: 'all .3s' }} />
+        <circle cx={cx} cy={cy} r="7" fill="#0f172a" stroke="#e2e8f0" strokeWidth="2.5" />
+        <text x={cx} y={cy - 32} textAnchor="middle" fontSize="34" fontWeight="800" fill={color} fontFamily="Outfit, sans-serif">{Math.round(v)}%</text>
+        <text x="22" y="134" fontSize="9" fill="#64748b">0%</text>
+        <text x="218" y="134" fontSize="9" fill="#64748b" textAnchor="end">100%</text>
+      </svg>
+      <div className="text-center -mt-1">
+        <div className="text-[11px] uppercase tracking-[0.2em] text-slate-500 font-bold">P(fail in next 30 s) · link {link || '-'}</div>
+        {outlook && (
+          <div className={`inline-flex mt-2 px-3 py-1 rounded-full text-xs font-bold border ${hot ? 'bg-rose-500/15 border-rose-500/50 text-rose-200 demo-pulse' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'}`}>
+            {outlook.replace(/_/g, ' ').toLowerCase()}
+          </div>
+        )}
+        {S !== 'recap' && kpis}
+      </div>
+    </div>
+  );
+}
+
+// A packet as the head end sends it: one MPLS label per segment, then the IP header and the voice payload.
+function PacketStack({ policy, path }) {
+  if (!policy) return <div className="text-sm text-slate-500">Waiting for the SR policy…</div>;
+  const labels = (policy.pushed && policy.pushed.length ? policy.pushed : policy.labels) || [];
+  const segs = policy.segments || [];
+  const sidOf = (r) => { const i = segs.indexOf(r); return i >= 0 ? (policy.labels || [])[i] : null; };
+  return (
+    <div>
+      <div className="flex items-stretch gap-1.5 overflow-x-auto pb-1">
+        {labels.map((l, i) => (
+          <div key={`${l}-${i}`} className="demo-label shrink-0 rounded-xl border border-indigo-400/50 bg-gradient-to-b from-indigo-500/30 to-indigo-500/10 px-3 py-2 text-center shadow-lg shadow-indigo-900/30"
+               style={{ animationDelay: `${i * 160}ms` }}>
+            <div className="text-[9px] uppercase tracking-widest text-indigo-300/80 font-bold">{i === 0 ? 'top label' : 'label'}</div>
+            <div className="text-xl font-extrabold font-mono text-indigo-100">{l}</div>
+          </div>
+        ))}
+        <div className="demo-label shrink-0 rounded-xl border border-sky-400/40 bg-sky-500/10 px-3 py-2 text-center" style={{ animationDelay: `${labels.length * 160}ms` }}>
+          <div className="text-[9px] uppercase tracking-widest text-sky-300/80 font-bold">IP header</div>
+          <div className="text-sm font-bold font-mono text-sky-100 mt-1">10.100.4 → 10.100.6</div>
+        </div>
+        <div className="demo-label shrink-0 flex-1 min-w-[90px] rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-center" style={{ animationDelay: `${(labels.length + 1) * 160}ms` }}>
+          <div className="text-[9px] uppercase tracking-widest text-emerald-300/80 font-bold">payload</div>
+          <div className="text-sm font-bold text-emerald-100 mt-1">voice (RTP)</div>
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-1.5">
+        {(path || []).map((r, i) => {
+          const sid = sidOf(r);
+          return (
+            <React.Fragment key={r}>
+              {i > 0 && <ChevronRight className="w-4 h-4 text-cyan-500/70" />}
+              <span className={`px-2.5 py-1 rounded-lg border text-sm font-bold ${sid != null ? 'border-indigo-400/50 bg-indigo-500/10 text-indigo-100' : 'border-slate-700 bg-slate-900/60 text-slate-300'}`}>
+                {r}{sid != null && <span className="ml-1.5 text-[11px] font-mono text-indigo-300">{sid}</span>}
+              </span>
+            </React.Fragment>
+          );
+        })}
+      </div>
+      <div className="mt-2 text-xs text-slate-500">Highlighted routers are named by a label; the hops in between follow IS-IS.</div>
+    </div>
+  );
+}
+
+function PathRow({ tone, title, path, broken, labels }) {
+  const c = tone === 'old' ? { ring: 'border-rose-500/40 bg-rose-500/5', chip: 'border-rose-400/40 text-rose-200', head: 'text-rose-300' }
+    : { ring: 'border-emerald-500/40 bg-emerald-500/5', chip: 'border-emerald-400/40 text-emerald-100', head: 'text-emerald-300' };
+  return (
+    <div className={`rounded-xl border p-3 ${c.ring}`}>
+      <div className={`text-[11px] uppercase tracking-wider font-bold ${c.head}`}>{title}</div>
+      <div className="flex flex-wrap items-center gap-1 mt-2">
+        {(path || []).map((r, i) => (
+          <React.Fragment key={`${r}-${i}`}>
+            {i > 0 && <span className={`w-5 h-0.5 ${tone === 'old' && broken && broken.includes(`${path[i - 1]}-${r}`) ? 'bg-rose-500 demo-pulse' : tone === 'old' ? 'bg-rose-400/40' : 'bg-emerald-400 demo-flow'}`} />}
+            <span className={`px-2 py-0.5 rounded-md border text-sm font-bold bg-slate-950/60 ${c.chip}`}>{r}</span>
+          </React.Fragment>
+        ))}
+      </div>
+      {labels?.length > 0 && <div className="mt-2 text-xs font-mono text-slate-400">labels {labels.join(' · ')}</div>}
+    </div>
+  );
+}
+
+function BigKpi({ icon: Icon, label, ms, hint, tone, glow }) {
+  const v = useCountUp(ms == null ? null : ms / 1000, 1100);
+  return (
+    <div className={`relative overflow-hidden rounded-2xl border p-5 bg-slate-950/70 ${ms != null ? glow : 'border-slate-800'}`}>
+      {ms != null && <div className={`absolute -top-10 -right-10 w-32 h-32 rounded-full blur-3xl opacity-30 ${tone.replace('text-', 'bg-')}`} />}
+      <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.15em] text-slate-400 font-bold"><Icon className="w-4 h-4" />{label}</div>
+      <div className={`mt-2 font-extrabold font-['Outfit',sans-serif] leading-none ${ms != null ? `text-5xl ${tone}` : 'text-4xl text-slate-700'}`}>
+        {ms != null && v != null ? <>{v.toFixed(v < 10 ? 1 : 0)}<span className="text-2xl ml-1 opacity-80">s</span></> : <span className="demo-shimmer">--</span>}
+      </div>
+      <div className="text-xs text-slate-400 mt-2">{hint}</div>
+    </div>
+  );
+}
+
+const HEADLINE = {
+  network: { text: 'Live ISP backbone, 22 routers', tone: 'from-cyan-300 to-sky-400' },
+  steer: { text: 'SR labels pin the voice traffic to its path', tone: 'from-indigo-300 to-fuchsia-300' },
+  predict: { text: 'The model sees the failure coming', tone: 'from-amber-200 to-rose-400' },
+  reroute: { text: 'Traffic moved before the link failed', tone: 'from-emerald-200 to-cyan-300' },
+  cut: { text: 'Sudden cut, so the fallback steps in', tone: 'from-rose-300 to-orange-300' },
+  recap: { text: 'Predict, then steer', tone: 'from-fuchsia-300 to-cyan-300' },
+};
+
 export default function LiveDemo() {
+  const [present, setPresent] = useState(false);
+  const rootRef = useRef(null);
+  const togglePresent = () => {
+    setPresent(p => {
+      const next = !p;
+      try {
+        if (next && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+        if (!next && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      } catch { /* fullscreen not allowed */ }
+      return next;
+    });
+  };
+  useEffect(() => {
+    const onFs = () => { if (!document.fullscreenElement) setPresent(false); };
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
   const [stage, setStage] = useState(0);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
@@ -326,7 +492,7 @@ export default function LiveDemo() {
   const injectSlow = () => run('Injecting a slow fault…', async () => {
     const link = pickLink(dep);
     if (!link) throw new Error('The intent has no link to break yet; wait for its deployment to show.');
-    setWatch(w => ({ ...w, target: link, oldPath: dep.path }));
+    setWatch(w => ({ ...w, target: link, oldPath: dep.path, oldPolicies: dep.sr_policies }));
     await intentApi.startFault({ link, kind: 'loss', level: SLOW_LOSS_PCT, seconds: FAULT_SECONDS });
     mark('tFault');
     say(`${SLOW_LOSS_PCT}% packet loss on ${link} (slowly failing optic)`, 'warn');
@@ -374,6 +540,7 @@ export default function LiveDemo() {
     if (!m.tStart) mark('tStart');
     setStage(i);
     if (next === 'steer' && !dep) await deployIntent();
+    else if (next === 'steer' && !log.length) say(`Using the deployed demo intent on ${dep.path.join(' → ')}`, 'good');
     if (next === 'predict' && !m.tFault) await injectSlow();
     if (next === 'cut' && !m.tCut) await cutNew();
     if (next === 'recap') await clearAll();
@@ -385,6 +552,8 @@ export default function LiveDemo() {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || busy) return;
       if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); if (NARRATION[S].next) go(stage + 1); }
       if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); setStage(s => Math.max(0, s - 1)); }
+      if (e.key === 'f' || e.key === 'F') { e.preventDefault(); togglePresent(); }
+      if (e.key === 'Escape' && present) setPresent(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -407,177 +576,260 @@ export default function LiveDemo() {
   const toneDot = { info: 'bg-slate-500', warn: 'bg-amber-400', bad: 'bg-rose-500', good: 'bg-emerald-400' };
   void tick;
   const lead = m.tRerouted && m.tKill ? m.tKill - m.tRerouted : null;
+  const fwd = (dep?.sr_policies || []).find(p => p.direction === 'forward') || dep?.sr_policies?.[0];
+  const oldFwd = (watch.oldPolicies || []).find(p => p.direction === 'forward') || watch.oldPolicies?.[0];
+
+  const downFault = faults.find(f => f.kind === 'down');
+  const risky = liveRisk && thr != null && liveRisk.p_fail >= thr;
+  const status = downFault ? { text: `${downFault.link} down`, cls: 'bg-rose-500/15 border-rose-500/50 text-rose-200', dot: 'bg-rose-500' }
+    : risky ? { text: 'Failure predicted', cls: 'bg-amber-500/15 border-amber-500/50 text-amber-200', dot: 'bg-amber-400' }
+    : faults.length ? { text: `${faults[0].link} degrading`, cls: 'bg-amber-500/10 border-amber-500/30 text-amber-200', dot: 'bg-amber-400' }
+    : dep ? { text: 'SLA protected', cls: 'bg-emerald-500/10 border-emerald-500/40 text-emerald-200', dot: 'bg-emerald-400' }
+    : { text: 'Lab ready', cls: 'bg-cyan-500/10 border-cyan-500/30 text-cyan-200', dot: 'bg-cyan-400' };
+  const hl = HEADLINE[S];
+  const big = present ? 'text-[15px]' : 'text-[13.5px]';
+
+  const kpis = m.tFault ? (
+          <div className={`demo-fade grid gap-4 ${S === 'recap' ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4'}`}>
+            <BigKpi icon={AlertTriangle} label="Fault to prediction" ms={m.tPredicted ? m.tPredicted - m.tFault : null}
+                    hint={m.tPredicted ? 'risk flagged while the link was still up' : 'watching the forecaster…'} tone="text-amber-300" glow="border-amber-500/40" />
+            <BigKpi icon={ShieldCheck} label="Fault to proactive steer" ms={m.tRerouted ? m.tRerouted - m.tFault : null}
+                    hint="new SR label stack, before the SLA broke" tone="text-emerald-300" glow="border-emerald-500/40" />
+            <BigKpi icon={Clock} label="Steered ahead of failure" ms={lead}
+                    hint={lead != null ? `${watch.target} died after the traffic had left` : 'take the old link down to measure'} tone="text-cyan-300" glow="border-cyan-500/40" />
+            <BigKpi icon={Scissors} label="Sudden cut to reroute" ms={m.tReactive && m.tCut ? m.tReactive - m.tCut : null}
+                    hint="reactive fallback, nothing could predict it" tone="text-rose-300" glow="border-rose-500/40" />
+          </div>
+        ) : null;
+
+  const shell = present ? 'fixed inset-0 z-[80] overflow-y-auto bg-[#04070f] p-6 lg:p-8' : 'max-w-[1600px] mx-auto pb-12';
 
   return (
-    <div className="space-y-5 max-w-[1500px] mx-auto font-sans pb-12">
+    <div ref={rootRef} className={`${shell} font-sans`}>
       <style>{`
-        @keyframes demoPop { from { transform: translateY(6px) scale(.9); opacity: 0 } to { transform: none; opacity: 1 } }
-        .demo-label { animation: demoPop .45s cubic-bezier(.2,.9,.3,1.3) both }
-        @keyframes demoFade { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } }
-        .demo-fade { animation: demoFade .35s ease-out both }
+        @keyframes demoPop { from { transform: translateY(10px) scale(.85); opacity: 0 } to { transform: none; opacity: 1 } }
+        .demo-label { animation: demoPop .5s cubic-bezier(.2,.9,.3,1.3) both }
+        @keyframes demoFade { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+        .demo-fade { animation: demoFade .45s ease-out both }
+        @keyframes demoPulse { 0%,100% { opacity: 1 } 50% { opacity: .45 } }
+        .demo-pulse { animation: demoPulse 1.2s ease-in-out infinite }
+        @keyframes demoShimmer { 0% { opacity: .25 } 50% { opacity: .6 } 100% { opacity: .25 } }
+        .demo-shimmer { animation: demoShimmer 1.6s ease-in-out infinite }
+        @keyframes demoFlow { from { background-position: 0 0 } to { background-position: 20px 0 } }
+        .demo-flow { background-image: linear-gradient(90deg, #34d399 50%, transparent 50%); background-size: 10px 2px; animation: demoFlow .6s linear infinite }
+        @keyframes demoGlowBar { from { background-position: 0% 50% } to { background-position: 200% 50% } }
+        .demo-bar { background: linear-gradient(90deg, #22d3ee, #c084fc, #f472b6, #22d3ee); background-size: 200% 100%; animation: demoGlowBar 3s linear infinite }
+        .demo-grid-bg { background-image: radial-gradient(circle at 1px 1px, rgba(148,163,184,.08) 1px, transparent 0); background-size: 22px 22px }
       `}</style>
 
-      {/* HEADER + STEPPER */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-800/80 pb-5">
-        <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="px-2.5 py-0.5 rounded-md text-[10.5px] font-bold tracking-wider bg-fuchsia-500/10 text-fuchsia-300 border border-fuchsia-500/25">
-              LIVE ON THE LAB
-            </span>
-            {faults.length > 0 && (
-              <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-rose-500/10 text-rose-300 border border-rose-500/30 flex items-center gap-1">
-                <Zap className="w-3 h-3" />{faults.map(f => `${f.link} ${f.kind}`).join(', ')}
-              </span>
-            )}
-          </div>
-          <h1 className="text-2xl font-bold text-slate-100 font-['Outfit',sans-serif] tracking-tight flex items-center gap-2.5">
-            <Presentation className="w-6 h-6 text-fuchsia-400" />
-            Predict, then steer
-          </h1>
-          <p className="text-slate-400 text-xs mt-0.5 max-w-2xl">
-            Traffic prediction and Segment Routing traffic steering, step by step on the running ISP lab. Use Next or the right arrow key.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button onClick={reset} disabled={!!busy} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 text-xs disabled:opacity-50">
-            <RotateCcw className="w-3.5 h-3.5" />Reset
-          </button>
-          <button onClick={() => setStage(s => Math.max(0, s - 1))} disabled={stage === 0 || !!busy}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 text-xs disabled:opacity-40">
-            <ChevronLeft className="w-3.5 h-3.5" />Back
-          </button>
-          {n.next ? (
-            <button onClick={() => go(stage + 1)} disabled={!!busy || (S === 'reroute' && cutWait > 0)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-xs font-semibold shadow-lg shadow-fuchsia-900/40 border border-fuchsia-400/30 disabled:opacity-60">
-              {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : stage === 0 ? <Play className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-              {busy || (S === 'reroute' && cutWait > 0 ? `${n.next} (ready in ${cutWait} s)` : n.next)}
-            </button>
-          ) : S === 'predict' ? (
-            <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />Waiting for the assurance loop to steer…
-            </span>
-          ) : null}
-        </div>
-      </div>
-
-      <ol className="grid grid-cols-3 md:grid-cols-6 gap-2">
-        {STAGES.map((s, i) => {
-          const done = i < stage, on = i === stage;
-          return (
-            <li key={s.id}>
-              <button onClick={() => (i <= stage ? setStage(i) : null)} disabled={i > stage}
-                      className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl border text-[11px] font-semibold transition ${on ? 'bg-fuchsia-500/15 border-fuchsia-400/50 text-fuchsia-100' : done ? 'bg-emerald-500/5 border-emerald-500/30 text-emerald-300' : 'border-slate-800 text-slate-500'}`}>
-                {done ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <s.icon className="w-3.5 h-3.5 shrink-0" />}
-                <span className="truncate">{i + 1}. {s.label}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-
-      {error && <div className="glass-panel p-3 rounded-xl border border-rose-500/40 text-rose-300 text-xs">{error}</div>}
-
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-        {/* MAP */}
-        <div className="xl:col-span-2 glass-panel rounded-2xl border border-slate-800 overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-800 text-[11px]">
-            <span className="text-slate-300 font-bold uppercase tracking-wider">ISP backbone, live</span>
-            <span className="flex items-center gap-3 text-slate-400">
-              {dep && <span><span className="inline-block w-3 h-0.5 bg-cyan-400 align-middle mr-1" />SR path {dep.path.join(' → ')}</span>}
-              {altPath.length > 0 && <span><span className="inline-block w-3 border-t border-dashed border-purple-400 align-middle mr-1" />previous path</span>}
-            </span>
-          </div>
-          <div className="h-[560px]">
-            <IspBackboneMap apiBase="/api" activePath={dep?.path || []} altPath={altPath} showAlt={altPath.length > 0}
-                            isLive dataplaneMode={dataplane} focusPath={!!dep && S !== 'network'} showZones showMetrics className="h-full" />
-          </div>
-        </div>
-
-        {/* NARRATION */}
-        <div className="space-y-5">
-          <div key={S} className="demo-fade glass-panel rounded-2xl border border-fuchsia-500/30 p-5 bg-gradient-to-br from-fuchsia-500/5 to-transparent">
-            <div className="text-[10.5px] font-bold uppercase tracking-wider text-fuchsia-300">Step {stage + 1} of {STAGES.length}</div>
-            <h2 className="text-lg font-bold text-slate-100 font-['Outfit',sans-serif] mt-1">{n.title}</h2>
-            <ul className="mt-3 space-y-2">
-              {n.say.map((s, i) => (
-                <li key={i} className="flex gap-2 text-[12.5px] leading-relaxed text-slate-300">
-                  <span className="mt-2 w-1.5 h-1.5 rounded-full bg-fuchsia-400 shrink-0" />{s}
-                </li>
-              ))}
-            </ul>
-            {S === 'predict' && (
-              <button onClick={worsen} disabled={!!busy || !watch.target}
-                      className="mt-4 text-[11px] px-3 py-1.5 rounded-lg border border-amber-500/40 text-amber-200 hover:bg-amber-500/10 disabled:opacity-50">
-                Taking long? Raise the loss to 8%
-              </button>
-            )}
-            {S === 'reroute' && (
-              <button onClick={killOld} disabled={!!busy || !!m.tKill}
-                      className="mt-4 inline-flex items-center gap-1.5 text-[11px] px-3 py-1.5 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-white font-semibold disabled:opacity-50">
-                <Scissors className="w-3.5 h-3.5" />{m.tKill ? `${watch.target} is down` : `Let it fail: take ${watch.target} down`}
-              </button>
-            )}
-          </div>
-
-          {(S === 'steer' || S === 'network') && dep && (
-            <div className="demo-fade glass-panel rounded-2xl border border-slate-800 p-5">
-              <div className="flex items-center gap-2 text-[11px] font-bold uppercase text-slate-300 mb-3"><Tag className="w-4 h-4 text-indigo-300" />SR-MPLS label stack</div>
-              <LabelStack policies={dep.sr_policies} />
-              <div className="mt-3 text-[11px] text-slate-500">Dataplane: {dep.mechanism || 'sr-mpls'} · status {dep.status || 'checking'}</div>
-            </div>
-          )}
-
-          {['predict', 'reroute', 'cut', 'recap'].includes(S) && (
-            <div className="demo-fade glass-panel rounded-2xl border border-slate-800 p-5">
-              <div className="flex items-center justify-between mb-2">
-                <span className="flex items-center gap-2 text-[11px] font-bold uppercase text-slate-300"><TrendingUp className="w-4 h-4 text-rose-400" />Predicted risk on {watched || '…'}</span>
-                {liveRisk && <span className="text-[11px] font-mono text-rose-300">P(fail) {pct(liveRisk.p_fail)}</span>}
+      <div className="space-y-5">
+        {/* HERO */}
+        <div className="relative overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-950 via-[#0b1024] to-[#140a24] px-6 py-5 demo-grid-bg">
+          <div className="absolute -top-24 -left-16 w-72 h-72 rounded-full bg-cyan-500/10 blur-3xl" />
+          <div className="absolute -bottom-24 right-10 w-80 h-80 rounded-full bg-fuchsia-500/10 blur-3xl" />
+          <div className="relative flex flex-col xl:flex-row xl:items-center justify-between gap-5">
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="px-2.5 py-0.5 rounded-md text-[10.5px] font-bold tracking-[0.2em] bg-fuchsia-500/10 text-fuchsia-300 border border-fuchsia-500/30">LIVE ON THE LAB</span>
+                <span className="px-2.5 py-0.5 rounded-md text-[10.5px] font-bold tracking-[0.15em] bg-slate-900/80 text-slate-300 border border-slate-700">ML FORECAST · SR-MPLS · CLOSED LOOP</span>
               </div>
-              <RiskChart series={series} threshold={thr}
-                         marks={[
-                           m.tPredicted && { t: m.tPredicted, label: 'predicted', color: '#fbbf24' },
-                           m.tRerouted && { t: m.tRerouted, label: 'steered', color: '#34d399' },
-                           m.tKill && { t: m.tKill, label: 'link down', color: '#f43f5e' },
-                           m.tReactive && { t: m.tReactive, label: 'rerouted', color: '#34d399' },
-                         ].filter(Boolean)} />
-              {liveRisk?.now && (
-                <div className="text-[11px] text-slate-500 mt-1 font-mono">
-                  now: util {liveRisk.now.utilization_pct}% · loss {liveRisk.now.loss_pct}% · RTT ×{liveRisk.now.rtt_x_baseline}
+              <h1 className={`font-extrabold tracking-tight font-['Outfit',sans-serif] bg-gradient-to-r from-cyan-200 via-white to-fuchsia-200 bg-clip-text text-transparent ${present ? 'text-5xl' : 'text-4xl'}`}>
+                Predict, then steer
+              </h1>
+              <p className="text-slate-400 text-sm mt-1.5 max-w-2xl">
+                A trained model forecasts link failures 30 seconds ahead, and Segment Routing moves the traffic before users notice.
+              </p>
+            </div>
+            <div className="flex flex-col items-start xl:items-end gap-3">
+              <span className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-bold ${status.cls}`}>
+                <span className={`w-2.5 h-2.5 rounded-full ${status.dot} demo-pulse`} />{status.text}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button onClick={togglePresent} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-cyan-500/40 text-cyan-200 hover:bg-cyan-500/10 text-xs font-semibold">
+                  {present ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}{present ? 'Exit (Esc)' : 'Present (F)'}
+                </button>
+                <button onClick={reset} disabled={!!busy} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 text-xs disabled:opacity-50">
+                  <RotateCcw className="w-3.5 h-3.5" />Reset
+                </button>
+                <button onClick={() => setStage(s => Math.max(0, s - 1))} disabled={stage === 0 || !!busy}
+                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 text-xs disabled:opacity-40">
+                  <ChevronLeft className="w-3.5 h-3.5" />Back
+                </button>
+                {n.next ? (
+                  <button onClick={() => go(stage + 1)} disabled={!!busy || (S === 'reroute' && cutWait > 0)}
+                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-violet-600 hover:from-fuchsia-500 hover:to-violet-500 text-white text-sm font-bold shadow-lg shadow-fuchsia-900/50 border border-fuchsia-400/40 disabled:opacity-60">
+                    {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : stage === 0 ? <Play className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                    {busy || (S === 'reroute' && cutWait > 0 ? `${n.next} (ready in ${cutWait} s)` : n.next)}
+                  </button>
+                ) : S === 'predict' ? (
+                  <span className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm font-semibold">
+                    <Loader2 className="w-4 h-4 animate-spin" />Assurance loop deciding…
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* STEPPER */}
+        <div className="relative px-2">
+          <div className="absolute left-8 right-8 top-[19px] h-1 rounded-full bg-slate-800" />
+          <div className="absolute left-8 top-[19px] h-1 rounded-full demo-bar transition-all duration-700"
+               style={{ width: `calc((100% - 4rem) * ${stage / (STAGES.length - 1)})` }} />
+          <ol className="relative grid grid-cols-6">
+            {STAGES.map((s, i) => {
+              const done = i < stage, on = i === stage;
+              return (
+                <li key={s.id} className="flex flex-col items-center">
+                  <button onClick={() => (i <= stage ? setStage(i) : null)} disabled={i > stage}
+                          className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition ${on ? 'bg-fuchsia-600 border-fuchsia-300 text-white shadow-[0_0_24px_rgba(217,70,239,.6)] scale-110' : done ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-slate-950 border-slate-700 text-slate-500'}`}>
+                    {done ? <CheckCircle2 className="w-5 h-5" /> : <s.icon className="w-5 h-5" />}
+                  </button>
+                  <span className={`mt-2 text-[11px] font-bold text-center ${on ? 'text-fuchsia-200' : done ? 'text-emerald-300' : 'text-slate-500'}`}>{s.label}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+
+        {error && <div className="glass-panel p-3 rounded-xl border border-rose-500/40 text-rose-300 text-xs">{error}</div>}
+
+        <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
+          {/* MAP */}
+          <div className="xl:col-span-3 relative rounded-2xl border border-slate-800 bg-slate-950/70 overflow-hidden">
+            <div key={`hl-${S}`} className="demo-fade flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-800 bg-gradient-to-r from-slate-950 to-slate-900/60">
+              <div>
+                <div className="text-[10px] uppercase tracking-[0.25em] text-slate-500 font-bold">Step {stage + 1} of {STAGES.length}</div>
+                <div className={`font-extrabold font-['Outfit',sans-serif] bg-gradient-to-r ${hl.tone} bg-clip-text text-transparent ${present ? 'text-3xl' : 'text-2xl'}`}>{hl.text}</div>
+              </div>
+              {dep && (
+                <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/5 px-3 py-1.5 text-xs text-slate-300">
+                  <div className="text-[10px] uppercase tracking-widest text-cyan-400 font-bold">SR path</div>
+                  <div className="font-bold text-cyan-100 text-sm">{dep.path.join(' → ')}</div>
+                  {altPath.length > 0 && <div className="text-purple-300 mt-0.5 line-through decoration-rose-400/70">{altPath.join(' → ')}</div>}
                 </div>
               )}
-              {!forecast?.model?.available && <div className="text-[11px] text-amber-300 mt-1">Forecaster not available on this backend.</div>}
             </div>
-          )}
+            <div>
+              <IspBackboneMap apiBase="/api" activePath={dep?.path || []} altPath={altPath} showAlt={altPath.length > 0}
+                              isLive dataplaneMode={dataplane} focusPath={!!dep && S !== 'network'} showZones showMetrics />
+            </div>
+          </div>
 
-          <div className="glass-panel rounded-2xl border border-slate-800 p-5">
-            <div className="flex items-center gap-2 text-[11px] font-bold uppercase text-slate-300 mb-3"><Radio className="w-4 h-4 text-cyan-400" />Timeline</div>
-            {!timeline.length && <div className="text-[11px] text-slate-500">Press {NARRATION.network.next} to begin.</div>}
-            <ol className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-              {timeline.map((e, i) => (
-                <li key={`${e.t}-${i}`} className="demo-fade flex gap-2 text-[11px]">
-                  <span className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${toneDot[e.tone]}`} />
-                  <span className="text-slate-500 font-mono w-14 shrink-0">{since(e.t)}</span>
-                  <span className={`${toneCls[e.tone]} ${e.backend ? 'italic' : ''}`}>{e.text}</span>
-                </li>
-              ))}
-            </ol>
+          {/* STORY + LIVE WIDGET */}
+          <div className="xl:col-span-2 space-y-5">
+            <div key={S} className="demo-fade relative overflow-hidden rounded-2xl border border-fuchsia-500/30 p-5 bg-gradient-to-br from-fuchsia-500/10 via-slate-950/80 to-slate-950/80">
+              <h2 className={`font-bold text-slate-50 font-['Outfit',sans-serif] ${present ? 'text-2xl' : 'text-xl'}`}>{n.title}</h2>
+              <ul className="mt-3 space-y-2.5">
+                {n.say.map((s, i) => (
+                  <li key={i} className={`demo-fade flex gap-2.5 leading-relaxed text-slate-300 ${big}`} style={{ animationDelay: `${150 + i * 120}ms` }}>
+                    <span className="mt-2 w-1.5 h-1.5 rounded-full bg-fuchsia-400 shrink-0" />{s}
+                  </li>
+                ))}
+              </ul>
+              {S === 'predict' && (
+                <button onClick={worsen} disabled={!!busy || !watch.target}
+                        className="mt-4 text-xs px-3 py-1.5 rounded-lg border border-amber-500/40 text-amber-200 hover:bg-amber-500/10 disabled:opacity-50">
+                  Taking long? Raise the loss to 8%
+                </button>
+              )}
+              {S === 'reroute' && (
+                <button onClick={killOld} disabled={!!busy || !!m.tKill}
+                        className="mt-4 inline-flex items-center gap-2 text-sm px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-orange-600 hover:from-rose-500 hover:to-orange-500 text-white font-bold shadow-lg shadow-rose-900/40 disabled:opacity-50">
+                  <Scissors className="w-4 h-4" />{m.tKill ? `${watch.target} is down, and nobody noticed` : `Let it fail: take ${watch.target} down`}
+                </button>
+              )}
+            </div>
+
+            {S === 'recap' && kpis}
+
+            {S === 'network' && (
+              <div className="demo-fade grid grid-cols-2 gap-3">
+                {[
+                  { k: '22', l: 'FRR routers', i: Network, c: 'text-cyan-300' },
+                  { k: '3', l: 'PoPs: North, Central, South', i: Radio, c: 'text-indigo-300' },
+                  { k: `${forecast?.model?.horizon_s || 30} s`, l: 'forecast horizon', i: TrendingUp, c: 'text-amber-300' },
+                  { k: dataplane === 'sr-mpls' ? 'SR-MPLS' : (dataplane || 'SR'), l: 'live dataplane', i: Tag, c: 'text-fuchsia-300' },
+                ].map(x => (
+                  <div key={x.l} className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
+                    <x.i className={`w-5 h-5 ${x.c}`} />
+                    <div className={`mt-2 text-3xl font-extrabold font-['Outfit',sans-serif] ${x.c}`}>{x.k}</div>
+                    <div className="text-xs text-slate-400 mt-0.5">{x.l}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {S === 'steer' && (
+              <div className="demo-fade rounded-2xl border border-indigo-500/30 bg-slate-950/70 p-5">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-200"><Tag className="w-4 h-4" />Packet leaving {fwd?.headend || 'the head end'}</span>
+                  <span className="text-[11px] text-slate-500">color {fwd?.color ?? '-'} · {dep?.status || 'checking'}</span>
+                </div>
+                <PacketStack policy={fwd} path={dep?.path} />
+              </div>
+            )}
+
+            {['predict', 'cut'].includes(S) && (
+              <div className="demo-fade rounded-2xl border border-rose-500/25 bg-slate-950/70 p-5">
+                <RiskGauge p={liveRisk?.p_fail} threshold={thr} link={watched} outlook={liveRisk?.outlook} />
+                {liveRisk?.now && (
+                  <div className="grid grid-cols-3 gap-2 mt-4 text-center">
+                    {[['loss', `${liveRisk.now.loss_pct}%`], ['RTT', `×${liveRisk.now.rtt_x_baseline}`], ['load', `${liveRisk.now.utilization_pct}%`]].map(([k, v]) => (
+                      <div key={k} className="rounded-lg bg-slate-900/70 border border-slate-800 py-1.5">
+                        <div className="text-[10px] uppercase tracking-wider text-slate-500">{k}</div>
+                        <div className="text-base font-bold text-slate-200 font-mono">{v}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {S === 'cut' && <div className="mt-3 text-xs text-slate-400">BFD detects the cut in about 1 s and IS-IS keeps packets flowing while the SR policy is recomputed.</div>}
+                {!forecast?.model?.available && <div className="text-xs text-amber-300 mt-2">Forecaster not available on this backend.</div>}
+              </div>
+            )}
+
+            {S === 'reroute' && (
+              <div className="demo-fade rounded-2xl border border-emerald-500/30 bg-slate-950/70 p-5 space-y-3">
+                <div className="text-xs font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-2"><ShieldCheck className="w-4 h-4" />Before and after</div>
+                <PathRow tone="old" title={`Before: through ${watch.target} (predicted to fail)`} path={watch.oldPath} labels={oldFwd?.pushed || oldFwd?.labels} />
+                <PathRow tone="new" title="After: new SR label stack, no state in the core" path={dep?.path} labels={fwd?.pushed || fwd?.labels} />
+              </div>
+            )}
+
+            {['predict', 'reroute', 'cut', 'recap'].includes(S) && (
+              <div className="demo-fade rounded-2xl border border-slate-800 bg-slate-950/70 p-5">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300"><TrendingUp className="w-4 h-4 text-rose-400" />Risk on {watched || '…'} over time</span>
+                  {liveRisk && <span className="text-xs font-mono text-rose-300">P(fail) {pct(liveRisk.p_fail)}</span>}
+                </div>
+                <RiskChart series={series} threshold={thr}
+                           marks={[
+                             m.tPredicted && { t: m.tPredicted, label: 'predicted', color: '#fbbf24' },
+                             m.tRerouted && { t: m.tRerouted, label: 'steered', color: '#34d399' },
+                             m.tKill && { t: m.tKill, label: 'link down', color: '#f43f5e' },
+                             m.tReactive && { t: m.tReactive, label: 'rerouted', color: '#34d399' },
+                           ].filter(Boolean)} />
+              </div>
+            )}
+
+            <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-5">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300 mb-3"><Radio className="w-4 h-4 text-cyan-400" />What the network did</div>
+              {!timeline.length && <div className="text-xs text-slate-500">Press {NARRATION.network.next} to begin.</div>}
+              <ol className="relative space-y-2 max-h-52 overflow-y-auto pr-1 border-l border-slate-800 ml-1.5 pl-4">
+                {timeline.map((e, i) => (
+                  <li key={`${e.t}-${i}`} className="demo-fade relative text-xs">
+                    <span className={`absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full ring-4 ring-slate-950 ${toneDot[e.tone]}`} />
+                    <span className="text-slate-500 font-mono mr-2">{since(e.t)}</span>
+                    <span className={`${toneCls[e.tone]} ${e.backend ? 'opacity-80' : 'font-semibold'}`}>{e.text}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* KPIs */}
-      {m.tFault && (
-        <div className="demo-fade grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Kpi icon={AlertTriangle} label="Fault to prediction" value={fmtS(m.tPredicted && m.tPredicted - m.tFault)}
-               hint={m.tPredicted ? 'while the link was still up' : 'watching the forecaster…'} tone="text-amber-300" />
-          <Kpi icon={ShieldCheck} label="Fault to proactive steer" value={fmtS(m.tRerouted && m.tRerouted - m.tFault)}
-               hint="new SR label stack, before the SLA broke" tone="text-emerald-300" />
-          <Kpi icon={Clock} label="Steered ahead of failure" value={lead != null ? fmtS(lead) : '-'}
-               hint={lead != null ? `${watch.target} died after the traffic had left` : 'take the old link down to measure'} tone="text-cyan-300" />
-          <Kpi icon={Scissors} label="Sudden cut to reroute" value={fmtS(m.tReactive && m.tCut && m.tReactive - m.tCut)}
-               hint="reactive fallback, no warning possible" tone="text-rose-300" />
-        </div>
-      )}
+        {S !== 'recap' && kpis}
+      </div>
     </div>
   );
 }
