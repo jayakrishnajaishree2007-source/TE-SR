@@ -276,10 +276,9 @@ class LinkForecaster:
                 "p_trouble": round(pf + pd, 4), "outlook": outlook, "features": {k: round(v, 4) for k, v in f.items()}}
 
     def predict_link(self, link_id: str) -> Optional[Dict[str, Any]]:
-        out = self.predict_points(self.history.points(link_id))
-        if out is not None:
-            out["link"] = link_id
-        return out
+        # served from the batched, briefly cached predict_all: the assurance loop asks for many links per
+        # cycle, and one model call per link made each cycle take tens of seconds
+        return self.predict_all().get(link_id)
 
     def predict_all(self) -> Dict[str, Dict[str, Any]]:
         """Every link in one model call. One predict_proba per link cost ~0.4 s each (the one-vs-rest model
