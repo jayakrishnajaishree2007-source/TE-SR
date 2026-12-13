@@ -9,7 +9,8 @@ Layers, fastest first:
 | Layer | Who acts | How fast | Needs the controller? |
 |---|---|---|---|
 | BFD + IS-IS fast SPF | every router | 0.3–0.5 s (measured) | no |
-| TI-LFA backup paths (SR-MPLS mode only) | every router | < 50 ms (needs an MPLS kernel) | no |
+| TI-LFA backup paths (SR-MPLS mode, MPLS kernel) | every router | 10–30 ms on a link cut (measured) | no |
+| Fail-open pinned routes (`ignore_routes_with_linkdown`) | every router | 10–20 ms on a link cut (measured) | no |
 | Loop guard / fail-open policy rules | every router | ~0.2 s (measured) | no |
 | Fallback order (walk down / climb back up) | controller | next assurance cycle (10–45 s) | yes |
 | Administrator | person | whenever they answer | only for *new* intents, with a timeout |
@@ -34,15 +35,21 @@ Tests live in `backend/tests/test_fallback.py` unless noted. Lab numbers come fr
 | 12 | **Deployment fails partway** (a router rejects a command or is unreachable) | The deployer rolls back every entry it just added. The previous policy was never touched (make-before-break), so it keeps carrying traffic and the intent keeps its record (`last_failed_attempt` notes the failure). | `test_partial_install_is_rolled_back_and_old_path_kept`, `test_rolled_back_deploy_keeps_the_previous_record` |
 | 13 | **A fallback step's install fails** | The controller excludes that path and tries the next step. It withdraws to IS-IS only if the current path is broken; a still-working path beats a withdraw caused by install trouble. | `test_failed_fallback_install_tries_the_next_step`, `test_failed_install_on_a_broken_path_ends_on_isis` |
 | 14 | **Paths flap back and forth** | Hysteresis (existing: 2 VIOLATED / 3 AT_RISK samples, 45 s cool-down, +20 score margin, 10-point best-effort margin) plus new flap dampening: after 3 automatic moves in 10 min, voluntary moves (stepping up, slightly better paths) are held for 5 min. Forced moves (current path broken) are never held. | `test_flap_dampening_holds_voluntary_moves_but_not_forced_ones`; `test_reevaluation_hysteresis` (test_workflow.py) |
+| 15 | **A link cut on the first hop of a pinned intent** (carrier lost, controller up or down) | *Found Dec 13:* the head end's policy-table route names one interface and has no backup, and the kernel keeps using a route whose link only lost carrier, so the intent's traffic was black-holed until the controller rerouted it (37 s seen on C6). TI-LFA did not help: it only protects IS-IS routes. Fix: every router sets `net.ipv4.conf.all.ignore_routes_with_linkdown=1`, so the dead route is skipped, the policy table has no match and the packet falls through to the main table, which TI-LFA has already repaired. The controller then re-steers as before. Measured on the ISP lab (A8 cut at the far end): ~6 s black hole for the whole cut → 10–20 ms. | `tools/failover-lab/isp-ti-lfa.sh pinned`; configs from `configs/isp/gen_isp.py` |
 
 ## Known limits
 
-* **Sub-50 ms protection needs SR-MPLS.** On the stock WSL kernel (no `CONFIG_MPLS_ROUTING`), backup paths can't be
-  pre-installed in the kernel, so failover is BFD detection + SPF (~0.3–0.5 s). `SR_MPLS=1` configs already enable
-  TI-LFA; they need an MPLS-capable kernel (the Dec 2 custom kernel attempt failed, see project notes).
+* **Sub-50 ms protection needs SR-MPLS.** On the stock WSL kernel (no `CONFIG_MPLS_ROUTING`) there are no TI-LFA
+  backups, so failover is BFD detection + SPF (~0.3–0.5 s). With `SR_MPLS=1` on the custom MPLS kernel, TI-LFA
+  (link protection) covers ~85 % of prefixes on a core router. Measured Dec 13 on the ISP lab, C6 cut under 10 ms
+  pings PE1 → P5: 10–30 ms lost with TI-LFA, 200–250 ms without (`tools/failover-lab/isp-ti-lfa.sh cut`).
+  Linux has no pre-installed backup next hops, so isisd/zebra switch to the computed backup when the adjacency
+  drops; a second 10–20 ms blip ~0.2 s later is IS-IS moving from the backup to the new best path.
 * **Silent failure on a pinned path while the controller is down** is not caught by the routers: policy routes
-  only disappear when the interface goes down. With the controller up, assurance catches it within two cycles
-  (~20 s) and the fallback order moves the flow. SR-MPLS + TI-LFA closes this gap.
+  only stop being used when the link loses carrier (#15). BFD takes the IS-IS adjacency down in ~0.9 s, but the
+  pinned route stays. With the controller up, assurance catches it within two cycles (~20 s) and the fallback
+  order moves the flow. Closing this needs the head end to steer into a TI-LFA-protected SR policy (FRR pathd
+  with BGP colour) instead of a pinned `encap mpls` route.
 * Tunables: `FALLBACK_FLAP_MAX_MOVES`, `FALLBACK_FLAP_WINDOW_S`, `FALLBACK_HOLD_DOWN_S`, `FALLBACK_STEP_UP_DWELL_S`,
   `FALLBACK_IGP_RECHECK_S`, `TELEMETRY_MIN_READABLE_SHARE`, `TELEMETRY_STALE_AFTER_S`, `BFD_INTERVAL_MS`, `BFD_MULT`,
   `FAST_CONVERGENCE=0` (generate the old IS-IS configs).

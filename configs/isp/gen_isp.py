@@ -322,6 +322,13 @@ def clab(mpls):
               f"        - configs/isp/{node}/frr.conf:/etc/frr/frr.conf",
               f"        - configs/isp/{node}/vtysh.conf:/etc/frr/vtysh.conf", "      exec:", f"        - {IPERF}"]
         intfs = [i for _, i, *_ in node_links(node)]
+        if FAST_CONVERGENCE:
+            # Fail-open for controller-pinned routes (docs/worst-case-scenarios.md): the backend steers intents with
+            # per-policy tables whose routes name one outgoing interface and have no backup. When that link loses
+            # carrier the kernel now skips the dead route, the policy table has no match, and the packet falls through
+            # to the main table, which IS-IS / TI-LFA has already repaired (~20-30 ms instead of a black hole until
+            # the controller reroutes).
+            Y.append('        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"')
         if mpls and isp_router:
             Y += [f'        - sh -c "sysctl -w net.mpls.conf.{i}.input=1 >/dev/null"' for i in intfs]
             Y.append('        - sh -c "sysctl -w net.mpls.conf.lo.input=1 >/dev/null"')
