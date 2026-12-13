@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import math
 import os
+import time
 import threading
 from collections import deque
 from typing import Any, Deque, Dict, Iterable, List, Optional, Sequence
@@ -214,6 +215,8 @@ class LinkHistory:
 class LinkForecaster:
     """Loads the trained model; predicts P(OK / DEGRADE / FAIL within the horizon) per link."""
 
+    CACHE_S = 1.5
+
     def __init__(self, history: Optional[LinkHistory] = None, model_path: Optional[str] = None, model: Any = None):
         self.history = history or LinkHistory()
         self.model_path = model_path or os.environ.get("LINK_FORECAST_MODEL", DEFAULT_MODEL_PATH)
@@ -279,12 +282,32 @@ class LinkForecaster:
         return out
 
     def predict_all(self) -> Dict[str, Dict[str, Any]]:
-        out = {}
+        """Every link in one model call. One predict_proba per link cost ~0.4 s each (the one-vs-rest model
+        starts a joblib round per call), so the dashboard waited ~20 s for 50 links; batched it is ~0.1 s.
+        The result is cached for a moment, since several pages and the demo poll it every few seconds."""
+        if not self.available:
+            return {}
+        now = time.monotonic()
+        cached = getattr(self, "_all_cache", None)
+        if cached and now - cached[0] < self.CACHE_S:
+            return {k: dict(v) for k, v in cached[1].items()}
+        ids, feats = [], []
         for lid in self.history.links():
-            r = self.predict_link(lid)
-            if r:
+            pts = self.history.points(lid)
+            if pts:
+                ids.append(lid)
+                feats.append(link_features(pts))
+        out: Dict[str, Dict[str, Any]] = {}
+        if ids:
+            names = self.bundle.get("features", FEATURES)
+            classes = list(self.bundle.get("classes", CLASSES))
+            probs = self.bundle["model"].predict_proba([[f[k] for k in names] for f in feats])
+            for lid, f, row in zip(ids, feats, probs):
+                r = self._verdict({c: float(row[i]) for i, c in enumerate(classes)}, f)
+                r["link"] = lid
                 out[lid] = r
-        return out
+        self._all_cache = (now, out)
+        return {k: dict(v) for k, v in out.items()}
 
     def path_forecast(self, link_ids: Iterable[Optional[str]]) -> Optional[Dict[str, Any]]:
         """Combine the hops of a path: P(path in trouble) = 1 - prod(1 - p_trouble(hop))."""

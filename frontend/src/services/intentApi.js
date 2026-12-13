@@ -73,5 +73,7 @@ export const intentApi = {
   faults: () => request('/api/lab/faults'),
   startFault: (body) => request('/api/lab/faults', { method: 'POST', body }),
   clearFault: (link) => request(link ? `/api/lab/faults/${link}` : '/api/lab/faults', { method: 'DELETE' }),
+  startOutageProbe: (src, dst, seconds = 20) => request(`/api/lab/outage-probe${qs({ src, dst, seconds })}`, { method: 'POST' }),
+  outageProbe: () => request('/api/lab/outage-probe'),
   exportUrl: (policyId, version) => `${API_BASE}/api/policies/${policyId}/export${qs({ version })}`,
 };

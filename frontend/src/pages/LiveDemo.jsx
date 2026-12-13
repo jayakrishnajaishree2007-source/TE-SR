@@ -76,7 +76,7 @@ const NARRATION = {
     title: 'And when there is no warning?',
     say: [
       'The old link is repaired. Now a link on the new path is cut instantly, like a fibre cut. There is no warning, so no model can predict it.',
-      'TI-LFA switches packets to a precomputed backup in tens of milliseconds (10 to 30 ms in our lab tests), with no prediction needed.',
+      'TI-LFA switches packets to a precomputed backup path; the side panel shows how long packets actually stopped, measured live.',
       'BFD and IS-IS converge, and the assurance loop then moves the intent to the next fallback path.',
       'Compare this reactive reroute with the proactive one: the proactive one happened before anything broke.',
       'The assurance loop samples every 10 s and confirms a violation twice before acting, so expect the policy move about 20-30 s after the cut.',
@@ -87,7 +87,7 @@ const NARRATION = {
     title: 'Predict, then steer',
     say: [
       'The faults have been cleared and the lab is healthy again.',
-      'Links that degrade first: traffic moves before they fail. Sudden cuts: TI-LFA reroutes in tens of milliseconds, with no prediction.',
+      'Links that degrade first: traffic moves before they fail. Sudden cuts: TI-LFA keeps packets flowing, with no prediction.',
     ],
     next: null,
   },
@@ -99,12 +99,12 @@ const POINTS = {
   steer: ['The intent is typed in plain English', 'An SR path is chosen that meets the 30 ms latency target', 'The head end pushes MPLS labels, so packets follow this exact path'],
   predict: ['3% packet loss on a link of the path, like a dirty optic', 'The link is still up and the SLA is still met', 'Once the degrading link’s risk crosses the alarm, the intent is moved'],
   reroute: ['Only the head end got a new label stack', 'No signalling and no state in the core', 'Now let the old link fail: the traffic has already left'],
-  cut: ['A fibre cut gives no warning: nothing can predict it', 'TI-LFA reroutes in tens of milliseconds', 'Then the assurance loop moves the intent to the next path'],
-  recap: ['Degrading links: traffic moves before they fail', 'Sudden cuts: TI-LFA reroutes in tens of ms, no prediction needed', 'All faults cleared, the lab is healthy again'],
+  cut: ['A fibre cut gives no warning: nothing can predict it', 'TI-LFA keeps packets flowing within milliseconds', 'Later the controller moves the policy to the best path'],
+  recap: ['Degrading links: traffic moves before they fail', 'Sudden cuts: TI-LFA keeps packets flowing, no prediction needed', 'All faults cleared, the lab is healthy again'],
 };
 
 const now = () => Date.now();
-const fmtS = (ms) => (ms == null ? '-' : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`);
+const fmtS = (ms) => (ms == null ? '-' : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`);
 const pct = (x) => (x == null ? '-' : `${Math.round(x * 100)}%`);
 const sameList = (a, b) => (a || []).join('>') === (b || []).join('>');
 
@@ -344,6 +344,7 @@ export default function LiveDemo() {
   const [m, setM] = useState({});                       // milestones: { tStart, tFault, tPredicted, tRerouted, tKill, tCut, tReactive }
   const [watch, setWatch] = useState({ target: null, cut: null, oldPath: null, cutPath: null });
   const fcBusy = useRef(false);
+  const [outage, setOutage] = useState(null);           // data-plane failover measured by host-to-host pings during the cut
 
   const dep = useMemo(() => deps.find(d => d.intent_id === intentId) || null, [deps, intentId]);
   const S = STAGES[stage].id;
@@ -376,6 +377,27 @@ export default function LiveDemo() {
     const t = setInterval(load, 4000);
     return () => clearInterval(t);
   }, [intentId]);
+
+  useEffect(() => {
+    if (!outage?.running) return undefined;
+    const t = setInterval(() => intentApi.outageProbe().then(r => { if (!r.running && r.result) setOutage({ running: false, result: r.result }); }).catch(() => {}), 2000);
+    return () => clearInterval(t);
+  }, [outage?.running]);
+
+  // leaving the page (tab switch, reload, closing the browser) ends the demo: clear faults, withdraw the demo intent
+  const depIdRef = useRef(null);
+  depIdRef.current = dep?.intent_id || null;
+  useEffect(() => {
+    const cleanup = () => {
+      const id = depIdRef.current;
+      try {
+        fetch('/api/lab/faults', { method: 'DELETE', keepalive: true });
+        if (id) fetch(`/api/intents/${id}/withdraw`, { method: 'POST', keepalive: true });
+      } catch { /* best effort */ }
+    };
+    window.addEventListener('pagehide', cleanup);
+    return () => { window.removeEventListener('pagehide', cleanup); cleanup(); };
+  }, []);
 
   // record the risk of the watched link while a fault is on
   const watched = S === 'cut' ? (watch.cut || watch.target) : watch.target;
@@ -447,6 +469,18 @@ export default function LiveDemo() {
       setIntentId(existing.intent_id); try { localStorage.setItem(LS_KEY, existing.intent_id); } catch { /* private mode */ }
       say('Demo intent already deployed, reusing it'); return;
     }
+    // the demo withdraws its intent when it ends: bring the same one back rather than piling up new ones
+    const stored = mine.find(i => i.id === intentId && i.name === DEMO_NAME) || mine.find(i => i.name === DEMO_NAME);
+    if (stored) {
+      try {
+        setIntentId(stored.id); try { localStorage.setItem(LS_KEY, stored.id); } catch { /* private mode */ }
+        say(`Intent: "${DEMO_TEXT}"`);
+        await intentApi.computePath(stored.id);
+        await intentApi.deploy(stored.id);
+        say('Deployed as SR-MPLS policy on the head ends', 'good');
+        return;
+      } catch { /* fall through and create a fresh one */ }
+    }
     say(`Intent: "${DEMO_TEXT}"`);
     const sub = await intentApi.submit(DEMO_TEXT, DEMO_NAME);
     const id = sub?.intents?.[0]?.id;
@@ -487,6 +521,10 @@ export default function LiveDemo() {
     const link = pickLink(dep, [watch.target]);
     if (!link) throw new Error('No other link on the current path to cut.');
     setWatch(w => ({ ...w, cut: link, cutPath: dep.path }));
+    setOutage({ running: true });
+    const probing = await intentApi.startOutageProbe(dep.path[0], dep.path[dep.path.length - 1], 15).then(() => true).catch(() => false);
+    if (probing) await new Promise(r => setTimeout(r, 1500));       // a clean baseline before the cut
+    else setOutage(null);
     await intentApi.startFault({ link, kind: 'down', seconds: 120 });
     mark('tCut');
     say(`${link} cut with no warning`, 'bad');
@@ -500,7 +538,8 @@ export default function LiveDemo() {
 
   const reset = () => run('Resetting…', async () => {
     await intentApi.clearFault().catch(() => {});
-    setStage(0); setReached(0); setM({}); setSeriesBy({}); setLog([]); setWatch({ target: null, cut: null, oldPath: null, cutPath: null });
+    if (dep) await intentApi.withdraw(dep.intent_id).catch(() => {});   // nothing of the demo stays on the network
+    setStage(0); setReached(0); setOutage(null); setM({}); setSeriesBy({}); setLog([]); setWatch({ target: null, cut: null, oldPath: null, cutPath: null });
   });
 
   const go = async (i) => {
@@ -563,7 +602,8 @@ export default function LiveDemo() {
     { label: 'Fault → predicted', ms: m.tPredicted && m.tFault ? m.tPredicted - m.tFault : null, tone: C.warn },
     { label: 'Fault → steered away', ms: m.tRerouted && m.tFault ? m.tRerouted - m.tFault : null, tone: C.good },
     { label: 'Steered ahead of failure', ms: lead, tone: C.accent },
-    { label: 'Sudden cut → rerouted', ms: m.tReactive && m.tCut ? m.tReactive - m.tCut : null, tone: C.ink },
+    { label: 'Sudden cut → packets flowing', ms: outage?.result?.longest_gap_ms ?? null, tone: C.good },
+    { label: 'Controller re-optimised policy', ms: m.tReactive && m.tCut ? m.tReactive - m.tCut : null, tone: C.ink },
   ];
 
   // live state of each link for the clean map: injected faults, and forecast risk on the links that matter
@@ -739,7 +779,23 @@ export default function LiveDemo() {
             </Card>
           )}
 
-          {['predict', 'cut'].includes(S) && (
+          {S === 'cut' && (
+            <Card className="demo-fade">
+              <Eyebrow>Packets stopped for</Eyebrow>
+              <div className="text-[56px] leading-none mt-2 tabular-nums" style={{ fontFamily: SERIF, color: outage?.result?.ok ? C.good : C.muted }}>
+                {outage?.result?.ok ? <>{outage.result.longest_gap_ms}<span className="text-3xl"> ms</span></> : outage?.running ? <span className="text-3xl">measuring…</span> : <span className="text-3xl">–</span>}
+              </div>
+              <div className="text-sm mt-3" style={{ color: C.body }}>TI-LFA switched to a precomputed backup path. No prediction involved.</div>
+              <div className="text-xs mt-1" style={{ color: C.faint }}>Measured live: a ping every 10 ms between the two subscriber sites.</div>
+              <div className="text-sm mt-4 pt-4" style={{ borderTop: `1px solid ${C.line}`, color: C.muted }}>
+                Controller moved the SR policy{' '}
+                <span className="font-semibold tabular-nums" style={{ color: C.ink }}>{m.tReactive && m.tCut ? `${fmtS(m.tReactive - m.tCut)} later` : 'next'}</span>
+                <div className="text-xs mt-1" style={{ color: C.faint }}>That is re-optimisation onto the best path, not an outage: traffic was already flowing.</div>
+              </div>
+            </Card>
+          )}
+
+          {S === 'predict' && (
             <Card className="demo-fade">
               <RiskMeter p={liveRisk?.p_fail} threshold={thr} link={watched} outlook={liveRisk?.outlook} />
               {liveRisk?.now && (

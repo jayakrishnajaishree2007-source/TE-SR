@@ -63,6 +63,8 @@ export default function NetworkTopology() {
   const activeSrc = showIntent ? intentDep.path[0] : (telemetry.source || defaultFlow?.[0] || topo.endpoints[0]);
   const activeDst = showIntent ? intentDep.path[intentDep.path.length - 1] : (telemetry.destination || defaultFlow?.[1] || topo.endpoints[1]);
 
+  // only animate something real: a deployed intent or a running traffic job, never a placeholder path
+  const hasFlow = showIntent || !!isLive;
   const activePathNodes = useMemo(() => {
     if (showIntent) return intentDep.path;
     if (telemetry.primaryPath && Array.isArray(telemetry.primaryPath) && telemetry.primaryPath.length >= 2) {
@@ -303,8 +305,8 @@ export default function NetworkTopology() {
       {topo.isIsp ? (
       <IspBackboneMap
         apiBase="/api"
-        activePath={activePathNodes}
-        altPath={alternatePathNodes}
+        activePath={hasFlow ? activePathNodes : []}
+        altPath={hasFlow ? alternatePathNodes : []}
         showAlt={!!(isCongestedIn15M || telemetry.earlyWarningActive)}
         source={activeSrc}
         destination={activeDst}
