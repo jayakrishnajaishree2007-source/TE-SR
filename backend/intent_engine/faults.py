@@ -153,6 +153,65 @@ class LabFaults:
                     self.run(["docker", "rm", "-f", n], 15)
 
 
+
+def outage_from_ping(text: str, interval_ms: float) -> Dict[str, Any]:
+    """Longest run of lost echo replies in a ping log, as milliseconds of data-plane outage."""
+    seqs = sorted({int(m) for m in re.findall(r"seq=(\d+)", text or "")})
+    sent = int(m.group(1)) if (m := re.search(r"(\d+) packets transmitted", text or "")) else (seqs[-1] + 1 if seqs else 0)
+    if not seqs:
+        return {"sent": sent, "received": 0, "lost": sent, "longest_gap_ms": None, "ok": False}
+    got, longest, run = set(seqs), 0, 0
+    for i in range(seqs[0], max(seqs[-1] + 1, sent)):
+        run = 0 if i in got else run + 1
+        longest = max(longest, run)
+    return {"sent": sent, "received": len(seqs), "lost": max(0, sent - len(seqs)),
+            "longest_gap_ms": round(longest * interval_ms), "ok": True}
+
+
+class OutageProbe:
+    """Pings host to host every 10 ms in the background, so a demo can show how long packets really stopped
+    when a link was cut (the data-plane failover), apart from when the controller later moved the policy."""
+
+    INTERVAL_MS = 10
+
+    def __init__(self, faults: "LabFaults"):
+        self.faults = faults
+        self.last: Optional[Dict[str, Any]] = None
+        self.lock = threading.Lock()
+
+    def start(self, src_router: str, dst_router: str, seconds: float = 20.0) -> Dict[str, Any]:
+        lab = self.faults.lab
+        src = lab.endpoint(src_router)
+        dst = lab.endpoint(dst_router)
+        src_node = src.get("lan_host") or src.get("probe_node")
+        dst_host = dst.get("lan_host")
+        dst_ip = lab.hosts[dst_host]["ip"] if dst_host else dst.get("probe_ip")
+        if not src_node or not dst_ip:
+            raise ValueError("no probe endpoints for that path")
+        count = int(max(1.0, min(seconds, 120.0)) * 1000 / self.INTERVAL_MS)
+        rec = {"source": src_node, "destination": dst_ip, "started": time.time(), "seconds": seconds,
+               "running": True, "result": None}
+        with self.lock:
+            self.last = rec
+
+        def work():
+            t0 = time.time()
+            _ok, out, err = self.faults.ex(src_node, f"ping -i {self.INTERVAL_MS / 1000:.2f} -c {count} {dst_ip}",
+                                           timeout=int(seconds) + 30)
+            # busybox ping runs a little slower than asked: use the real spacing between echoes
+            spacing = max(self.INTERVAL_MS, (time.time() - t0) * 1000 / max(1, count))
+            res = outage_from_ping((out or "") + (err or ""), spacing)
+            with self.lock:
+                rec["result"], rec["running"] = res, False
+
+        threading.Thread(target=work, daemon=True).start()
+        return dict(rec)
+
+    def status(self) -> Dict[str, Any]:
+        with self.lock:
+            return dict(self.last) if self.last else {"running": False, "result": None}
+
+
 class FaultController:
     """Timed what-if faults for the dashboard demo: one active fault per link, undone when it expires."""
 
@@ -263,5 +322,18 @@ def create_fault_router(ctrl: FaultController):
     @router.delete("/api/lab/faults/{link_id}")
     def clear_one(link_id: str):
         return ctrl.clear(link_id)
+
+    probe = OutageProbe(ctrl.faults)
+
+    @router.post("/api/lab/outage-probe")
+    def start_probe(src: str, dst: str, seconds: float = 20.0):
+        try:
+            return probe.start(src, dst, seconds)
+        except (ValueError, KeyError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @router.get("/api/lab/outage-probe")
+    def probe_status():
+        return probe.status()
 
     return router

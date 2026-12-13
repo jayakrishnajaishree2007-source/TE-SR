@@ -439,11 +439,13 @@ class IntentService:
         elif sel["path"] == old_path:
             outcome = "KEPT"
             detail = f"Current path {' → '.join(old_path)} is still the best compliant path."
-        elif cur_ok and trigger != "violated" and (cur.get("live_score", 0) - (sel.get("live_score") or 0)) < self.REROUTE_MARGIN:
+        elif cur_ok and trigger not in ("violated", "predicted") and (cur.get("live_score", 0) - (sel.get("live_score") or 0)) < self.REROUTE_MARGIN:
             outcome = "KEPT"
             detail = (f"Current path is still compliant; {' → '.join(sel['path'])} is better by less than "
                       f"{self.REROUTE_MARGIN:g} score points (hysteresis).")
-        elif cur_ok and self._held_down(rec):
+        elif cur_ok and self._held_down(rec) and trigger != "predicted":
+            # A path the forecaster expects to fail is about to break, so moving off it is not a voluntary
+            # move: flap dampening must not hold it there (that would turn a proactive reroute into a reactive one).
             outcome = "KEPT"
             detail = "Current path is still compliant and flap dampening is active, so it is kept."
         else:

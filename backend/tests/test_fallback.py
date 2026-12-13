@@ -38,6 +38,7 @@ class Engine:
         self.topo = topo
         self.latency = [4.0, 6.0, 7.0]
         self.down = {}
+        self.penalty = {}   # candidate index -> forecast/ML risk penalty
         self.trusted = True
 
     def candidates(self, src, dst, max_paths=5):
@@ -54,7 +55,7 @@ class Engine:
         extra = {} if self.trusted else {"telemetry_trusted": False,
                                          "telemetry_issues": ["only 3/22 routers readable (controller lost contact?)"]}
         return [dict({"down_links": self.down.get(i, []), "bottleneck_utilization_pct": 10.0, "est_latency_ms": 1.0,
-                      "risk_penalty": 0.0, "bottleneck_link": "L1"}, **extra) for i, _ in enumerate(paths)]
+                      "risk_penalty": self.penalty.get(i, 0.0), "bottleneck_link": "L1"}, **extra) for i, _ in enumerate(paths)]
 
     def adapter(self):
         return PathEngineAdapter(candidate_paths=self.candidates, evaluate=self.evaluate,
@@ -488,3 +489,18 @@ def test_fallback_api_roundtrip(topology, engine):
     assert r.status_code == 200 and r.json()["status"] == "DEGRADED"
     r = c.post(f"/api/intents/{iid}/fallback/override", json={"step": 2})
     assert r.status_code == 200 and r.json()["override"] == 2
+
+
+def test_predicted_failure_is_not_held_by_flap_dampening(topology, engine):
+    """A path the forecaster expects to fail must be left at once, even during flap hold-down (live demo bug:
+    the proactive reroute was held back by dampening and only happened once the link really failed)."""
+    dep = Deployer()
+    svc = make(topology, engine, deployer=dep)
+    iid = live_intent(svc, engine)
+    old = dep.get(iid)["path"]
+    svc._set_state(iid, hold_down_until=svc.clock.t + svc.HOLD_DOWN_S)     # rehearsals engaged dampening
+    engine.latency = [4.9, 3.0, 4.8]                                        # current still compliant, another better
+    engine.penalty = {0: 40.0}                                              # ... and the forecaster flags the current one
+    assert svc.reevaluate(iid, trigger="at_risk")["outcome"] == "KEPT"     # voluntary: held
+    ev = svc.reevaluate(iid, trigger="predicted")
+    assert ev["outcome"] == "REROUTED" and dep.get(iid)["path"] != old, ev["detail"]
