@@ -43,7 +43,7 @@ const NARRATION = {
     say: [
       '22 FRR routers in three PoPs (North, Central, South), running IS-IS with Segment Routing over MPLS.',
       'Every link is shaped to a real capacity, and its loss, delay and load are measured live from the routers.',
-      'A link health model trained on this lab’s own telemetry predicts, for every link, whether it will fail or degrade in the next 30 seconds.',
+      'A link health model trained on this lab’s own telemetry watches every link for warning signs (rising loss, delay, flaps) and estimates whether a degrading link will fail within the next 30 seconds.',
     ],
     next: 'Deploy an intent',
   },
@@ -75,8 +75,9 @@ const NARRATION = {
   cut: {
     title: 'And when there is no warning?',
     say: [
-      'The old link is repaired. Now a link on the new path is cut instantly, like a fibre cut. No model can predict that.',
-      'BFD detects the loss in under a second, IS-IS converges, and the assurance loop moves the intent to the next fallback path.',
+      'The old link is repaired. Now a link on the new path is cut instantly, like a fibre cut. There is no warning, so no model can predict it.',
+      'TI-LFA switches packets to a precomputed backup in tens of milliseconds (10 to 30 ms in our lab tests), with no prediction needed.',
+      'BFD and IS-IS converge, and the assurance loop then moves the intent to the next fallback path.',
       'Compare this reactive reroute with the proactive one: the proactive one happened before anything broke.',
       'The assurance loop samples every 10 s and confirms a violation twice before acting, so expect the policy move about 20-30 s after the cut.',
     ],
@@ -86,7 +87,7 @@ const NARRATION = {
     title: 'Predict, then steer',
     say: [
       'The faults have been cleared and the lab is healthy again.',
-      'Proactive steering moved the traffic before the failure. Reactive steering is the safety net for what cannot be predicted.',
+      'Links that degrade first: traffic moves before they fail. Sudden cuts: TI-LFA reroutes in tens of milliseconds, with no prediction.',
     ],
     next: null,
   },
@@ -94,12 +95,12 @@ const NARRATION = {
 
 // Short talking points shown beside the map: one line each, the presenter fills in the rest.
 const POINTS = {
-  network: ['22 FRR routers in three PoPs: North, Central and South', 'IS-IS with Segment Routing over MPLS', 'An ML model predicts each link’s failure 30 s ahead'],
+  network: ['22 FRR routers in three PoPs: North, Central and South', 'IS-IS with Segment Routing over MPLS', 'An ML model watches each link for signs of degrading'],
   steer: ['The intent is typed in plain English', 'An SR path is chosen that meets the 30 ms latency target', 'The head end pushes MPLS labels, so packets follow this exact path'],
-  predict: ['3% packet loss on a link of the path, like a dirty optic', 'The link is still up and the SLA is still met', 'When the risk crosses the threshold, the intent is rerouted'],
+  predict: ['3% packet loss on a link of the path, like a dirty optic', 'The link is still up and the SLA is still met', 'Once the degrading link’s risk crosses the alarm, the intent is moved'],
   reroute: ['Only the head end got a new label stack', 'No signalling and no state in the core', 'Now let the old link fail: the traffic has already left'],
-  cut: ['A link on the new path is cut with no warning', 'BFD detects it in about 1 s and IS-IS converges', 'The assurance loop moves the intent to the next path'],
-  recap: ['Proactive: traffic moved before the failure', 'Reactive: the safety net for what cannot be predicted', 'All faults cleared, the lab is healthy again'],
+  cut: ['A fibre cut gives no warning: nothing can predict it', 'TI-LFA reroutes in tens of milliseconds', 'Then the assurance loop moves the intent to the next path'],
+  recap: ['Degrading links: traffic moves before they fail', 'Sudden cuts: TI-LFA reroutes in tens of ms, no prediction needed', 'All faults cleared, the lab is healthy again'],
 };
 
 const now = () => Date.now();
@@ -202,7 +203,7 @@ function RiskMeter({ p, threshold, link, outlook }) {
   const tone = hot ? C.bad : v >= 40 ? C.warn : C.good;
   return (
     <div>
-      <Eyebrow>{isDown ? `Link ${link} is down` : `Chance link ${link || '-'} fails in the next 30 s`}</Eyebrow>
+      <Eyebrow>{isDown ? `Link ${link} is down` : `Chance degrading link ${link || '-'} fails within 30 s`}</Eyebrow>
       <div className="flex items-baseline gap-3 mt-2">
         <div className="text-[56px] leading-none" style={{ fontFamily: SERIF, color: tone }}>{isDown ? 'Down' : <>{Math.round(v)}<span className="text-3xl">%</span></>}</div>
         {outlook && (
@@ -298,7 +299,7 @@ function BigKpi({ label, ms, hint, tone }) {
 const HEADLINE = {
   network: 'A live ISP backbone of 22 routers',
   steer: 'SR labels pin the voice traffic to its path',
-  predict: 'The model sees the failure coming',
+  predict: 'The link degrades, and the model notices',
   reroute: 'Traffic moved before the link failed',
   cut: 'A sudden cut, and the fallback steps in',
   recap: 'Predict, then steer',
