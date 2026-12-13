@@ -69,7 +69,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
       title: 'CONGESTION PREDICTION',
       items: [
         { id: 'prediction', label: 'Congestion Prediction', icon: Cpu, shortcut: '5' },
-        { id: 'forecast', label: 'Failure Forecast', icon: TrendingDown, badge: '30 s ahead', badgeType: 'success' },
+        { id: 'forecast', label: 'Failure Forecast', icon: TrendingDown, badge: 'degrading links', badgeType: 'success' },
         { id: 'comparison', label: 'Model Comparison', icon: GitCompare },
         { id: 'hybrid', label: 'Hybrid XGBoost + MLP', icon: GitMerge },
         { id: 'training', label: 'XGBoost', icon: BarChart3 },
