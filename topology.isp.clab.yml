@@ -30,6 +30,7 @@ topology:
         - configs/isp/P1/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 1000mbit burst 500000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 1000mbit burst 500000 latency 50ms"
         - sh -c "tc qdisc replace dev eth3 root tbf rate 1000mbit burst 500000 latency 50ms"
@@ -59,6 +60,7 @@ topology:
         - configs/isp/P2/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 1000mbit burst 500000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 1000mbit burst 500000 latency 50ms"
         - sh -c "tc qdisc replace dev eth3 root tbf rate 1000mbit burst 500000 latency 50ms"
@@ -88,6 +90,7 @@ topology:
         - configs/isp/P3/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 1000mbit burst 500000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 1000mbit burst 500000 latency 50ms"
         - sh -c "tc qdisc replace dev eth3 root tbf rate 400mbit burst 200000 latency 50ms"
@@ -117,6 +120,7 @@ topology:
         - configs/isp/P4/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 1000mbit burst 500000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 1000mbit burst 500000 latency 50ms"
         - sh -c "tc qdisc replace dev eth3 root tbf rate 400mbit burst 200000 latency 50ms"
@@ -146,6 +150,7 @@ topology:
         - configs/isp/P5/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 1000mbit burst 500000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 1000mbit burst 500000 latency 50ms"
         - sh -c "tc qdisc replace dev eth3 root tbf rate 400mbit burst 200000 latency 50ms"
@@ -175,6 +180,7 @@ topology:
         - configs/isp/P6/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 1000mbit burst 500000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 1000mbit burst 500000 latency 50ms"
         - sh -c "tc qdisc replace dev eth3 root tbf rate 400mbit burst 200000 latency 50ms"
@@ -204,6 +210,7 @@ topology:
         - configs/isp/PE1/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 400mbit burst 200000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 400mbit burst 200000 latency 50ms"
         - sh -c "tc qdisc replace dev eth3 root tbf rate 10mbit burst 15000 latency 50ms"
@@ -228,6 +235,7 @@ topology:
         - configs/isp/PE2/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 400mbit burst 200000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 400mbit burst 200000 latency 50ms"
 
@@ -251,6 +259,7 @@ topology:
         - configs/isp/PE3/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 400mbit burst 200000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 400mbit burst 200000 latency 50ms"
         - sh -c "tc qdisc replace dev eth3 root tbf rate 10mbit burst 15000 latency 50ms"
@@ -275,6 +284,7 @@ topology:
         - configs/isp/PE4/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 400mbit burst 200000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 400mbit burst 200000 latency 50ms"
 
@@ -298,6 +308,7 @@ topology:
         - configs/isp/AGG1/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 100mbit burst 50000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 100mbit burst 50000 latency 50ms"
 
@@ -321,6 +332,7 @@ topology:
         - configs/isp/AGG2/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 100mbit burst 50000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 100mbit burst 50000 latency 50ms"
 
@@ -344,6 +356,7 @@ topology:
         - configs/isp/AGG3/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 100mbit burst 50000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 100mbit burst 50000 latency 50ms"
 
@@ -367,6 +380,7 @@ topology:
         - configs/isp/AGG4/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 100mbit burst 50000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 100mbit burst 50000 latency 50ms"
 
@@ -390,6 +404,7 @@ topology:
         - configs/isp/AGG5/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 100mbit burst 50000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 100mbit burst 50000 latency 50ms"
 
@@ -413,6 +428,7 @@ topology:
         - configs/isp/AGG6/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 100mbit burst 50000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 100mbit burst 50000 latency 50ms"
 
@@ -436,6 +452,7 @@ topology:
         - configs/isp/AGG7/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 100mbit burst 50000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 100mbit burst 50000 latency 50ms"
 
@@ -459,6 +476,7 @@ topology:
         - configs/isp/AGG8/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 100mbit burst 50000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 100mbit burst 50000 latency 50ms"
 
@@ -482,6 +500,7 @@ topology:
         - configs/isp/BR1/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 1000mbit burst 500000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 1000mbit burst 500000 latency 50ms"
         - sh -c "tc qdisc replace dev eth3 root tbf rate 100mbit burst 50000 latency 50ms"
@@ -507,6 +526,7 @@ topology:
         - configs/isp/BR2/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 1000mbit burst 500000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 1000mbit burst 500000 latency 50ms"
         - sh -c "tc qdisc replace dev eth3 root tbf rate 100mbit burst 50000 latency 50ms"
@@ -532,6 +552,7 @@ topology:
         - configs/isp/RR1/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 10mbit burst 15000 latency 50ms"
 
     RR2:
@@ -554,6 +575,7 @@ topology:
         - configs/isp/RR2/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 10mbit burst 15000 latency 50ms"
 
     TRANSIT-A:
@@ -576,6 +598,7 @@ topology:
         - configs/isp/TRANSIT-A/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 100mbit burst 50000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 1000mbit burst 500000 latency 50ms"
 
@@ -599,6 +622,7 @@ topology:
         - configs/isp/TRANSIT-B/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 100mbit burst 50000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 1000mbit burst 500000 latency 50ms"
         - sh -c "tc qdisc replace dev eth3 root tbf rate 100mbit burst 50000 latency 50ms"
@@ -623,6 +647,7 @@ topology:
         - configs/isp/CUST-A/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 10mbit burst 15000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 10mbit burst 15000 latency 50ms"
 
@@ -646,6 +671,7 @@ topology:
         - configs/isp/PEER-A/vtysh.conf:/etc/frr/vtysh.conf
       exec:
         - sh -c "for n in 1 2 3 4 5 6; do apk add --no-cache iperf3 >/dev/null 2>&1 && exit 0; sleep 5; done; echo iperf3-install-failed"
+        - sh -c "sysctl -w net.ipv4.conf.all.ignore_routes_with_linkdown=1 >/dev/null"
         - sh -c "tc qdisc replace dev eth1 root tbf rate 100mbit burst 50000 latency 50ms"
         - sh -c "tc qdisc replace dev eth2 root tbf rate 100mbit burst 50000 latency 50ms"
 
