@@ -112,6 +112,8 @@ export default function IspBackboneMap({
   activePath = [], altPath = [], showAlt = false, source = '', destination = '',
   isLive = false, throughputMbps = 0, prediction = 'LOW', dataplaneMode = null,
   apiBase = '/api', onNodeClick, onLinkClick, className = '', focusPath = false, showMetrics = true, showZones = true,
+  fullscreenOverlay = null, // optional: shown above the map while it is full screen (Live Demo puts its step progress here)
+  riskLinks = {}, // optional: { linkId: 'label' } drawn as a dashed amber warning (Live Demo uses it for forecast risk and injected loss)
 }) {
   const topo = useLabTopology(apiBase);
   const wrapRef = useRef(null);
@@ -282,6 +284,7 @@ export default function IspBackboneMap({
         .ispmap .isp-pulse { animation: isp-pulse 2.4s ease-in-out infinite; }
         @media (prefers-reduced-motion: reduce) { .ispmap .isp-node, .ispmap .isp-flow, .ispmap .isp-pulse { animation: none; } }
       `}</style>
+      {full && fullscreenOverlay}
 
       {/* Title bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-slate-800/70 bg-slate-950/40">
@@ -393,6 +396,16 @@ export default function IspBackboneMap({
                         strokeDasharray="2 18" opacity={hasPath && !onP && focusPath ? 0.15 : 0.75} className="isp-flow"
                         style={{ animationDuration: `${Math.max(0.5, 3.2 - u / 35)}s` }} />
                 )}
+                {!down && riskLinks[l.id] && (
+                  <g pointerEvents="none">
+                    <path d={g.d} fill="none" stroke={C.warning} strokeWidth={w + 8} opacity="0.25" filter="url(#isp-blur)" />
+                    <path d={g.d} fill="none" stroke={C.warning} strokeWidth={w + 1.5} strokeDasharray="9 5" strokeLinecap="round" className="isp-flow" />
+                    <g transform={`translate(${g.lx},${g.ly - 20})`}>
+                      <rect x={-(riskLinks[l.id].length * 3.3 + 12)} y="-10" width={riskLinks[l.id].length * 6.6 + 24} height="20" rx="10" fill="#1a1405" stroke={C.warning} strokeWidth="1.2" />
+                      <text y="4" textAnchor="middle" fontSize="11" fontWeight="700" fill={C.warning}>{riskLinks[l.id]}</text>
+                    </g>
+                  </g>
+                )}
                 {down && (
                   <g transform={`translate(${g.lx},${g.ly})`}>
                     <circle r="10" fill="#1f0a12" stroke={C.danger} strokeWidth="1.5" />
@@ -414,12 +427,20 @@ export default function IspBackboneMap({
             <g pointerEvents="none">
               <path d={flowD} fill="none" stroke="#ecfeff" strokeWidth="2.4" strokeDasharray="3 14" strokeLinecap="round" opacity="0.9"
                     className="isp-flow" style={{ animationDuration: `${flowDur / 3}s` }} />
-              {[0, 1, 2].map(i => flowSegments.map((d, j) => (
-                <circle key={`${i}-${j}`} r="5" fill="#f0fdff" filter="url(#isp-glow)">
-                  <animateMotion dur={`${flowDur / Math.max(1, flowSegments.length) * 1.6}s`} repeatCount="indefinite" path={d}
-                                 begin={`${(i * flowDur) / 3 / Math.max(1, flowSegments.length)}s`} />
-                </circle>
-              )))}
+              {/* Packets travel the whole route end to end. The group is keyed by the route, so when the SR path is
+                  steered the old packets are removed and new ones start on the new path at once (SMIL keeps an
+                  animation on its old path if only the attribute changes). */}
+              <g key={flowD}>
+                {Array.from({ length: 5 }, (_, i) => {
+                  const dur = flowDur * Math.max(1, flowSegments.length) / 2.2;
+                  return (
+                    <circle key={i} r="5" fill="#f0fdff" filter="url(#isp-glow)" opacity="0">
+                      <animateMotion dur={`${dur}s`} repeatCount="indefinite" path={flowD} begin={`${(i * dur) / 5}s`} />
+                      <set attributeName="opacity" to="1" begin={`${(i * dur) / 5}s`} />
+                    </circle>
+                  );
+                })}
+              </g>
             </g>
           )}
 
