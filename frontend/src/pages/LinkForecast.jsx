@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ShieldCheck, AlertTriangle, Zap, Activity, RefreshCw, XCircle, FlaskConical } from 'lucide-react';
 import { intentApi } from '../services/intentApi';
+import ForecastModelCompare from '../components/ForecastModelCompare';
 
 // Live view of the link health forecaster (backend/intent_engine/forecast.py): for every lab link, the
 // probability that it fails or degrades in the next 30 s, the deployed intents it puts at risk, and a
@@ -210,6 +211,7 @@ export default function LinkForecast() {
       {err && <div className="glass-panel p-4 rounded-xl border border-rose-500/40 text-rose-300">{err}</div>}
 
       <ModelCard model={model} />
+      <ForecastModelCompare model={model} />
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2 glass-panel p-5 rounded-2xl border border-slate-800">

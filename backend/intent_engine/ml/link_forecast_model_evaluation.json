@@ -38,7 +38,7 @@
   "horizon_s": 30.0,
   "window_s": 60.0,
   "algorithm": "HistGradientBoostingClassifier",
-  "trained_at": "2026-12-12T12:01:41Z",
+  "trained_at": "2026-12-14T05:48:13Z",
   "training": {
     "runs": [
       {
@@ -144,6 +144,194 @@
           "median_lead_s": 5.6
         },
         "false_alarms_per_link_hour": 0.4
+      }
+    },
+    "fit_s": 9.2,
+    "predict_ms_per_1000_rows": 18.0
+  },
+  "comparison": {
+    "selected": "hgb",
+    "selection_rule": "higher PR-AUC for any trouble on the test period; ties: more failures flagged early, then fewer false alarms per link-hour",
+    "models": {
+      "hgb": {
+        "algorithm": "HistGradientBoostingClassifier",
+        "thresholds": {
+          "FAIL": 0.75,
+          "DEGRADE": 0.9
+        },
+        "metrics": {
+          "test_rows_healthy_now": 26274,
+          "label_counts": {
+            "OK": 25914,
+            "DEGRADE": 228,
+            "FAIL": 132
+          },
+          "model": {
+            "FAIL": {
+              "precision": 0.655,
+              "recall": 0.367,
+              "f1": 0.471,
+              "support": 196
+            },
+            "DEGRADE": {
+              "precision": 0.373,
+              "recall": 0.25,
+              "f1": 0.299,
+              "support": 228
+            },
+            "trouble_any": {
+              "precision": 0.394,
+              "recall": 0.211,
+              "f1": 0.275,
+              "support": 360
+            },
+            "events": {
+              "FAIL": {
+                "incidents": 19,
+                "flagged_before": 12,
+                "share": 0.632,
+                "median_lead_s": 20.8
+              },
+              "DEGRADE": {
+                "incidents": 28,
+                "flagged_before": 13,
+                "share": 0.464,
+                "median_lead_s": 9.8
+              },
+              "false_alarms_per_link_hour": 2.96
+            },
+            "trouble_roc_auc": 0.746,
+            "trouble_pr_auc": 0.194,
+            "trouble_base_rate": 0.014
+          },
+          "rules_before": {
+            "FAIL": {
+              "precision": 0.762,
+              "recall": 0.327,
+              "f1": 0.457,
+              "support": 196
+            },
+            "DEGRADE": {
+              "precision": 0.588,
+              "recall": 0.088,
+              "f1": 0.153,
+              "support": 228
+            },
+            "trouble_any": {
+              "precision": 0.588,
+              "recall": 0.056,
+              "f1": 0.102,
+              "support": 360
+            },
+            "events": {
+              "FAIL": {
+                "incidents": 19,
+                "flagged_before": 12,
+                "share": 0.632,
+                "median_lead_s": 20.8
+              },
+              "DEGRADE": {
+                "incidents": 28,
+                "flagged_before": 7,
+                "share": 0.25,
+                "median_lead_s": 5.6
+              },
+              "false_alarms_per_link_hour": 0.4
+            }
+          },
+          "fit_s": 9.2,
+          "predict_ms_per_1000_rows": 18.0
+        }
+      },
+      "xgb": {
+        "algorithm": "XGBoost (XGBClassifier)",
+        "thresholds": {
+          "FAIL": 0.85,
+          "DEGRADE": 0.9
+        },
+        "metrics": {
+          "test_rows_healthy_now": 26274,
+          "label_counts": {
+            "OK": 25914,
+            "DEGRADE": 228,
+            "FAIL": 132
+          },
+          "model": {
+            "FAIL": {
+              "precision": 0.662,
+              "recall": 0.25,
+              "f1": 0.363,
+              "support": 196
+            },
+            "DEGRADE": {
+              "precision": 0.413,
+              "recall": 0.259,
+              "f1": 0.318,
+              "support": 228
+            },
+            "trouble_any": {
+              "precision": 0.39,
+              "recall": 0.178,
+              "f1": 0.244,
+              "support": 360
+            },
+            "events": {
+              "FAIL": {
+                "incidents": 19,
+                "flagged_before": 11,
+                "share": 0.579,
+                "median_lead_s": 10.4
+              },
+              "DEGRADE": {
+                "incidents": 28,
+                "flagged_before": 11,
+                "share": 0.393,
+                "median_lead_s": 10.7
+              },
+              "false_alarms_per_link_hour": 3.18
+            },
+            "trouble_roc_auc": 0.734,
+            "trouble_pr_auc": 0.18,
+            "trouble_base_rate": 0.014
+          },
+          "rules_before": {
+            "FAIL": {
+              "precision": 0.762,
+              "recall": 0.327,
+              "f1": 0.457,
+              "support": 196
+            },
+            "DEGRADE": {
+              "precision": 0.588,
+              "recall": 0.088,
+              "f1": 0.153,
+              "support": 228
+            },
+            "trouble_any": {
+              "precision": 0.588,
+              "recall": 0.056,
+              "f1": 0.102,
+              "support": 360
+            },
+            "events": {
+              "FAIL": {
+                "incidents": 19,
+                "flagged_before": 12,
+                "share": 0.632,
+                "median_lead_s": 20.8
+              },
+              "DEGRADE": {
+                "incidents": 28,
+                "flagged_before": 7,
+                "share": 0.25,
+                "median_lead_s": 5.6
+              },
+              "false_alarms_per_link_hour": 0.4
+            }
+          },
+          "fit_s": 2.5,
+          "predict_ms_per_1000_rows": 7.2
+        }
       }
     }
   },

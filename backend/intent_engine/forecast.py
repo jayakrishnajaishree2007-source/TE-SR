@@ -180,6 +180,51 @@ def label_future(points: Sequence[Dict[str, Any]], i: int, baseline_rtt: float, 
     return "OK"
 
 
+
+# ------------------------------------------------------------------ XGBoost with the forecaster's string labels
+try:
+    from sklearn.base import BaseEstimator, ClassifierMixin
+except ImportError:  # pragma: no cover - sklearn is needed to load any trained model anyway
+    BaseEstimator, ClassifierMixin = object, object
+
+
+class XGBLabelClassifier(ClassifierMixin, BaseEstimator):
+    """XGBoost multi-class model that takes and returns the labels OK / DEGRADE / FAIL like sklearn models do
+    (XGBClassifier itself wants 0..n-1). Defined here so a saved bundle loads wherever the forecaster runs."""
+
+    def __init__(self, n_estimators=300, learning_rate=0.06, max_depth=6, subsample=0.9, colsample_bytree=0.9,
+                 reg_lambda=1.0, min_child_weight=1.0, random_state=7, n_jobs=4):
+        self.n_estimators = n_estimators
+        self.learning_rate = learning_rate
+        self.max_depth = max_depth
+        self.subsample = subsample
+        self.colsample_bytree = colsample_bytree
+        self.reg_lambda = reg_lambda
+        self.min_child_weight = min_child_weight
+        self.random_state = random_state
+        self.n_jobs = n_jobs
+
+    def fit(self, X, y, sample_weight=None):
+        import numpy as np
+        from xgboost import XGBClassifier
+        self.classes_ = np.array(sorted(set(y)))
+        idx = {c: i for i, c in enumerate(self.classes_)}
+        self.booster_ = XGBClassifier(
+            objective="multi:softprob", tree_method="hist", eval_metric="mlogloss",
+            n_estimators=self.n_estimators, learning_rate=self.learning_rate, max_depth=self.max_depth,
+            subsample=self.subsample, colsample_bytree=self.colsample_bytree, reg_lambda=self.reg_lambda,
+            min_child_weight=self.min_child_weight, random_state=self.random_state, n_jobs=self.n_jobs)
+        self.booster_.fit(np.asarray(X, dtype=float), np.array([idx[v] for v in y]), sample_weight=sample_weight)
+        return self
+
+    def predict_proba(self, X):
+        import numpy as np
+        return self.booster_.predict_proba(np.asarray(X, dtype=float))
+
+    def predict(self, X):
+        import numpy as np
+        return self.classes_[np.argmax(self.predict_proba(X), axis=1)]
+
 # ------------------------------------------------------------------ live history
 class LinkHistory:
     """Rolling per-link history of telemetry snapshots (thread safe)."""
@@ -212,6 +257,13 @@ class LinkHistory:
 
 
 # ------------------------------------------------------------------ model
+def _strip_models(c):
+    """The training comparison (XGBoost vs HistGradientBoosting) without anything that is not plain JSON."""
+    if not c:
+        return None
+    return {k: v for k, v in c.items() if k != "model"}
+
+
 class LinkForecaster:
     """Loads the trained model; predicts P(OK / DEGRADE / FAIL within the horizon) per link."""
 
@@ -248,6 +300,7 @@ class LinkForecaster:
                 "horizon_s": b.get("horizon_s", HORIZON_S), "window_s": b.get("window_s", WINDOW_S),
                 "classes": b.get("classes", CLASSES), "algorithm": b.get("algorithm"),
                 "trained_at": b.get("trained_at"), "training": b.get("training"), "metrics": b.get("metrics"),
+                "comparison": _strip_models(b.get("comparison")),
                 "thresholds": {"FAIL": self.fail_threshold, "DEGRADE": self.degrade_threshold}}
 
     def predict_points(self, points: Sequence[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
