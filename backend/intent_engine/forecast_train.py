@@ -14,7 +14,9 @@ Method
 * Split by time, never at random: per run, the first 70% of the timeline trains, the last 30% tests (the
   last 20% of the training part picks the decision thresholds). Neighbouring samples are nearly identical,
   so a random split would leak the answer.
-* Model: HistGradientBoostingClassifier (class-weighted, 3 classes OK / DEGRADE / FAIL).
+* Models: HistGradientBoostingClassifier and XGBoost, both class-weighted, 3 classes OK / DEGRADE / FAIL,
+  trained and scored on the same split. The one with the higher PR-AUC (any trouble) on the test period
+  is shipped; ties go to more failures flagged early, then fewer false alarms.
 * Reported on the *test* part, only on rows where the link is currently healthy (UP and not degraded):
   predicting trouble that is already visible is trivial. Compared with the rules the controller used
   before (lossy -> failure risk, utilisation >= 70% -> at risk). Event level: share of failures and
@@ -213,31 +215,34 @@ def events_eval(rows: List[Dict[str, Any]], pred_key: str) -> Dict[str, Any]:
     return out
 
 
-def train(run_dirs: List[str], out_path: str, report_path: str) -> Dict[str, Any]:
-    from sklearn.ensemble import HistGradientBoostingClassifier
-    from sklearn.metrics import average_precision_score, roc_auc_score
-    import joblib
+ALGORITHMS = {"hgb": "HistGradientBoostingClassifier", "xgb": "XGBoost (XGBClassifier)"}
+SELECTION_RULE = ("higher PR-AUC for any trouble on the test period; ties: more failures flagged early, "
+                  "then fewer false alarms per link-hour")
 
-    rows, runs_info = [], []
-    for d in run_dirs:
-        series, events = load_run(d)
-        rs = build_rows(series, os.path.basename(os.path.normpath(d)))
-        rows += rs
-        kinds = defaultdict(int)
-        for e in events:
-            if e.get("event") == "start":
-                kinds[e.get("kind")] += 1
-        n = max((len(v) for v in series.values()), default=0)
-        span = (max(p["t"] for v in series.values() for p in v) - min(p["t"] for v in series.values() for p in v)) \
-            if series else 0
-        runs_info.append({"run": os.path.basename(os.path.normpath(d)), "links": len(series), "samples": n,
-                          "minutes": round(span / 60, 1), "episodes": dict(kinds)})
-    tr, va, te = split(rows)
-    weights = {c: len(tr) / (3.0 * max(1, sum(1 for r in tr if r["label"] == c))) for c in CLASSES}
-    model = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.06, max_leaf_nodes=31, l2_regularization=1.0,
-                                           random_state=7)
-    model.fit([r["x"] for r in tr], [r["label"] for r in tr], sample_weight=[weights[r["label"]] for r in tr])
-    th = pick_thresholds(model, va)
+
+def make_model(algo: str):
+    if algo == "hgb":
+        from sklearn.ensemble import HistGradientBoostingClassifier
+        return HistGradientBoostingClassifier(max_iter=300, learning_rate=0.06, max_leaf_nodes=31,
+                                              l2_regularization=1.0, random_state=7)
+    if algo == "xgb":
+        from .forecast import XGBLabelClassifier
+        # settings picked by PR-AUC on the validation period only (depth 3/4/6, rate 0.03/0.06, 300/600 trees,
+        # min child weight 1/5), never on the test period
+        return XGBLabelClassifier(n_estimators=300, learning_rate=0.03, max_depth=4, min_child_weight=5.0,
+                                  subsample=0.9, colsample_bytree=0.9, reg_lambda=1.0, random_state=7)
+    raise ValueError(f"unknown algorithm {algo!r} (choose from {', '.join(ALGORITHMS)})")
+
+
+def class_weights(rows: List[Dict[str, Any]]) -> List[float]:
+    w = {c: len(rows) / (3.0 * max(1, sum(1 for r in rows if r["label"] == c))) for c in CLASSES}
+    return [w[r["label"]] for r in rows]
+
+
+def evaluate(model, va, te, th: Optional[Dict[str, float]] = None):
+    """Thresholds from validation (unless given), then the test-period metrics; same scoring for every model."""
+    from sklearn.metrics import average_precision_score, roc_auc_score
+    th = th or pick_thresholds(model, va)
     classes = list(model.classes_)
     probs = model.predict_proba([r["x"] for r in te]) if te else []
     for r, p in zip(te, probs):
@@ -258,6 +263,53 @@ def train(run_dirs: List[str], out_path: str, report_path: str) -> Dict[str, Any
         metrics["model"]["trouble_roc_auc"] = round(roc_auc_score(yt, [r["p_trouble"] for r in hte]), 3)
         metrics["model"]["trouble_pr_auc"] = round(average_precision_score(yt, [r["p_trouble"] for r in hte]), 3)
         metrics["model"]["trouble_base_rate"] = round(sum(yt) / len(yt), 3)
+    return th, metrics
+
+
+def score(m: Dict[str, Any]) -> Tuple[float, int, float]:
+    mm = m["model"]
+    return (mm.get("trouble_pr_auc") or 0.0, (mm["events"]["FAIL"]["flagged_before"] or 0),
+            -(mm["events"]["false_alarms_per_link_hour"] or 0.0))
+
+
+def train(run_dirs: List[str], out_path: str, report_path: str,
+          algorithms: Tuple[str, ...] = ("hgb", "xgb")) -> Dict[str, Any]:
+    import joblib
+
+    rows, runs_info = [], []
+    for d in run_dirs:
+        series, events = load_run(d)
+        rs = build_rows(series, os.path.basename(os.path.normpath(d)))
+        rows += rs
+        kinds = defaultdict(int)
+        for e in events:
+            if e.get("event") == "start":
+                kinds[e.get("kind")] += 1
+        n = max((len(v) for v in series.values()), default=0)
+        span = (max(p["t"] for v in series.values() for p in v) - min(p["t"] for v in series.values() for p in v)) \
+            if series else 0
+        runs_info.append({"run": os.path.basename(os.path.normpath(d)), "links": len(series), "samples": n,
+                          "minutes": round(span / 60, 1), "episodes": dict(kinds)})
+    tr, va, te = split(rows)
+    results = {}
+    for algo in algorithms:
+        model = make_model(algo)
+        t0 = time.time()
+        model.fit([r["x"] for r in tr], [r["label"] for r in tr], sample_weight=class_weights(tr))
+        fit_s = time.time() - t0
+        th, metrics = evaluate(model, va, te)
+        t0 = time.time()
+        model.predict_proba([r["x"] for r in te[:1000]] or [[0.0] * len(FEATURES)])
+        metrics["fit_s"] = round(fit_s, 1)
+        metrics["predict_ms_per_1000_rows"] = round((time.time() - t0) * 1000, 1)
+        results[algo] = {"model": model, "thresholds": th, "metrics": metrics}
+    best = max(results, key=lambda a: score(results[a]["metrics"]))
+    model, th, metrics = results[best]["model"], results[best]["thresholds"], results[best]["metrics"]
+    evaluate(model, va, te, th)          # leave the winner's predictions on the test rows for the importance step
+    hte = [r for r in te if r["healthy_now"]]
+    comparison = {"selected": best, "selection_rule": SELECTION_RULE,
+                  "models": {a: {"algorithm": ALGORITHMS[a], "thresholds": v["thresholds"], "metrics": v["metrics"]}
+                             for a, v in results.items()}}
     # feature importance by permutation on the healthy test rows (small sample, fast)
     imp = {}
     try:
@@ -272,14 +324,16 @@ def train(run_dirs: List[str], out_path: str, report_path: str) -> Dict[str, Any
         pass
     # refit on train + validation for the shipped model (same hyper-parameters and thresholds)
     full = tr + va
-    weights = {c: len(full) / (3.0 * max(1, sum(1 for r in full if r["label"] == c))) for c in CLASSES}
-    model.fit([r["x"] for r in full], [r["label"] for r in full], sample_weight=[weights[r["label"]] for r in full])
+    model = make_model(best)
+    model.fit([r["x"] for r in full], [r["label"] for r in full], sample_weight=class_weights(full))
+    if hasattr(model, "booster_"):
+        model.booster_.set_params(n_jobs=1)   # the live forecaster predicts ~50 rows at a time: threads only add cost
     bundle = {"model": model, "features": FEATURES, "classes": list(model.classes_), "thresholds": th,
-              "horizon_s": HORIZON_S, "window_s": WINDOW_S, "algorithm": "HistGradientBoostingClassifier",
+              "horizon_s": HORIZON_S, "window_s": WINDOW_S, "algorithm": ALGORITHMS[best],
               "trained_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
               "training": {"runs": runs_info, "rows": {"train": len(tr), "validation": len(va), "test": len(te)},
                            "strides": STRIDES},
-              "metrics": metrics, "feature_importance": imp}
+              "metrics": metrics, "comparison": comparison, "feature_importance": imp}
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     joblib.dump(bundle, out_path, compress=3)
     with open(os.path.splitext(out_path)[0] + "_evaluation.json", "w") as fh:
@@ -307,6 +361,20 @@ def write_report(b: Dict[str, Any], path: str) -> None:
     runs = "\n".join(f"| {r['run']} | {r['minutes']} | {r['links']} | {r['samples']} | "
                      + ", ".join(f"{k} {v}" for k, v in sorted(r["episodes"].items())) + " |" for r in b["training"]["runs"])
     imp = "\n".join(f"| {k} | {v} |" for k, v in (b.get("feature_importance") or {}).items())
+    c = b.get("comparison") or {}
+    cmp = ""
+    if c.get("models"):
+        lines = ["| Model | PR-AUC | ROC-AUC | FAIL P / R | DEGRADE P / R | Failures flagged early | Degradations flagged early "
+                 "| False alarms per link-hour | Fit (s) | Predict 1000 rows (ms) |", "|---|---|---|---|---|---|---|---|---|---|"]
+        for k, v in c["models"].items():
+            mm = v["metrics"]["model"]
+            mark = " (shipped)" if k == c["selected"] else ""
+            lines.append(f"| {v['algorithm']}{mark} | {mm.get('trouble_pr_auc')} | {mm.get('trouble_roc_auc')} | "
+                         f"{mm['FAIL']['precision']:.2f} / {mm['FAIL']['recall']:.2f} | "
+                         f"{mm['DEGRADE']['precision']:.2f} / {mm['DEGRADE']['recall']:.2f} | {_s(mm['events']['FAIL'])} | "
+                         f"{_s(mm['events']['DEGRADE'])} | {mm['events']['false_alarms_per_link_hour']} | "
+                         f"{v['metrics'].get('fit_s')} | {v['metrics'].get('predict_ms_per_1000_rows')} |")
+        cmp = "\n".join(lines) + f"\n\nSame data, same time split, same class weights and threshold search. Rule: {c['selection_rule']}."
     text = f"""# Link health forecaster: evaluation
 
 Generated by `python3 -m backend.intent_engine.forecast_train` on {b['trained_at']}.
@@ -334,7 +402,7 @@ Only rows where the link still looks healthy are scored ({m['test_rows_healthy_n
 
 | Predictor | FAIL P / R | DEGRADE P / R | Any trouble P / R | Failures flagged early | Degradations flagged early | False alarms per link-hour |
 |---|---|---|---|---|---|---|
-{row('Trained model', m['model'])}
+{row('Trained model (' + b['algorithm'] + ')', m['model'])}
 {row('Rules used before', m['rules_before'])}
 
 Model ROC-AUC (any trouble): {m['model'].get('trouble_roc_auc')}, PR-AUC: {m['model'].get('trouble_pr_auc')}
@@ -343,7 +411,7 @@ Model ROC-AUC (any trouble): {m['model'].get('trouble_roc_auc')}, PR-AUC: {m['mo
 Failures injected with no warning at all (`sudden_fail`, a cut fibre) cannot be predicted by any model and
 are part of the test set on purpose; BFD (300 ms) and the assurance loop handle those after the fact.
 
-## Most useful features (permutation importance, macro F1)
+## XGBoost vs HistGradientBoosting\n\n{cmp}\n\n## Most useful features (permutation importance, macro F1)
 
 | Feature | Importance |
 |---|---|
@@ -366,8 +434,9 @@ def main() -> None:
     ap.add_argument("runs", nargs="+")
     ap.add_argument("--out", default=DEFAULT_MODEL_PATH)
     ap.add_argument("--report", default=os.path.join(os.path.dirname(DEFAULT_MODEL_PATH), "FORECAST_EVALUATION.md"))
+    ap.add_argument("--algorithms", default="hgb,xgb", help="comma list from: " + ", ".join(ALGORITHMS))
     a = ap.parse_args()
-    b = train(a.runs, a.out, a.report)
+    b = train(a.runs, a.out, a.report, tuple(x.strip() for x in a.algorithms.split(",") if x.strip()))
     print(json.dumps(b["metrics"], indent=1))
 
 

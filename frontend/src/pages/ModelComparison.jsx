@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import ForecastModelCompare from '../components/ForecastModelCompare';
 import { 
   Award, 
   Zap, 
@@ -682,6 +683,9 @@ export default function ModelComparison() {
           </div>
         </div>
       </div>
+
+      {/* Failure forecaster: live comparison from the trained bundle */}
+      <ForecastModelCompare />
 
       {/* TOP 4 KEY METRIC SUMMARY CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
