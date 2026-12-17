@@ -35,6 +35,21 @@ class FallbackRequest(BaseModel):
     recovery_checks: Optional[int] = None
 
 
+class PolicyRuleChange(BaseModel):
+    id: str
+    enforcement: Optional[str] = Field(None, description="block | warn | off (safety rules stay as they are)")
+    params: Optional[Dict[str, Any]] = None
+
+
+class NetworkPoliciesUpdate(BaseModel):
+    changes: List[PolicyRuleChange]
+    by: Optional[str] = None
+
+
+class ValidateRouteRequest(BaseModel):
+    path: Optional[List[str]] = Field(None, description="Route to check; default = the selected route")
+
+
 class StepChoiceRequest(BaseModel):
     step: Optional[int] = Field(None, description="Ladder index; null = keep on IS-IS / resume automatic")
     by: Optional[str] = None
@@ -169,6 +184,27 @@ def create_intent_router(service: IntentService) -> APIRouter:
         if best_effort:
             return _guard(service.deploy, intent_id, "administrator accepted the closest path", True)
         return _guard(service.deploy, intent_id)
+
+    # ------------------------------------------------ policy validation
+    @router.get("/api/network-policies")
+    def get_network_policies():
+        """Predefined network policies every route is checked against before deployment."""
+        return service.network_policies()
+
+    @router.put("/api/network-policies")
+    def update_network_policies(req: NetworkPoliciesUpdate):
+        return _guard(service.update_network_policies, [c.model_dump(exclude_none=True) for c in req.changes], req.by)
+
+    @router.post("/api/intents/{intent_id}/validate")
+    def validate_route(intent_id: str, req: Optional[ValidateRouteRequest] = None):
+        """Dry run of Policy Validation for the selected route (or ``path``); nothing is deployed."""
+        return _guard(service.validate_route, intent_id, (req.path if req else None))
+
+    @router.get("/api/intents/{intent_id}/validation")
+    def last_validation(intent_id: str):
+        """The report of the last validation gate run (at the last deploy attempt)."""
+        rec = _guard(service.get, intent_id)
+        return {"intent_id": intent_id, "policy_validation": rec.policy_validation}
 
     # ------------------------------------------------- fallback orders
     @router.get("/api/intents/{intent_id}/fallback")

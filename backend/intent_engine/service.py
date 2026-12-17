@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
 
 from . import fallback, lexicon
+from . import policy_validation as pv
 from .parser import IntentParser
 from .policy import build_policy, content_hash, stamp
 from .repository import IntentRepository
@@ -24,6 +25,14 @@ class NotFoundError(Exception):
 
 class ConflictError(Exception):
     """The intent is in a state that does not allow the operation."""
+
+
+class PolicyRejected(ConflictError):
+    """Route policy validation rejected the route, so nothing was installed. ``report`` holds every check."""
+
+    def __init__(self, message: str, report: Dict[str, Any]):
+        super().__init__(message)
+        self.report = report
 
 
 def now_iso() -> str:
@@ -174,7 +183,7 @@ class IntentService:
             submitted_by=rec.get("submitted_by"), analysis=IntentAnalysis(**rec["analysis"]), review=rec.get("review"),
             policy_id=rec.get("policy_id"), policy_version=rec.get("policy_version"),
             path_computation=rec.get("path_computation"), deployment=rec.get("deployment"),
-            fallback=rec.get("fallback"),
+            fallback=rec.get("fallback"), policy_validation=rec.get("policy_validation"),
         )
 
     # ------------------------------------------------------------------- parse
@@ -387,8 +396,16 @@ class IntentService:
         if step["kind"] == "igp":
             return self._go_igp(intent_id, step_index, step["label"], reason)
         info = {"step": step_index, "kind": step["kind"], "label": step["label"]}
-        self.deploy(intent_id, reason=reason, choice=choice, fallback_info=info)
+        self._try_deploy(intent_id, reason=reason, choice=choice, fallback_info=info)
         return self._installed(intent_id, choice["path"])
+
+    def _try_deploy(self, intent_id: str, **kw: Any) -> Optional[IntentRecord]:
+        """deploy() for automatic moves: a route rejected by policy validation is simply not installed
+        (the rejection is recorded on the intent), so the caller carries on as for a failed install."""
+        try:
+            return self.deploy(intent_id, **kw)
+        except PolicyRejected:
+            return None
 
     def _installed(self, intent_id: str, path: List[str]) -> bool:
         """True when ``path`` is what the network now carries for the intent (a rolled-back install is not)."""
@@ -450,13 +467,16 @@ class IntentService:
             detail = "Current path is still compliant and flap dampening is active, so it is kept."
         else:
             forced = not cur_ok
-            self.deploy(intent_id, reason=f"re-evaluation ({trigger}): {reason}")
-            new = self._get(intent_id).get("deployment") or {}
+            rejected = self._try_deploy(intent_id, reason=f"re-evaluation ({trigger}): {reason}") is None
             ok = self._installed(intent_id, sel["path"])
             outcome = "REROUTED" if ok else "REROUTE_FAILED"
             detail = (f"{' → '.join(old_path)} ⇒ {' → '.join(sel['path'])} (make-before-break); "
                       f"current path {'compliant' if cur_ok else 'non-compliant: ' + '; '.join((cur or {}).get('constraint_check', {}).get('violations', ['not a candidate']))}")
-            if not ok:
+            if not ok and rejected:
+                detail += (f". Policy validation rejected the new route ("
+                           + "; ".join((self._get(intent_id).get("policy_validation") or {}).get("failed") or [])
+                           + f"); traffic stays on {' → '.join(old_path)}.")
+            elif not ok:
                 detail += f". Install failed and was rolled back; traffic stays on {' → '.join(old_path)}."
             else:
                 flap = self._record_move(intent_id, forced)
@@ -536,7 +556,7 @@ class IntentService:
                             "flap dampening active" if held else f"minimum {self.STEP_UP_DWELL_S:g} s on the step")
                 return done("DEGRADED", f"The intent is achievable again via {' → '.join(ch['path'])}; waiting "
                                         f"before moving back ({why_wait}).", alert=False, step=cur_step)
-            self.deploy(intent_id, reason=f"recovered ({trigger}): {reason}")
+            self._try_deploy(intent_id, reason=f"recovered ({trigger}): {reason}")
             ok = self._installed(intent_id, ch["path"])
             if ok:
                 self._record_move(intent_id, forced=cur_broken)
@@ -687,7 +707,7 @@ class IntentService:
         analysis = IntentAnalysis(**rec["analysis"])
         if not analysis.validation.is_valid:
             raise ConflictError("The intent is invalid; fix its validation errors before computing a path.")
-        result = self._run_path_engine(analysis)
+        result = self._run_path_engine(analysis, intent_id)
         ts = result["computed_at"]
         live = self._is_live(rec)
         # A policy that is installed in the network stays installed (and DEPLOYED) until it is redeployed or
@@ -713,7 +733,7 @@ class IntentService:
             self._sync_decision(intent_id)
         return self.get(intent_id)
 
-    def _run_path_engine(self, a: IntentAnalysis) -> Dict[str, Any]:
+    def _run_path_engine(self, a: IntentAnalysis, intent_id: Optional[str] = None) -> Dict[str, Any]:
         e, n = a.entities, a.normalized_constraints
         src, dst = e.source, e.destination
         ctx = self.path_engine.live_context() or {}
@@ -813,6 +833,24 @@ class IntentService:
                 notes.append("Candidates were scored with live link telemetry and the ML congestion model "
                              f"(telemetry {risks[0].get('telemetry_ts')}).")
 
+        # Predefined network policies per candidate (Policy Validation, see policy_validation.py): a route that a
+        # blocking policy rejects is never selected, offered as best effort or used by a fallback step.
+        igp = self.topology.shortest_path(src, dst) if self.topology.metric_weighted else []
+        pset = self.network_policies()
+        others = self._reservations(intent_id)
+        for cand in candidates:
+            rep_ = pv.validate_route(cand.get("path", []), topology=self.topology, policy_set=pset, candidate=cand,
+                                     demand_mbps=n.min_bandwidth_mbps, reservations=others,
+                                     igp_path=igp or self.topology.shortest_path(src, dst), only=pv.NETWORK_RULES)
+            cand["policy_check"] = {"verdict": rep_["verdict"], "failed": rep_["failed"], "warnings": rep_["warnings"]}
+            for msg in rep_["failed"]:
+                cand["constraint_check"]["violations"].append(f"policy: {msg}")
+                cand["hard_violations"].append(f"policy: {msg}")
+                cand["constraint_check"]["passed"] = False
+        if any(c["policy_check"]["failed"] for c in candidates):
+            notes.append(f"{sum(1 for c in candidates if c['policy_check']['failed'])} candidate(s) break a predefined "
+                         f"network policy (policy set v{pset.get('version')}) and were not considered.")
+
         engine_sel = next((c for c in candidates if c.get("is_selected")), None)
         compliant = [c for c in candidates if c["constraint_check"]["passed"]]
         if risk_used and compliant:
@@ -843,7 +881,6 @@ class IntentService:
             notes.append("No live ML congestion prediction was available for this computation.")
         notes.append("Latency, jitter, loss and utilisation figures are the existing path engine's model estimates "
                      "(hop count and utilisation), not measurements.")
-        igp = self.topology.shortest_path(src, dst) if self.topology.metric_weighted else []
         return {
             "computed_at": now_iso(),
             "engine": self.path_engine.engine_name,
@@ -958,6 +995,23 @@ class IntentService:
             choice = pc["selected"]
         analysis = IntentAnalysis(**rec["analysis"])
         path = choice["path"]
+        # Policy Validation gate: check the route against the predefined policies and the intent's constraints
+        # with the network state of this moment, before anything is installed.
+        if choice.get("limits"):          # a relax step: its own (relaxed) limits are the ones to meet
+            limits, sla_mode = choice["limits"], "block"
+        else:
+            limits, sla_mode = self._base_constraints(rec), ("warn" if best_effort else "block")
+        report = self._validate(rec, analysis, path, limits, sla_mode, pc)
+        report["context"] = {"reason": reason, "mode": "best_effort" if best_effort else (
+            (fallback_info or {}).get("kind") or "primary")}
+        self.repo.update_intent(intent_id, {"policy_validation": report})
+        self.repo.add_event(intent_id, report["validated_at"], "POLICY_VALIDATED" if report["approved"]
+                            else "POLICY_VALIDATION_FAILED",
+                            f"{' → '.join(path)}: {report['summary']}"
+                            + (" " + "; ".join(report["failed"] or report["warnings"]) if not report["verdict"] == "APPROVED" else ""))
+        if not report["approved"]:
+            raise PolicyRejected(f"Policy validation rejected {' → '.join(path)}: " + "; ".join(report["failed"]),
+                                 report)
         if fallback_info is None and best_effort:
             lad = self._ladder(rec)["steps"]
             idx = next((i for i, s in enumerate(lad) if s["kind"] == "best_effort"), 1)
@@ -975,6 +1029,8 @@ class IntentService:
             deployed = deployment["status"] == "DEPLOYED"
             deployment["best_effort"] = be_info
             deployment["fallback"] = fallback_info if degraded else None
+            deployment["policy_validation"] = {k: report[k] for k in ("verdict", "summary", "warnings", "validated_at",
+                                                                      "policy_set_version")}
             ts = deployment["attempted_at"]
             if not deployed and prev_live:
                 # Rolled back by the deployer: the previous policy still carries the traffic. Keep its record.
@@ -1034,6 +1090,8 @@ class IntentService:
                               "and verifies it with 'ip route get'; it does not program an SR-MPLS/SRv6 label stack.",
             "best_effort": be_info,
             "fallback": fallback_info if degraded else None,
+            "policy_validation": {k: report[k] for k in ("verdict", "summary", "warnings", "validated_at",
+                                                         "policy_set_version")},
         }
         rec["deployment"] = deployment
         rec["status"] = ok_status if deployed else "DEPLOY_FAILED"
@@ -1045,6 +1103,71 @@ class IntentService:
         self._write_policy(rec, analysis, reason="deployment " + ("verified" if deployed else "failed")
                            + (" (best effort)" if best_effort and deployed else ""))
         return self.get(intent_id)
+
+    # ------------------------------------------------------ policy validation
+    POLICY_SETTING_KEY = "network_policies"
+
+    def network_policies(self) -> Dict[str, Any]:
+        """The predefined network policies in force (defaults + the operator's stored edits)."""
+        return pv.merge_policy_set(self.repo.get_setting(self.POLICY_SETTING_KEY))
+
+    def update_network_policies(self, changes: List[Dict[str, Any]], by: Optional[str] = None) -> Dict[str, Any]:
+        new = pv.update_policy_set(self.network_policies(), changes, self.topology, by)
+        self.repo.set_setting(self.POLICY_SETTING_KEY, new, new["updated_at"])
+        summary = "; ".join(f"{c['id']}" + (f" → {c['enforcement']}" if c.get("enforcement") else "")
+                            + (f" {c['params']}" if c.get("params") else "") for c in changes)
+        self.repo.add_event("network", new["updated_at"], "NETWORK_POLICIES_UPDATED",
+                            f"v{new['version']} by {by or 'operator'}: {summary}")
+        return new
+
+    def _reservations(self, exclude_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Bandwidth promised to every other intent that carries traffic: [{intent_id, name, path, mbps}]."""
+        out = []
+        _, rows = self.repo.list_intents(limit=1000)
+        for r in rows:
+            if r["id"] == exclude_id:
+                continue
+            d = r.get("deployment") or {}
+            if self.deployer:
+                path = (self.deployer.get(r["id"]) or {}).get("path")
+            else:
+                path = d.get("path") if r["status"] in ("DEPLOYED", "DEGRADED") and d.get("status") == "DEPLOYED" else None
+            mbps = ((r.get("analysis") or {}).get("normalized_constraints") or {}).get("min_bandwidth_mbps")
+            if path and mbps:
+                out.append({"intent_id": r["id"], "name": r["name"], "path": path, "mbps": mbps})
+        return out
+
+    def _validate(self, rec: Dict[str, Any], analysis: IntentAnalysis, path: List[str], limits: Dict[str, Any],
+                  sla_mode: str, pc: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        e = analysis.entities
+        cands = (pc or {}).get("candidates") or []
+        cand = next((c for c in cands if c.get("path") == path), None)
+        igp = ((pc or {}).get("igp_path") or {}).get("path") or self.topology.shortest_path(e.source, e.destination)
+        return pv.validate_route(path, topology=self.topology, policy_set=self.network_policies(), candidate=cand,
+                                 constraints=limits, excluded=e.excluded,
+                                 excluded_links=list(getattr(e, "excluded_links", []) or []), waypoints=e.waypoints,
+                                 demand_mbps=analysis.normalized_constraints.min_bandwidth_mbps,
+                                 reservations=self._reservations(rec["id"]), igp_path=igp, sla_mode=sla_mode)
+
+    def validate_route(self, intent_id: str, path: Optional[List[str]] = None) -> Dict[str, Any]:
+        """Dry run of the Policy Validation stage: validate the selected route (or ``path``) without deploying."""
+        rec = self._get(intent_id)
+        analysis = IntentAnalysis(**rec["analysis"])
+        if not analysis.validation.is_valid:
+            raise ConflictError("The intent is invalid; fix its validation errors first.")
+        pc = rec.get("path_computation") or {}
+        if path:
+            path = [self.topology.canonical(r) or r for r in path]
+        else:
+            sel = pc.get("selected") or pc.get("best_effort")
+            if not sel:
+                raise ConflictError("Compute the SR path first, or pass a path to validate.")
+            path = sel["path"]
+        best_effort = not pc.get("selected") or (pc.get("selected") or {}).get("path") != path
+        report = self._validate(rec, analysis, path, self._base_constraints(rec), "warn" if best_effort and
+                                (pc.get("best_effort") or {}).get("path") == path else "block", pc)
+        report["context"] = {"reason": "dry run", "mode": "dry_run"}
+        return report
 
     # ----------------------------------------------------- fallback API
     def get_fallback(self, intent_id: str) -> Dict[str, Any]:

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { FileCheck2, RefreshCw, ShieldCheck, AlertTriangle, Route } from 'lucide-react';
 import { intentApi } from '../services/intentApi';
 import PolicyViewer from '../components/intents/PolicyViewer';
+import { RouteValidationPanel, NetworkPoliciesPanel } from '../components/intents/RouteValidation';
 import { StatusBadge, ValidationBadge, FeasibilityBadge, formatTime } from '../components/intents/ui';
 import { PageHeader, Panel, MetricCard, ErrorBanner, EmptyState, LoadingState } from '../components/ui/NocUI';
 
@@ -40,14 +41,26 @@ export default function PolicyManagement() {
     }
     let alive = true;
     intentApi.get(selectedId)
-      .then(data => { if (alive) setSelectedIntent(data); })
+      .then(data => {
+        if (!alive) return;
+        // The full record keeps these under `analysis`; flatten them for the panels below.
+        const a = data?.analysis || {};
+        setSelectedIntent({
+          ...data,
+          source: a.entities?.source,
+          destination: a.entities?.destination,
+          category: a.classification?.category,
+          priority: a.classification?.priority?.level,
+          validation: a.validation,
+        });
+      })
       .catch(() => {});
     return () => { alive = false; };
   }, [selectedId]);
 
   const deployedCount = intents.filter(i => i.status === 'DEPLOYED').length;
-  const validCount = intents.filter(i => i.validation?.status === 'VALID' || i.validation?.status === 'VALID_WITH_WARNINGS').length;
-  const invalidCount = intents.filter(i => i.validation?.status === 'INVALID').length;
+  const validCount = intents.filter(i => ['VALID', 'VALID_WITH_WARNINGS'].includes(i.validation_status || i.validation?.status)).length;
+  const invalidCount = intents.filter(i => (i.validation_status || i.validation?.status) === 'INVALID').length;
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
@@ -165,16 +178,16 @@ export default function PolicyManagement() {
                   </div>
                 </Panel>
 
-                <PolicyViewer
-                  intentId={selectedIntent.id}
-                  intentStatus={selectedIntent.status}
-                  onChanged={loadPolicies}
-                />
+                <RouteValidationPanel intent={selectedIntent} />
+
+                <PolicyViewer intent={selectedIntent} onChanged={loadPolicies} />
               </>
             )}
           </div>
         </div>
       )}
+
+      <NetworkPoliciesPanel />
     </div>
   );
 }
