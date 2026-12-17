@@ -431,6 +431,7 @@ class AssuranceEngine:
             return "ERROR" if bad else ("DONE" if done else ("ACTIVE" if active else "PENDING"))
 
         cands = pc.get("candidates") or []
+        pv_rep = rec.get("policy_validation")
         stages = [
             {"id": "input", "label": "User Input", "state": "DONE", "ts": rec["created_at"],
              "output": {"text": rec["text"], "submitted_by": rec.get("submitted_by")}},
@@ -468,11 +469,17 @@ class AssuranceEngine:
                                         "live_score": x.get("live_score"), "passed": x["constraint_check"]["passed"],
                                         "violations": x["constraint_check"]["violations"],
                                         "selected": x["path"] == sel.get("path")} for x in cands]}},
-            {"id": "validation", "label": "Policy Validation", "state": st(v["is_valid"] and bool(sel), bad=not v["is_valid"]),
-             "ts": rec["updated_at"],
+            {"id": "validation", "label": "Policy Validation",
+             "state": st(v["is_valid"] and bool(pv_rep and pv_rep["approved"]), active=v["is_valid"] and bool(sel),
+                         bad=not v["is_valid"] or bool(pv_rep and not pv_rep["approved"])),
+             "ts": (pv_rep or {}).get("validated_at") or rec["updated_at"],
              "output": {"status": v["status"], "feasibility": v["feasibility"],
                         "issues": [f"{i['severity']} {i['code']}: {i['message']}" for i in v["issues"]],
-                        "policy_id": rec.get("policy_id"), "policy_version": rec.get("policy_version")}},
+                        "policy_id": rec.get("policy_id"), "policy_version": rec.get("policy_version"),
+                        # Route check against the predefined network policies + the intent's constraints
+                        "route": ({k: pv_rep.get(k) for k in ("verdict", "summary", "path", "failed", "warnings",
+                                                               "policy_set_version", "validated_at", "checks")}
+                                  if pv_rep else None)}},
             {"id": "deployment", "label": "Route Deployment",
              "state": st(bool(live), bad=dep_rec.get("status") == "FAILED"), "ts": dep_rec.get("attempted_at"),
              "output": {"status": dep_rec.get("status"), "label": dep_rec.get("engine_status_label"),

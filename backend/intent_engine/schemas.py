@@ -264,6 +264,9 @@ class IntentRecord(BaseModel):
     deployment: Optional[Dict[str, Any]] = None
     # Fallback order (approved ladder or draft), its live state and any open administrator decision.
     fallback: Optional[Dict[str, Any]] = None
+    # Last route policy validation (predefined network policies + the intent's constraints), see
+    # policy_validation.py: verdict APPROVED / APPROVED_WITH_WARNINGS / REJECTED with every check.
+    policy_validation: Optional[Dict[str, Any]] = None
 
 
 class IntentSummary(BaseModel):

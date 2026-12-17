@@ -8,6 +8,7 @@ import {
 import { intentApi } from '../../services/intentApi';
 import EnterpriseMap from '../EnterpriseMap';
 import { Spinner, ErrorNote, btn, cx, formatTime } from './ui';
+import { VerdictBanner, PolicyCheckList } from './RouteValidation';
 
 const ICONS = {
   input: MessageSquareText,
@@ -107,7 +108,11 @@ function summarize(s) {
     case 'path':
       return o.selected ? `${arrow(o.selected)} (IGP: ${arrow(o.igp_path)})` : (o.status || 'Not computed');
     case 'validation':
-      return `${o.status || '—'} · ${o.feasibility || '—'}`;
+      return o.route
+        ? `${o.route.verdict.replace(/_/g, ' ').toLowerCase()} · ${o.route.checks?.filter(c => c.state === 'PASS').length || 0} passed`
+          + (o.route.failed?.length ? ` · ${o.route.failed.length} failed` : '')
+          + (o.route.warnings?.length ? ` · ${o.route.warnings.length} warning(s)` : '')
+        : `${o.status || '—'} · ${o.feasibility || '—'} · route not validated yet`;
     case 'deployment':
       return o.live
         ? `${arrow(o.path)} · table ${o.table} · ${o.entries?.length || 0} entries`
@@ -485,6 +490,23 @@ function StageDetail({ stage }) {
     return <div className="text-slate-500 py-6 text-center">No output recorded for this stage yet.</div>;
   }
   switch (stage.id) {
+    case 'validation':
+      return (
+        <div className="space-y-3">
+          {o.route ? (
+            <>
+              <VerdictBanner report={o.route} />
+              <PolicyCheckList checks={o.route.checks} />
+            </>
+          ) : (
+            <div className="text-slate-500 text-[11px]">The route is validated when it is deployed (or with "Validate now" on Policy Management).</div>
+          )}
+          <div className="bg-slate-950/60 rounded-xl p-2.5 border border-slate-800/80">
+            <KV k="intent check" v={`${o.status || '–'} · ${o.feasibility || '–'}`} />
+            {(o.issues || []).map((i, n) => <KV key={n} k="finding" v={i} />)}
+          </div>
+        </div>
+      );
     case 'ml':
       return (
         <div className="overflow-x-auto">

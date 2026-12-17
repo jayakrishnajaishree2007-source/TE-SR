@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS intents (
     validation_status TEXT,
     feasibility TEXT,
     confidence REAL,
-    fallback TEXT
+    fallback TEXT,
+    policy_validation TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_intents_status ON intents(status);
 CREATE INDEX IF NOT EXISTS idx_intents_created ON intents(created_at);
@@ -81,9 +82,15 @@ CREATE TABLE IF NOT EXISTS assurance_samples (
     sla TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_samples_intent_t ON assurance_samples(intent_id, t);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT
+);
 """
 
-_JSON_COLS = ("analysis", "review", "path_computation", "deployment", "fallback")
+_JSON_COLS = ("analysis", "review", "path_computation", "deployment", "fallback", "policy_validation")
 SORTABLE = {"created_at", "updated_at", "priority", "status", "name"}
 
 
@@ -101,6 +108,8 @@ class IntentRepository:
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(intents)")}
             if "fallback" not in cols:  # databases created before fallback orders existed
                 self._conn.execute("ALTER TABLE intents ADD COLUMN fallback TEXT")
+            if "policy_validation" not in cols:  # databases created before route policy validation existed
+                self._conn.execute("ALTER TABLE intents ADD COLUMN policy_validation TEXT")
             self._conn.commit()
 
     @contextmanager
@@ -112,6 +121,18 @@ class IntentRepository:
             except Exception:
                 self._conn.rollback()
                 raise
+
+    # ----------------------------------------------------------------- settings
+    def get_setting(self, key: str) -> Optional[Any]:
+        with self._lock:
+            row = self._conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def set_setting(self, key: str, value: Any, updated_at: Optional[str] = None) -> None:
+        with self.tx() as c:
+            c.execute("INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) "
+                      "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+                      (key, json.dumps(value), updated_at))
 
     # ------------------------------------------------------------------ intents
     @staticmethod
