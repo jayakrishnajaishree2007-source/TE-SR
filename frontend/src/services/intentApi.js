@@ -68,6 +68,7 @@ export const intentApi = {
   withdraw: (id) => request(`/api/intents/${id}/withdraw`, { method: 'POST' }),
   deployments: () => request('/api/workflow/deployments'),
   sla: (id, window = 3600) => request(`/api/intents/${id}/sla${qs({ window })}`),
+  assuranceModel: () => request('/api/assurance/model'),
   assuranceSummary: (window = 3600) => request(`/api/assurance/summary${qs({ window })}`),
   fallback: (id) => request(`/api/intents/${id}/fallback`),
   setFallback: (id, body) => request(`/api/intents/${id}/fallback`, { method: 'PUT', body }),

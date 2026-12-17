@@ -292,6 +292,7 @@ class IntentRepository:
         """One assurance cycle, compacted (check name/state/detail only), for SLA reports across restarts."""
         checks = [{k: c.get(k) for k in ("check", "state", "detail")} for c in s.get("checks") or []]
         sla = {k: (s.get("sla") or {}).get(k) for k in ("rtt_avg_ms", "rtt_max_ms", "loss_pct")}
+        sla["p_breach"] = (s.get("sla_ml") or {}).get("p_breach")
         ev = s.get("reevaluation")
         ev = {k: ev.get(k) for k in ("trigger", "outcome", "detail")} if ev else None
         with self.tx() as c:
