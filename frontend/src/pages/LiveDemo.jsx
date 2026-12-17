@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronRight, ChevronLeft, RotateCcw, Network, Route, TrendingUp, ShieldCheck,
-  Scissors, Trophy, Loader2, CheckCircle2, Maximize2, Minimize2,
+  Scissors, Trophy, Loader2, CheckCircle2, Maximize2, Minimize2, Gauge, ListChecks,
 } from 'lucide-react';
 import IspBackboneMap from '../components/IspBackboneMap';
 import DemoTopology from '../components/DemoTopology';
@@ -12,11 +12,16 @@ import { intentApi } from '../services/intentApi';
  * LiveDemo - a guided, click-through presentation of predictive SR traffic steering on the running ISP lab.
  *
  *   1 The network      22-router ISP backbone, IS-IS + SR-MPLS, live link load on the map
- *   2 Steer            an intent is translated, given an SR path and deployed as an MPLS label stack
- *   3 Predict          a slow fault (packet loss) on a link of that path; the forecaster's risk climbs
- *   4 Steer away       the assurance loop moves the intent before the SLA breaks; then the link really dies
- *   5 Sudden failure   a link on the new path is cut with no warning; reactive fallback for comparison
- *   6 Recap            lead time, reroute times, faults cleared
+ *   2 Validate         the proposed SR route is checked against the network's policies and the intent's
+ *                      limits; a router put in maintenance makes it REJECTED, a compliant route is found
+ *   3 Steer            an intent is translated, given an SR path and deployed as an MPLS label stack
+ *   4 Assure           the assurance loop asks every 10 s "policy still satisfied?"; a link of the path is
+ *                      congested, the ML SLA-breach risk crosses its alarm, the answer turns NO and the
+ *                      intent is re-evaluated before the SLA breaks (SLA compliance shown live)
+ *   5 Predict          a slow fault (packet loss) on a link of that path; the forecaster's risk climbs
+ *   6 Steer away       the assurance loop moves the intent before the SLA breaks; then the link really dies
+ *   7 Sudden failure   a link on the new path is cut with no warning; reactive fallback for comparison
+ *   8 Recap            lead time, reroute times, faults cleared
  *
  * Everything is real: faults go through /api/lab/faults (undone automatically), the risk comes from
  * /api/forecast/links, the path and labels from /api/workflow/deployments.
@@ -27,10 +32,13 @@ const DEMO_NAME = 'Live demo: voice Central to South';
 const LS_KEY = 'sr_live_demo_intent';
 const SLOW_LOSS_PCT = 3;
 const FAULT_SECONDS = 300;
+const LOAD_PCT = 110;          // congestion step: TCP load at 110% of the link's capacity
 
 const STAGES = [
   { id: 'network', label: 'The network', icon: Network },
+  { id: 'validate', label: 'Validate policies', icon: ListChecks },
   { id: 'steer', label: 'Steer with SR', icon: Route },
+  { id: 'assure', label: 'Assure the SLA', icon: Gauge },
   { id: 'predict', label: 'Predict trouble', icon: TrendingUp },
   { id: 'reroute', label: 'Steer away early', icon: ShieldCheck },
   { id: 'cut', label: 'Sudden failure', icon: Scissors },
@@ -45,13 +53,32 @@ const NARRATION = {
       'Every link is shaped to a real capacity, and its loss, delay and load are measured live from the routers.',
       'A link health model trained on this lab’s own telemetry watches every link for warning signs (rising loss, delay, flaps) and estimates whether a degrading link will fail within the next 30 seconds.',
     ],
-    next: 'Deploy an intent',
+    next: 'Check a route against policies',
+  },
+  validate: {
+    title: 'Every route is checked before it is deployed',
+    say: [
+      'The operator types an intent in plain English; the path engine proposes an SR route for it.',
+      'Before anything reaches the routers, the route is checked against the network’s own policies (loop-free, label depth, hop limit, maintenance windows, bandwidth reservations) and the intent’s limits.',
+      'An operator puts a router of that route in maintenance: the same route is now rejected, and the engine finds one that passes.',
+    ],
+    next: 'Deploy the intent',
   },
   steer: {
     title: 'Segment Routing steers the traffic',
     say: [
       'The operator types an intent in plain English. It is translated, an SR path is chosen that meets the 30 ms latency target, and it is pushed to the routers.',
       'The head-end router pushes a stack of MPLS labels (segment IDs). Each label names a router to go through, so the packet follows this exact path, not just the IGP shortest path.',
+    ],
+    next: 'Watch the assurance loop',
+  },
+  assure: {
+    title: 'Is the policy still satisfied?',
+    say: [
+      'Every 10 seconds the assurance loop re-checks the deployed policy: links up, traffic on the SR path, labels in place, delay and loss within the intent’s limits.',
+      'An ML model trained on this lab compares the path’s headroom with the intent’s own limits and estimates the chance its SLA breaks soon.',
+      'Now a link on the path is flooded with traffic. When that risk crosses the alarm, the loop answers NO and re-evaluates the intent while the SLA is still met.',
+      'An anomaly watch also flags unusual telemetry, but it only warns: it never moves traffic by itself.',
     ],
     next: 'Inject a slow fault',
   },
@@ -87,7 +114,7 @@ const NARRATION = {
     title: 'Predict, then steer',
     say: [
       'The faults have been cleared and the lab is healthy again.',
-      'Links that degrade first: traffic moves before they fail. Sudden cuts: TI-LFA keeps packets flowing, with no prediction.',
+      'Congested links: the SLA risk model moves the intent before its SLA breaks. Links that degrade first: traffic moves before they fail. Sudden cuts: TI-LFA keeps packets flowing, with no prediction.',
     ],
     next: null,
   },
@@ -96,11 +123,13 @@ const NARRATION = {
 // Short talking points shown beside the map: one line each, the presenter fills in the rest.
 const POINTS = {
   network: ['22 FRR routers in three PoPs: North, Central and South', 'IS-IS with Segment Routing over MPLS', 'An ML model watches each link for signs of degrading'],
+  validate: ['The path engine proposes a route; nothing is deployed yet', 'It is checked against network policies and the intent’s own limits', 'A router in maintenance: the route is rejected, a compliant one is chosen'],
   steer: ['The intent is typed in plain English', 'An SR path is chosen that meets the 30 ms latency target', 'The head end pushes MPLS labels, so packets follow this exact path'],
+  assure: ['Every 10 s the loop asks: is the policy still satisfied?', 'An ML model estimates the chance this intent’s SLA breaks soon', 'High risk turns the answer to NO, and the intent is re-evaluated before the SLA breaks'],
   predict: ['3% packet loss on a link of the path, like a dirty optic', 'The link is still up and the SLA is still met', 'Once the degrading link’s risk crosses the alarm, the intent is moved'],
   reroute: ['Only the head end got a new label stack', 'No signalling and no state in the core', 'Now let the old link fail: the traffic has already left'],
   cut: ['A fibre cut gives no warning: nothing can predict it', 'TI-LFA keeps packets flowing within milliseconds', 'Later the controller moves the policy to the best path'],
-  recap: ['Degrading links: traffic moves before they fail', 'Sudden cuts: TI-LFA keeps packets flowing, no prediction needed', 'All faults cleared, the lab is healthy again'],
+  recap: ['Congestion: the SLA risk model moves traffic before the SLA breaks', 'Degrading links: traffic moves before they fail', 'Sudden cuts: TI-LFA keeps packets flowing, no prediction needed'],
 };
 
 const now = () => Date.now();
@@ -128,7 +157,7 @@ const C = {
 };
 const SERIF = `'Manrope', 'Inter', -apple-system, 'Segoe UI', sans-serif`;  // headings use the demo font
 
-function RiskChart({ series, threshold, marks }) {
+function RiskChart({ series, threshold, marks, startLabel = 'fault injected' }) {
   const W = 520, H = 160, P = { l: 34, r: 10, t: 12, b: 22 };
   const t0 = series.length ? series[0].t : now();
   const t1 = Math.max(t0 + 60000, series.length ? series[series.length - 1].t : now());
@@ -163,7 +192,7 @@ function RiskChart({ series, threshold, marks }) {
           <circle cx={x(series[series.length - 1].t)} cy={y(series[series.length - 1].p || 0)} r="3.5" fill={C.accent} />
         </>
       )}
-      <text x={P.l} y={H - 5} fontSize="9.5" fill={C.faint}>fault injected</text>
+      <text x={P.l} y={H - 5} fontSize="9.5" fill={C.faint}>{startLabel}</text>
       <text x={W - P.r} y={H - 5} textAnchor="end" fontSize="9.5" fill={C.faint}>{Math.round((t1 - t0) / 1000)} s</text>
     </svg>
   );
@@ -196,14 +225,14 @@ const Card = ({ children, className = '', style }) => (
 );
 
 // The predicted probability of failure as one large number and a quiet bar with the threshold marked.
-function RiskMeter({ p, threshold, link, outlook }) {
+function RiskMeter({ p, threshold, link, outlook, label }) {
   const isDown = /^down$/i.test(outlook || '');   // a dead link has no 'chance to fail': say it is down
   const v = useCountUp(isDown ? 100 : p == null ? 0 : p * 100, 700);
   const hot = isDown || (threshold != null && v >= threshold * 100);
   const tone = hot ? C.bad : v >= 40 ? C.warn : C.good;
   return (
     <div>
-      <Eyebrow>{isDown ? `Link ${link} is down` : `Chance degrading link ${link || '-'} fails within 30 s`}</Eyebrow>
+      <Eyebrow>{label || (isDown ? `Link ${link} is down` : `Chance degrading link ${link || '-'} fails within 30 s`)}</Eyebrow>
       <div className="flex items-baseline gap-3 mt-2">
         <div className="text-[56px] leading-none" style={{ fontFamily: SERIF, color: tone }}>{isDown ? 'Down' : <>{Math.round(v)}<span className="text-3xl">%</span></>}</div>
         {outlook && (
@@ -296,9 +325,98 @@ function BigKpi({ label, ms, hint, tone }) {
   );
 }
 
+// Policy Validation report of one route: the verdict and every rule behind it.
+function ValidationPanel({ report, maint, present }) {
+  if (!report) return <div className="text-sm" style={{ color: C.muted }}>Computing a route and checking it…</div>;
+  const ok = report.approved;
+  const rules = (report.checks || []).filter(c => c.state !== 'SKIP');
+  const tone = (st) => (st === 'PASS' ? C.good : st === 'WARN' ? C.warn : st === 'FAIL' ? C.bad : C.faint);
+  return (
+    <div>
+      <Eyebrow>Policy validation</Eyebrow>
+      <div className="flex items-baseline gap-3 mt-2">
+        <div key={report.verdict} className="demo-fade text-[44px] leading-none font-semibold" style={{ fontFamily: SERIF, color: ok ? C.good : C.bad }}>
+          {ok ? 'Approved' : 'Rejected'}
+        </div>
+      </div>
+      <div className="mt-2 text-[15px]" style={{ color: C.ink }}>{(report.path || []).join('  →  ')}</div>
+      <div className="text-xs mt-1" style={{ color: ok ? C.muted : C.bad }}>{report.summary}</div>
+      {maint && <div className="text-xs mt-1" style={{ color: C.warn }}>{maint} is in a maintenance window</div>}
+      <ul className={`mt-4 space-y-1.5 ${present ? 'text-[14px]' : 'text-[13px]'}`}>
+        {rules.map(c => (
+          <li key={c.id} className="flex items-start gap-2" title={c.detail}>
+            <span className="mt-[6px] w-1.5 h-1.5 rounded-full shrink-0" style={{ background: tone(c.state) }} />
+            <span style={{ color: c.state === 'FAIL' ? C.ink : C.body }}>
+              {c.label}
+              {c.state === 'FAIL' && <span className="block text-xs" style={{ color: C.bad }}>{c.detail}</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const CHECK_NAMES = {
+  adjacency: 'Links up', path: 'On SR path', labels: 'Labels', sla: 'Delay & loss', utilization: 'Load',
+  forecast: 'Link forecast', sla_risk: 'SLA risk (ML)', anomaly: 'Anomaly watch', ml_risk: 'Congestion (ML)', bgp: 'BGP',
+};
+const STATE_TONE = { SATISFIED: 'good', AT_RISK: 'warn', VIOLATED: 'bad', UNKNOWN: 'faint' };
+
+// One assurance cycle: the loop's answer, every check behind it, and the SLA it has kept so far.
+function AssurancePanel({ latest, report, present }) {
+  if (!latest) return <div className="text-sm" style={{ color: C.muted }}>Waiting for the first assurance cycle (every 10 s)…</div>;
+  const yes = !!latest.satisfied;
+  const checks = (latest.checks || []).filter(c => CHECK_NAMES[c.check]);
+  const an = latest.sla_ml?.anomaly;
+  return (
+    <div>
+      <Eyebrow>Policy still satisfied?</Eyebrow>
+      <div className="flex items-baseline gap-3 mt-2">
+        <div key={yes ? 'y' : 'n'} className="demo-fade text-[56px] leading-none font-semibold" style={{ fontFamily: SERIF, color: yes ? C.good : C.bad }}>{yes ? 'YES' : 'NO'}</div>
+        <span className="text-xs" style={{ color: C.faint }}>cycle {String(latest.ts || '').slice(11, 19)} · every 10 s</span>
+      </div>
+      {!yes && latest.trigger && (
+        <div className="text-sm mt-2" style={{ color: C.warn }}>Re-evaluating the intent{latest.trigger === 'predicted' ? ' before the SLA breaks' : ''}</div>
+      )}
+      <div className="flex flex-wrap gap-1.5 mt-4">
+        {checks.map(c => {
+          const tone = STATE_TONE[c.state] || 'faint';
+          return (
+            <span key={c.check} title={c.detail} className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs"
+                  style={{ background: tone === 'good' ? C.goodSoft : tone === 'warn' ? C.warnSoft : tone === 'bad' ? C.badSoft : C.sunk, color: C.body }}>
+              <span className="w-1.5 h-1.5 rounded-full" style={{ background: C[tone] || C.faint }} />{CHECK_NAMES[c.check]}
+            </span>
+          );
+        })}
+      </div>
+      {an && (
+        <div className="text-xs mt-3" style={{ color: an.links?.length ? C.warn : C.faint }}>
+          Anomaly watch: {an.links?.length ? `unusual telemetry on ${an.links.join(', ')} (warns only, never moves traffic)` : 'every hop looks normal'}
+        </div>
+      )}
+      {report?.compliance_pct != null && (
+        <div className="flex items-baseline justify-between gap-3 mt-4 pt-4" style={{ borderTop: `1px solid ${C.line}` }}>
+          <span className="text-sm" style={{ color: C.muted }}>SLA met during the demo</span>
+          <span className={`tabular-nums font-semibold ${present ? 'text-3xl' : 'text-2xl'}`} style={{ color: report.compliance_pct >= 99 ? C.good : C.warn }}>
+            {report.compliance_pct}%
+          </span>
+        </div>
+      )}
+      {report?.violations != null && (
+        <div className="text-xs mt-1" style={{ color: C.faint }}>
+          {report.violations} SLA violation{report.violations === 1 ? '' : 's'} · {report.samples} cycles checked
+        </div>
+      )}
+    </div>
+  );
+}
+
 const HEADLINE = {
   network: 'A live ISP backbone of 22 routers',
+  validate: 'Every route is checked before it is deployed',
   steer: 'SR labels pin the voice traffic to its path',
+  assure: 'Is the policy still satisfied?',
   predict: 'The link degrades, and the model notices',
   reroute: 'Traffic moved before the link failed',
   cut: 'A sudden cut, and the fallback steps in',
@@ -345,6 +463,11 @@ export default function LiveDemo() {
   const [watch, setWatch] = useState({ target: null, cut: null, oldPath: null, cutPath: null });
   const fcBusy = useRef(false);
   const [outage, setOutage] = useState(null);           // data-plane failover measured by host-to-host pings during the cut
+  const [assure, setAssure] = useState(null);           // latest assurance cycle of the demo intent
+  const [aHist, setAHist] = useState([]);               // recent assurance cycles (for the SLA risk chart)
+  const [slaRep, setSlaRep] = useState(null);           // SLA report of the demo intent since the demo started
+  const [pv, setPv] = useState(null);                   // policy validation: { first, rejected, final, router }
+  const maintRef = useRef(null);                        // maintenance params before the demo changed them
 
   const dep = useMemo(() => deps.find(d => d.intent_id === intentId) || null, [deps, intentId]);
   const S = STAGES[stage].id;
@@ -372,11 +495,26 @@ export default function LiveDemo() {
   }, [loadFast, loadForecast]);
   useEffect(() => {
     if (!intentId) return undefined;
-    const load = () => intentApi.assurance(intentId).then(r => setEvents(r.events || [])).catch(() => {});
+    const load = () => intentApi.assurance(intentId).then(r => {
+      setEvents(r.events || []); setAssure(r.latest || null); setAHist(r.history || []);
+    }).catch(() => {});
     load();
-    const t = setInterval(load, 4000);
+    const t = setInterval(load, 3000);
     return () => clearInterval(t);
   }, [intentId]);
+
+  // SLA compliance of the demo intent since the demo started (shown in the assurance step and the recap)
+  const wantSla = ['assure', 'recap'].includes(STAGES[stage].id);
+  useEffect(() => {
+    if (!intentId || !wantSla) return undefined;
+    const load = () => {
+      const win = Math.max(60, Math.ceil((now() - (m.tStart || now())) / 1000) + 20);
+      intentApi.sla(intentId, win).then(setSlaRep).catch(() => {});
+    };
+    load();
+    const t = setInterval(load, 5000);
+    return () => clearInterval(t);
+  }, [intentId, wantSla, m.tStart]);
 
   useEffect(() => {
     if (!outage?.running) return undefined;
@@ -393,6 +531,10 @@ export default function LiveDemo() {
       try {
         fetch('/api/lab/faults', { method: 'DELETE', keepalive: true });
         if (id) fetch(`/api/intents/${id}/withdraw`, { method: 'POST', keepalive: true });
+        if (maintRef.current) {
+          fetch('/api/network-policies', { method: 'PUT', keepalive: true, headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ changes: [{ id: 'maintenance', params: maintRef.current }], by: 'live demo' }) });
+        }
       } catch { /* best effort */ }
     };
     window.addEventListener('pagehide', cleanup);
@@ -450,9 +592,34 @@ export default function LiveDemo() {
     }
   }, [S, dep, watch, m.tFault, m.tCut, m.tReactive]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // assurance step: the ML risk crossing its alarm, the loop answering NO, the intent leaving the loaded link
+  useEffect(() => {
+    if (!m.tLoad || !assure || !(assure.t > (watch.aSeen || 0))) return;
+    if (assure.sla_ml?.at_risk && !m.tBreach) {
+      mark('tBreach');
+      say(`SLA breach risk ${pct(assure.sla_ml.p_breach)} (alarm at ${pct(assure.sla_ml.threshold)})${assure.sla_ml.drivers?.length ? `: ${assure.sla_ml.drivers.slice(0, 2).join('; ')}` : ''}`, 'warn');
+    }
+    if (assure.satisfied === false && !m.tNo) {
+      mark('tNo');
+      say('Policy still satisfied? NO: the intent is re-evaluated', 'warn');
+    }
+  }, [assure, m.tLoad]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (m.tLoad && !m.tAssureMoved && dep && watch.aTarget && !dep.links.includes(watch.aTarget)) {
+      mark('tAssureMoved');
+      say(`Re-evaluated: ${dep.path.join(' → ')} (off ${watch.aTarget}), SLA still met`, 'good');
+    }
+  }, [dep, watch.aTarget, m.tLoad, m.tAssureMoved]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => { const t = setInterval(() => setTick(x => x + 1), 1000); return () => clearInterval(t); }, []);
   // the assurance loop will not move an intent twice within its cooldown: wait it out before the sudden cut
   const cutWait = m.tRerouted ? Math.max(0, Math.ceil((m.tRerouted + cooldown * 1000 + 3000 - now()) / 1000)) : 0;
+  // same for the slow fault after the assurance step's move (the forecaster needs ~2 cycles anyway, so less wait)
+  const assureWait = m.tAssureMoved ? Math.max(0, Math.ceil((m.tAssureMoved + cooldown * 1000 - 15000 - now()) / 1000)) : 0;
+  const S0 = STAGES[stage].id;
+  const loadPending = S0 === 'assure' && !!m.tLoad && !m.tAssureMoved;
+  const waitS = S0 === 'reroute' ? cutWait : S0 === 'assure' ? assureWait : 0;
+  const nextBlocked = loadPending || waitS > 0;
 
   // ------------------------------------------------------------------ actions
   const run = async (label, fn) => {
@@ -490,6 +657,65 @@ export default function LiveDemo() {
     await intentApi.computePath(id);
     await intentApi.deploy(id);
     say('Deployed as SR-MPLS policy on the head ends', 'good');
+  });
+
+  // ---- policy validation step: propose a route (nothing deployed), validate it, then a maintenance window
+  const ensureIntent = async () => {
+    const mine = (await intentApi.list({ limit: 100 }).catch(() => ({ items: [] }))).items || [];
+    const stored = mine.find(i => i.id === intentId && i.name === DEMO_NAME) || mine.find(i => i.name === DEMO_NAME);
+    let id = stored?.id;
+    if (!id) {
+      say(`Intent: "${DEMO_TEXT}"`);
+      id = (await intentApi.submit(DEMO_TEXT, DEMO_NAME))?.intents?.[0]?.id;
+      if (!id) throw new Error('The backend did not create an intent.');
+    }
+    setIntentId(id); try { localStorage.setItem(LS_KEY, id); } catch { /* private mode */ }
+    return id;
+  };
+  const proposeRoute = () => run('Computing and checking a route…', async () => {
+    const id = await ensureIntent();
+    const deployed = deps.some(d => d.intent_id === id);
+    if (!deployed) await intentApi.computePath(id);
+    const r = await intentApi.validateRoute(id);
+    setPv({ first: r, final: r });
+    say(`Route ${r.path.join(' → ')}: ${r.verdict.toLowerCase().replace(/_/g, ' ')}`, r.approved ? 'good' : 'bad');
+  });
+  const setMaintenance = (params) => intentApi.updateNetworkPolicies([{ id: 'maintenance', params }], 'live demo');
+  const startMaintenance = () => run('Starting a maintenance window…', async () => {
+    const path = pv?.final?.path || [];
+    const core = path.filter(r => /^P\d/.test(r));
+    const router = core[Math.floor(core.length / 2)] || path[Math.floor(path.length / 2)];
+    if (!router) throw new Error('No route to check yet.');
+    if (!maintRef.current) {
+      const rule = ((await intentApi.networkPolicies()).rules || []).find(r => r.id === 'maintenance');
+      maintRef.current = rule?.params || { routers: [], links: [] };
+    }
+    await setMaintenance({ routers: [...new Set([...(maintRef.current.routers || []), router])], links: maintRef.current.links || [] });
+    const r = await intentApi.validateRoute(intentId, path);
+    setPv(x => ({ ...x, router, rejected: r, final: r }));
+    say(`${router} put in maintenance: route ${path.join(' → ')} ${r.approved ? 'still approved' : 'rejected'}`, r.approved ? 'info' : 'bad');
+  });
+  const findCompliant = () => run('Finding a compliant route…', async () => {
+    await intentApi.computePath(intentId);
+    const r = await intentApi.validateRoute(intentId);
+    setPv(x => ({ ...x, final: r }));
+    say(`Compliant route ${r.path.join(' → ')}: ${r.verdict.toLowerCase().replace(/_/g, ' ')}`, r.approved ? 'good' : 'bad');
+  });
+  const endMaintenance = async () => {
+    if (!maintRef.current) return;
+    const before = maintRef.current;
+    maintRef.current = null;
+    await setMaintenance(before).catch(() => {});
+    if (pv?.router) say(`Maintenance on ${pv.router} is over`, 'info');
+  };
+
+  const addLoad = () => run('Congesting a link…', async () => {
+    const link = pickLink(dep);
+    if (!link) throw new Error('The intent has no link to load yet; wait for its deployment to show.');
+    setWatch(w => ({ ...w, aTarget: link, aOldPath: dep.path, aOldPolicies: dep.sr_policies, aSeen: assure?.t || 0 }));
+    await intentApi.startFault({ link, kind: 'congest', level: LOAD_PCT, seconds: 180 });
+    mark('tLoad');
+    say(`Heavy traffic on ${link} (${LOAD_PCT}% of its capacity): queues build and delay climbs, the SLA is still met`, 'warn');
   });
 
   const injectSlow = () => run('Injecting a slow fault…', async () => {
@@ -540,6 +766,8 @@ export default function LiveDemo() {
     await intentApi.clearFault().catch(() => {});
     if (dep) await intentApi.withdraw(dep.intent_id).catch(() => {});   // nothing of the demo stays on the network
     setStage(0); setReached(0); setOutage(null); setM({}); setSeriesBy({}); setLog([]); setWatch({ target: null, cut: null, oldPath: null, cutPath: null });
+    setAssure(null); setAHist([]); setSlaRep(null); setPv(null);
+    await endMaintenance();
   });
 
   const go = async (i) => {
@@ -547,9 +775,14 @@ export default function LiveDemo() {
     if (!next) return;
     if (!m.tStart) mark('tStart');
     setStage(i);
+    if (next === 'validate' && !pv) await proposeRoute();
+    if (next === 'steer') await endMaintenance();
     if (next === 'steer' && !dep) await deployIntent();
     else if (next === 'steer' && !log.length) say(`Using the deployed demo intent on ${dep.path.join(' → ')}`, 'good');
-    if (next === 'predict' && !m.tFault) await injectSlow();
+    if (next === 'predict' && !m.tFault) {
+      if (watch.aTarget) await intentApi.clearFault(watch.aTarget).catch(() => {});   // the congestion step is over
+      await injectSlow();
+    }
     if (next === 'cut' && !m.tCut) await cutNew();
     if (next === 'recap') await clearAll();
   };
@@ -558,7 +791,7 @@ export default function LiveDemo() {
   useEffect(() => {
     const onKey = (e) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || busy) return;
-      if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); if (ahead) setStage(stage + 1); else if (NARRATION[S].next && !(S === 'reroute' && cutWait > 0)) go(stage + 1); }
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); if (ahead) setStage(stage + 1); else if (S === 'validate' && pvAction) pvAction.fn(); else if (S === 'assure' && !m.tLoad) addLoad(); else if (NARRATION[S].next && !nextBlocked) go(stage + 1); }
       if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); setStage(s => Math.max(0, s - 1)); }
       if (e.key === 'f' || e.key === 'F') { e.preventDefault(); togglePresent(); }
       if (e.key === 'Escape' && present) { setPresent(false); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
@@ -573,7 +806,23 @@ export default function LiveDemo() {
   const since = (t) => (t ? `t+${Math.round((t - t0) / 1000)} s` : '');
   const thr = forecast?.model?.thresholds?.FAIL;
   const showOld = (S === 'reroute' || S === 'cut' || S === 'recap') && watch.oldPath && dep && !sameList(watch.oldPath, dep.path);
-  const altPath = S === 'cut' && watch.cutPath && dep && !sameList(watch.cutPath, dep.path) ? watch.cutPath : showOld ? watch.oldPath : [];
+  const pvAction = S === 'validate' && pv?.first && !pv.rejected ? { label: 'Put a router in maintenance', fn: startMaintenance }
+    : S === 'validate' && pv?.rejected && !pv.final?.approved ? { label: 'Find a compliant route', fn: findCompliant } : null;
+  const shownPath = S === 'network' ? [] : S === 'validate' ? (pv?.final?.path || []) : (dep?.path || []);
+  const showAOld = S === 'assure' && m.tAssureMoved && watch.aOldPath && dep && !sameList(watch.aOldPath, dep.path);
+  const altPath = S === 'validate' ? (pv?.rejected && pv.final?.approved && !sameList(pv.rejected.path, pv.final.path) ? pv.rejected.path : [])
+    : S === 'cut' && watch.cutPath && dep && !sameList(watch.cutPath, dep.path) ? watch.cutPath
+    : showOld ? watch.oldPath : showAOld ? watch.aOldPath : [];
+  const aSeries = aHist.filter(h => h.sla_ml && h.t * 1000 >= (m.tStart || 0) - 30000).map(h => ({ t: h.t * 1000, p: h.sla_ml.p_breach || 0 }));
+  const aMarks = (() => {
+    const out = [];
+    const after = aHist.filter(h => h.t > (watch.aSeen || 0) && m.tLoad);
+    const first = (f) => after.find(f);
+    const r = first(h => h.sla_ml?.at_risk); if (r) out.push({ t: r.t * 1000, label: 'risk alarm', color: C.warn });
+    const mv = first(h => h.reevaluation); if (mv) out.push({ t: mv.t * 1000 + 1, label: 'NO → re-evaluated', color: C.good });
+    return out;
+  })();
+  const aFwdOld = (watch.aOldPolicies || []).find(p => p.direction === 'forward') || watch.aOldPolicies?.[0];
   const liveRisk = watched && forecast?.links?.[watched];
   const backendEvents = events
     .map(e => ({ ...e, ms: Date.parse(e.ts) }))
@@ -592,13 +841,18 @@ export default function LiveDemo() {
   const risky = liveRisk && thr != null && liveRisk.p_fail >= thr;
   const status = downFault ? { text: `${downFault.link} is down`, dot: C.bad }
     : risky ? { text: 'Failure predicted', dot: C.warn }
-    : faults.length ? { text: `${faults[0].link} is degrading`, dot: C.warn }
+    : faults.length ? { text: `${faults[0].link} is ${faults[0].kind === 'congest' ? 'congested' : 'degrading'}`, dot: C.warn }
+    : S === 'validate' && pv?.router && maintRef.current ? { text: `${pv.router} in maintenance`, dot: C.warn }
     : dep ? { text: 'SLA protected', dot: C.good }
     : { text: 'Lab ready', dot: C.good };
   const big = present ? 'text-[17px]' : 'text-[15px]';
 
   // the measured timings, shown as short rows once they exist
   const timings = [
+    ...(m.tLoad ? [
+      { label: 'Load → SLA risk alarm', ms: m.tBreach ? m.tBreach - m.tLoad : null, tone: C.warn },
+      { label: 'Load → policy re-evaluated', ms: m.tAssureMoved ? m.tAssureMoved - m.tLoad : null, tone: C.good },
+    ] : []),
     { label: 'Fault → predicted', ms: m.tPredicted && m.tFault ? m.tPredicted - m.tFault : null, tone: C.warn },
     { label: 'Fault → steered away', ms: m.tRerouted && m.tFault ? m.tRerouted - m.tFault : null, tone: C.good },
     { label: 'Steered ahead of failure', ms: lead, tone: C.accent },
@@ -618,7 +872,8 @@ export default function LiveDemo() {
   faults.forEach(f => {
     const r = forecast?.links?.[f.link];
     linkState[f.link] = { ...(linkState[f.link] || {}), fault: f.kind,
-      label: f.kind === 'down' ? `${f.link} down` : `${f.link} · ${f.level}% loss${r ? ` · ${pct(r.p_fail)} risk` : ''}` };
+      label: f.kind === 'down' ? `${f.link} down` : f.kind === 'congest' ? `${f.link} · congested`
+        : `${f.link} · ${f.level}% loss${r ? ` · ${pct(r.p_fail)} risk` : ''}` };
   });
   const hostFor = (router) => (topo.hosts || []).find(h => h.router === router && !h.vrf);
   const srcHost = dep?.path?.length ? hostFor(dep.path[0]) : null;
@@ -667,12 +922,30 @@ export default function LiveDemo() {
                     style={{ background: C.accent, color: C.onAccent }}>
               Next<ChevronRight className="w-4 h-4" />
             </button>
+          ) : pvAction ? (
+            <button onClick={pvAction.fn} disabled={!!busy}
+                    className="ml-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+                    style={{ background: C.accent, color: C.onAccent }}>
+              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null}{busy || pvAction.label}
+              {!busy && <ChevronRight className="w-4 h-4" />}
+            </button>
+          ) : S === 'assure' && !m.tLoad ? (
+            <button onClick={addLoad} disabled={!!busy || !dep}
+                    className="ml-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+                    style={{ background: C.accent, color: C.onAccent }}>
+              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null}{busy || 'Congest a link on the path'}
+              {!busy && <ChevronRight className="w-4 h-4" />}
+            </button>
+          ) : loadPending ? (
+            <span className="ml-1 inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm" style={{ background: C.sunk, color: C.body }}>
+              <Loader2 className="w-4 h-4 animate-spin" />Waiting for the assurance loop…
+            </span>
           ) : n.next ? (
-            <button onClick={() => go(stage + 1)} disabled={!!busy || (S === 'reroute' && cutWait > 0)}
+            <button onClick={() => go(stage + 1)} disabled={!!busy || nextBlocked}
                     className="ml-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
                     style={{ background: C.accent, color: C.onAccent }}>
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-              {busy || (S === 'reroute' && cutWait > 0 ? `${n.next} in ${cutWait} s` : n.next)}
+              {busy || (waitS > 0 ? `${n.next} in ${waitS} s` : n.next)}
               {!busy && <ChevronRight className="w-4 h-4" />}
             </button>
           ) : S === 'predict' ? (
@@ -682,7 +955,7 @@ export default function LiveDemo() {
           ) : null}
         </div>
       </header>
-      {compact && m.tFault && (
+      {compact && (m.tFault || m.tLoad) && (
         <div className="flex flex-wrap gap-x-8 gap-y-1 px-6 py-2 text-sm border-b" style={{ borderColor: C.line, background: 'rgba(9, 13, 22, 0.92)' }}>
           {liveRisk && <span style={{ color: C.muted }}>Risk on {watched}<span className="ml-2 font-semibold tabular-nums" style={{ color: thr != null && liveRisk.p_fail >= thr ? C.bad : C.ink }}>{pct(liveRisk.p_fail)}</span></span>}
           {timings.map(t => (
@@ -717,9 +990,9 @@ export default function LiveDemo() {
         <Card className="!p-0 overflow-hidden relative">
           <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 px-6 pt-5 pr-36">
             <div key={`hl-${S}`} className={`demo-fade font-semibold tracking-tight ${present ? 'text-3xl' : 'text-2xl'}`}>{HEADLINE[S]}</div>
-            {dep && S !== 'network' && (
+            {shownPath.length > 0 && (
               <div className="text-sm" style={{ color: C.muted }}>
-                SR path <span className="ml-1.5 font-medium" style={{ color: C.ink }}>{dep.path.join(' → ')}</span>
+                {S === 'validate' ? 'Proposed route' : 'SR path'} <span className="ml-1.5 font-medium" style={{ color: C.ink }}>{shownPath.join(' → ')}</span>
                 {altPath.length > 0 && <span className="ml-3 line-through" style={{ color: C.faint }}>{altPath.join(' → ')}</span>}
               </div>
             )}
@@ -730,12 +1003,12 @@ export default function LiveDemo() {
             {detailed ? 'Simple map' : 'Detailed map'}
           </button>
           {detailed ? (
-            <IspBackboneMap apiBase="/api" activePath={S === 'network' ? [] : (dep?.path || [])} altPath={altPath} showAlt={altPath.length > 0}
+            <IspBackboneMap apiBase="/api" activePath={shownPath} altPath={altPath} showAlt={altPath.length > 0}
                             isLive dataplaneMode={dataplane} focusPath={false} showZones showMetrics fullscreenOverlay={topBar(true)}
                             riskLinks={Object.fromEntries(Object.entries(linkState).filter(([, v]) => v.fault !== 'down').map(([k, v]) => [k, v.label]))} />
           ) : (
             <div className="px-2 pb-1">
-              <DemoTopology path={S === 'network' ? [] : (dep?.path || [])} oldPath={altPath} linkState={linkState}
+              <DemoTopology path={shownPath} oldPath={altPath} linkState={linkState}
                             srcHost={S === 'network' ? null : srcHost} dstHost={S === 'network' ? null : dstHost}
                             sids={fwd?.labels || []} />
             </div>
@@ -776,6 +1049,60 @@ export default function LiveDemo() {
             <Card className="demo-fade">
               <Eyebrow>Labels pushed at {fwd?.headend || 'the head end'}</Eyebrow>
               <div className="mt-3"><PacketStack policy={fwd} path={dep?.path} /></div>
+            </Card>
+          )}
+
+          {S === 'validate' && (
+            <Card className="demo-fade">
+              <ValidationPanel report={pv?.final} maint={maintRef.current ? pv?.router : null} present={present} />
+              {pv?.rejected && pv.final?.approved && (
+                <div className="mt-4 pt-3 text-xs" style={{ borderTop: `1px solid ${C.line}`, color: C.muted }}>
+                  Rejected first: <span className="line-through">{pv.rejected.path.join(' → ')}</span>
+                  <span className="block mt-0.5" style={{ color: C.bad }}>{(pv.rejected.failed || []).map(f => f.detail || f.label || f).join('; ')}</span>
+                </div>
+              )}
+            </Card>
+          )}
+
+          {S === 'assure' && (
+            <>
+              <Card className="demo-fade">
+                <AssurancePanel latest={assure} report={slaRep} present={present} />
+              </Card>
+              <Card className="demo-fade">
+                <RiskMeter p={assure?.sla_ml?.p_breach} threshold={assure?.sla_ml?.threshold}
+                           label="Chance this intent’s SLA breaks soon (ML)"
+                           outlook={assure?.sla_ml ? (assure.sla_ml.at_risk ? 'at risk' : 'ok') : null} />
+                {assure?.sla_ml?.at_risk && assure.sla_ml.drivers?.length > 0 && (
+                  <ul className="mt-3 space-y-1">
+                    {assure.sla_ml.drivers.slice(0, 3).map(d => <li key={d} className="text-xs" style={{ color: C.body }}>· {d}</li>)}
+                  </ul>
+                )}
+                {!assure?.sla_ml && assure && <div className="text-sm mt-3" style={{ color: C.warn }}>SLA risk model not available.</div>}
+                {aSeries.length > 1 && (
+                  <div className="mt-4">
+                    <RiskChart series={aSeries} threshold={assure?.sla_ml?.threshold} marks={aMarks} startLabel="demo start" />
+                  </div>
+                )}
+              </Card>
+              {m.tAssureMoved && (
+                <Card className="demo-fade">
+                  <PathRow tone="old" title={`Before · ${watch.aTarget} congested`} path={watch.aOldPath} labels={aFwdOld?.pushed || aFwdOld?.labels} />
+                  <PathRow tone="new" title="After · re-evaluated, SLA still met" path={dep?.path} labels={fwd?.pushed || fwd?.labels} />
+                </Card>
+              )}
+            </>
+          )}
+
+          {S === 'recap' && slaRep?.compliance_pct != null && (
+            <Card className="demo-fade">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-sm" style={{ color: C.muted }}>SLA met during the demo</span>
+                <span className="tabular-nums font-semibold text-3xl" style={{ color: slaRep.compliance_pct >= 99 ? C.good : C.warn }}>{slaRep.compliance_pct}%</span>
+              </div>
+              <div className="text-xs mt-1" style={{ color: C.faint }}>
+                {slaRep.samples} assurance cycles · {slaRep.violations} violation{slaRep.violations === 1 ? '' : 's'} · {slaRep.reroutes ?? slaRep.moves?.length ?? 0} policy moves
+              </div>
             </Card>
           )}
 
@@ -844,7 +1171,7 @@ export default function LiveDemo() {
             </Card>
           )}
 
-          {m.tFault && (
+          {(m.tFault || (m.tLoad && S !== 'assure')) && (
             <Card className="demo-fade">
               <div className={S === 'recap' ? 'space-y-5' : 'space-y-3'}>
                 {timings.map(t => (
