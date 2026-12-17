@@ -16,7 +16,10 @@ Every ``interval`` seconds, for each policy installed by the deployer:
 * labels      - (SR-MPLS deployments) the pushed label stack, followed through every router's MPLS
                 table (ip -M route), lands on the policy path
 
-Each check is SATISFIED / AT_RISK / VIOLATED; the policy status is the worst.
+Each check is SATISFIED / AT_RISK / VIOLATED; the policy status is the worst. When it is not SATISFIED,
+``root_cause`` (sla.py) names the check and the link / hop / router that best explains it. Every cycle is
+stored in SQLite (``assurance_samples``, kept ``ASSURANCE_RETENTION_DAYS``), so SLA reports (compliance %,
+violation episodes, MTTR, reroutes) survive controller restarts.
 "Policy still satisfied?" is Yes for SATISFIED (and for AT_RISK that has not
 persisted). Re-evaluation runs when VIOLATED persists for ``violated_cycles``
 cycles or AT_RISK for ``at_risk_cycles`` cycles, at most once per
@@ -35,6 +38,7 @@ from typing import Any, Callable, Deque, Dict, List, Optional
 from fastapi import APIRouter, HTTPException
 
 from .schemas import IntentAnalysis
+from .sla import root_cause, sla_report
 from .telemetry import trust
 
 ORDER = {"SATISFIED": 0, "AT_RISK": 1, "VIOLATED": 2, "UNKNOWN": 1}
@@ -173,6 +177,7 @@ def default_config() -> Dict[str, float]:
         "cooldown_sec": float(env("ASSURANCE_COOLDOWN_SEC", 45)),
         "forecast_cycles": float(env("ASSURANCE_FORECAST_CYCLES", 2)),
         "forecast_urgent_p": float(env("ASSURANCE_FORECAST_URGENT_P", 0.8)),
+        "retention_days": float(env("ASSURANCE_RETENTION_DAYS", 7)),
     }
 
 
@@ -196,6 +201,7 @@ class AssuranceEngine:
         self._busy = threading.Lock()
         self.enabled = os.environ.get("ASSURANCE_ENABLED", "1") != "0"
         self.blind_since: Optional[float] = None
+        self._last_prune = 0.0
 
     def start(self) -> None:
         if self._thread or not self.enabled:
@@ -240,6 +246,14 @@ class AssuranceEngine:
                         self.service.repo.add_event(key, snap["ts"], "ALERT",
                                                     "Controller blind: " + "; ".join(tr["telemetry_issues"]) +
                                                     ". Automatic changes paused; last good forwarding state kept.")
+                # Record the blind cycle as UNKNOWN: SLA reports show it as "no data" (never as compliant) and say why.
+                why = "controller blind: " + "; ".join(tr["telemetry_issues"])
+                for key, dep in self.deployer.deployments().items():
+                    self._store(key, {"t": time.time(), "ts": snap["ts"], "status": "UNKNOWN", "satisfied": False,
+                                      "path": dep.get("path"), "checks": [],
+                                      "root_cause": {"check": "telemetry", "state": "UNKNOWN", "element": None,
+                                                     "element_type": None, "reason": why, "contributing": [],
+                                                     "severity": "UNKNOWN"}})
                 return {key: {"skipped": "telemetry untrusted", "issues": tr["telemetry_issues"]}
                         for key in self.deployer.deployments()}
             if self.blind_since:
@@ -275,6 +289,7 @@ class AssuranceEngine:
         bgp = self.bgp_view(l3) if self.bgp_routers else None
         checks = evaluate_checks(path, constraints, risk, trace, sla, self.cfg, trace_path=l3, bgp=bgp)
         status = worst([c["state"] for c in checks if c["state"] != "UNKNOWN"])
+        cause = root_cause(checks, risk, l3)
         hist = self.history.setdefault(key, deque(maxlen=120))
         prev = hist[-1]["status"] if hist else None
         now = time.time()
@@ -291,12 +306,14 @@ class AssuranceEngine:
                  "forecast": {k: fc.get(k) for k in ("p_fail", "p_degrade", "worst_link", "worst_outlook",
                                                      "predicted_links")} if fc else None,
                  "forecast_p": fc_p,
-                 "trace": trace.get("routers"), "sla": sla, "trigger": trigger}
+                 "trace": trace.get("routers"), "sla": sla, "trigger": trigger, "root_cause": cause}
         hist.append(entry)
         if status != prev:
-            self.service.repo.add_event(key, snap["ts"], f"ASSURANCE_{status}",
-                                        "; ".join(f"{c['check']}: {c['detail']}" for c in checks if c["state"] != "SATISFIED")
-                                        or "all checks satisfied")
+            detail = "; ".join(f"{c['check']}: {c['detail']}" for c in checks if c["state"] != "SATISFIED") \
+                or "all checks satisfied"
+            if cause:
+                detail = f"likely cause: {cause['reason']} | {detail}"
+            self.service.repo.add_event(key, snap["ts"], f"ASSURANCE_{status}", detail)
         if trigger:
             self.last_reroute[key] = now
             reason = "; ".join(f"{c['check']}: {c['detail']}" for c in checks if c["state"] in ("VIOLATED", "AT_RISK"))
@@ -308,7 +325,65 @@ class AssuranceEngine:
                 ev = {"ts": snap["ts"], "trigger": trigger, "reason": reason, "outcome": "ERROR", "detail": str(exc)}
             self.reevaluations.setdefault(key, deque(maxlen=50)).append(ev)
             entry["reevaluation"] = ev
+        self._store(key, entry)
         return entry
+
+    # ------------------------------------------------------------ SLA history
+    def _store(self, key: str, entry: Dict[str, Any]) -> None:
+        repo = self.service.repo
+        if not hasattr(repo, "add_sample"):
+            return
+        try:
+            repo.add_sample(key, entry)
+            now = time.time()
+            if now - self._last_prune > 3600:
+                self._last_prune = now
+                repo.prune_samples(now - self.cfg.get("retention_days", 7) * 86400)
+        except Exception:  # pragma: no cover - history is best effort, never break the loop
+            pass
+
+    def sla(self, key: str, window_sec: float = 3600.0, until: Optional[float] = None) -> Dict[str, Any]:
+        """SLA report for one intent over the last ``window_sec`` seconds (from stored samples)."""
+        rec = self.service._get(key)
+        until = until or time.time()
+        since = until - window_sec
+        samples = self.service.repo.samples(key, since, until)
+        rep = sla_report(samples, since, until, max_gap_sec=3 * self.cfg["interval_sec"])
+        last = samples[-1] if samples else None
+        return dict(rep, intent_id=key, name=rec.get("name"), intent_status=rec.get("status"),
+                    deployed=bool(self.deployer.get(key)),
+                    current={"status": last["status"], "ts": last["ts"], "path": last["path"],
+                             "root_cause": last["root_cause"]} if last else None)
+
+    def summary(self, window_sec: float = 3600.0) -> Dict[str, Any]:
+        """SLA report of every intent that is deployed or has samples in the window, plus fleet totals."""
+        until = time.time()
+        keys = list(dict.fromkeys(list(self.deployer.deployments()) +
+                                  self.service.repo.sampled_intents(until - window_sec)))
+        rows = []
+        for k in keys:
+            try:
+                r = self.sla(k, window_sec, until)
+            except Exception:
+                continue  # intent deleted since
+            r.pop("timeline", None)
+            r["episodes"] = r["episodes"][-5:]
+            rows.append(r)
+        obs = sum(r["observed_sec"] or 0 for r in rows)
+        ok = sum((r["time_sec"]["SATISFIED"] or 0) + (r["time_sec"]["AT_RISK"] or 0) for r in rows)
+        causes: Dict[str, int] = {}
+        for r in rows:
+            for c, n in r["breaches_by_check"].items():
+                causes[c] = causes.get(c, 0) + n
+        mttrs = [r["mttr_sec"] for r in rows if r["mttr_sec"] is not None]
+        return {"window_sec": window_sec, "until": until, "intents": rows,
+                "totals": {"intents": len(rows), "deployed": sum(1 for r in rows if r["deployed"]),
+                           "compliance_pct": round(100.0 * ok / obs, 2) if obs else None,
+                           "violations": sum(r["violations"] for r in rows),
+                           "open_violations": sum(1 for r in rows if r["open_violation"]),
+                           "reroutes": sum(r["reroutes"] for r in rows),
+                           "mttr_sec": round(sum(mttrs) / len(mttrs), 1) if mttrs else None,
+                           "breaches_by_check": dict(sorted(causes.items(), key=lambda kv: -kv[1]))}}
 
     def bgp_view(self, l3_path: List[str]) -> Optional[Dict[str, Any]]:
         """Session state of the BGP speakers on the path; a session to the next/previous hop is critical."""
@@ -443,10 +518,20 @@ def create_workflow_router(engine: AssuranceEngine) -> APIRouter:
     @router.get("/api/intents/{intent_id}/assurance")
     def intent_assurance(intent_id: str, limit: int = 60):
         guard(engine.service._get, intent_id)
-        return {"intent_id": intent_id, "history": list(engine.history.get(intent_id, []))[-limit:],
+        hist = list(engine.history.get(intent_id, []))
+        return {"intent_id": intent_id, "latest": hist[-1] if hist else None, "history": hist[-limit:],
                 "reevaluations": list(engine.reevaluations.get(intent_id, [])),
                 "events": [x for x in engine.service.repo.events(intent_id, 200)
                            if x["event"].startswith(("ASSURANCE_", "REEVALUATED_", "DEPLOY", "WITHDRAWN"))]}
+
+    @router.get("/api/intents/{intent_id}/sla")
+    def intent_sla(intent_id: str, window: float = 3600):
+        """SLA report: compliance %, violation episodes with root cause, MTTR, reroutes (window in seconds)."""
+        return guard(engine.sla, intent_id, max(60.0, min(window, 30 * 86400.0)))
+
+    @router.get("/api/assurance/summary")
+    def assurance_summary(window: float = 3600):
+        return engine.summary(max(60.0, min(window, 30 * 86400.0)))
 
     @router.post("/api/intents/{intent_id}/reevaluate")
     def intent_reevaluate(intent_id: str):
