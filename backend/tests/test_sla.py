@@ -207,3 +207,22 @@ def test_engine_stores_cycles_and_serves_sla_report(topology):
     assert s["totals"]["intents"] == 1 and s["totals"]["open_violations"] == 1
     assert c.get(f"/api/intents/{iid}/assurance").json()["latest"]["status"] == "VIOLATED"
     assert c.get("/api/intents/nope/sla").status_code == 404
+
+
+def test_move_effectiveness():
+    from backend.intent_engine.sla import effectiveness
+    rr = {"trigger": "violated", "outcome": "REROUTED"}
+    good = [S(0, "VIOLATED", "adjacency", sla={"rtt_avg_ms": None, "loss_pct": 100.0}),
+            S(10, "VIOLATED", "adjacency", reevaluation=rr, sla={"rtt_avg_ms": None, "loss_pct": 100.0}),
+            *[S(t, "SATISFIED", sla={"rtt_avg_ms": 4.0, "loss_pct": 0.0}, path=["R1", "R5", "R4"]) for t in (20, 30, 40)]]
+    e = effectiveness(good, since=0)
+    m = e["moves"][0]
+    assert m["verdict"] == "EFFECTIVE" and m["after"]["path"] == ["R1", "R5", "R4"] and m["after"]["rtt_avg_ms"] == 4.0
+    assert e["move_effectiveness_pct"] == 100.0 and e["route"]["satisfied_pct"] == 60.0
+    assert e["route"]["mean_rtt_ms"] == 4.0 and e["route"]["mean_loss_pct"] == 40.0
+
+    bad = good[:2] + [S(t, "VIOLATED", "sla") for t in (20, 30, 40)]
+    assert effectiveness(bad, since=0)["moves"][0]["verdict"] == "NOT_EFFECTIVE"
+    assert effectiveness(good[:3], since=0)["moves"][0]["verdict"] == "PENDING"
+    kept = [S(0, "AT_RISK", reevaluation={"trigger": "at_risk", "outcome": "KEPT"})]
+    assert effectiveness(kept, since=0)["moves"] == []

@@ -115,6 +115,63 @@ def root_cause(checks: List[Dict[str, Any]], risk: Optional[Dict[str, Any]] = No
             "contributing": [c["check"] for c in bad[1:]], "severity": "VIOLATED" if worst_state == 2 else "AT_RISK"}
 
 
+_STATE_RANK = {"SATISFIED": 0, "AT_RISK": 1, "VIOLATED": 2}
+
+
+def _mean(xs: List[Optional[float]]) -> Optional[float]:
+    xs = [x for x in xs if x is not None]
+    return round(sum(xs) / len(xs), 2) if xs else None
+
+
+def effectiveness(samples: List[Dict[str, Any]], since: float, settle: int = 3) -> Dict[str, Any]:
+    """How effective the deployed routes were, and whether each automatic move helped.
+
+    *Route*: mean end-to-end RTT / loss measured on the path in the window, and the share of cycles where the
+    answer to "policy still satisfied?" was yes.
+    *Moves*: for every re-evaluation that moved traffic, the state and RTT of the cycle that triggered it
+    against the next ``settle`` cycles on the new path. A move is EFFECTIVE when every one of those cycles is
+    better than the triggering one (or SATISFIED), NOT_EFFECTIVE when any is as bad or worse, PENDING while
+    fewer than ``settle`` cycles exist after it.
+    """
+    pts = [x for x in sorted(samples, key=lambda x: x["t"])]
+    win = [x for x in pts if x["t"] >= since]
+    rtts = [(x.get("sla") or {}).get("rtt_avg_ms") for x in win]
+    losses = [(x.get("sla") or {}).get("loss_pct") for x in win]
+    yes = sum(1 for x in win if x.get("satisfied", x.get("status") == "SATISFIED"))
+    moves = []
+    for i, x in enumerate(pts):
+        ev = x.get("reevaluation")
+        if x["t"] < since or not ev or ev.get("outcome") not in MOVE_OUTCOMES:
+            continue
+        after = pts[i + 1:i + 1 + settle]
+        b = _STATE_RANK.get(x.get("status"), 1)
+        ranks = [_STATE_RANK.get(a.get("status"), 1) for a in after]
+        if len(after) < settle:
+            verdict = "PENDING"
+        elif all(r == 0 or r < b for r in ranks):
+            verdict = "EFFECTIVE"
+        else:
+            verdict = "NOT_EFFECTIVE"
+        moves.append({"t": x["t"], "ts": x.get("ts"), "trigger": ev.get("trigger"), "outcome": ev.get("outcome"),
+                      "before": {"status": x.get("status"), "path": x.get("path"),
+                                 "rtt_avg_ms": (x.get("sla") or {}).get("rtt_avg_ms"),
+                                 "loss_pct": (x.get("sla") or {}).get("loss_pct"),
+                                 "cause": (x.get("root_cause") or {}).get("reason")},
+                      "after": {"status": after[-1].get("status") if after else None,
+                                "statuses": [a.get("status") for a in after],
+                                "path": after[0].get("path") if after else None,
+                                "rtt_avg_ms": _mean([(a.get("sla") or {}).get("rtt_avg_ms") for a in after]),
+                                "loss_pct": _mean([(a.get("sla") or {}).get("loss_pct") for a in after])},
+                      "verdict": verdict})
+    judged = [m for m in moves if m["verdict"] != "PENDING"]
+    good = sum(1 for m in judged if m["verdict"] == "EFFECTIVE")
+    return {"route": {"cycles": len(win), "satisfied_cycles": yes,
+                      "satisfied_pct": round(100.0 * yes / len(win), 1) if win else None,
+                      "mean_rtt_ms": _mean(rtts), "mean_loss_pct": _mean(losses)},
+            "moves": moves[-50:], "moves_judged": len(judged), "moves_effective": good,
+            "move_effectiveness_pct": round(100.0 * good / len(judged), 1) if judged else None}
+
+
 def _fmt(sec: Optional[float]) -> Optional[float]:
     return None if sec is None else round(sec, 1)
 
@@ -202,4 +259,5 @@ def sla_report(samples: List[Dict[str, Any]], since: float, until: float, max_ga
         "reroutes": len(moved),
         "distinct_paths": len(paths),
         "timeline": timeline[-500:],
+        "effectiveness": effectiveness(pts, since),
     }

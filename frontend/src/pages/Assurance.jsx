@@ -95,6 +95,106 @@ function RootCause({ cause }) {
   );
 }
 
+// The loop from the project diagram: Route Deployment -> Assurance Engine -> "Policy still satisfied?"
+// -> YES: final output (optimized and valid route) / NO: continuous re-evaluation with new telemetry.
+function AssuranceLoop({ latest, reevaluations }) {
+  if (!latest) return null;
+  const yes = latest.satisfied;
+  const lastEv = (reevaluations || [])[reevaluations.length - 1];
+  const failing = (latest.checks || []).filter(c => c.state === 'VIOLATED' || c.state === 'AT_RISK').length;
+  const box = 'rounded-md border p-2.5 min-w-0 flex-1';
+  const arrow = <span className="text-slate-600 self-center flex-shrink-0">→</span>;
+  return (
+    <div className="flex flex-col md:flex-row gap-2 text-[11px]">
+      <div className={cx(box, 'border-emerald-500/30 bg-emerald-500/5')}>
+        <div className="text-slate-400 uppercase tracking-wider text-[10px]">Route deployment</div>
+        <div className="font-mono text-slate-200 truncate">{(latest.path || []).join(' → ')}</div>
+      </div>
+      {arrow}
+      <div className={cx(box, 'border-sky-500/30 bg-sky-500/5')}>
+        <div className="text-slate-400 uppercase tracking-wider text-[10px]">Assurance engine</div>
+        <div className="text-slate-200">{(latest.checks || []).length} checks · {failing ? `${failing} not satisfied` : 'all satisfied'}</div>
+      </div>
+      {arrow}
+      <div className={cx(box, yes ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-rose-500/40 bg-rose-500/10')}>
+        <div className="text-slate-400 uppercase tracking-wider text-[10px]">Policy still satisfied?</div>
+        <div className={cx('font-semibold', yes ? 'text-emerald-300' : 'text-rose-300')}>
+          {yes ? 'YES' : 'NO'}{latest.status === 'AT_RISK' && yes ? ' (at risk, watching)' : ''}
+        </div>
+      </div>
+      {arrow}
+      {yes ? (
+        <div className={cx(box, 'border-emerald-500/40 bg-emerald-500/10')}>
+          <div className="text-slate-400 uppercase tracking-wider text-[10px]">Final process output</div>
+          <div className="text-emerald-200">Optimized and valid route</div>
+        </div>
+      ) : (
+        <div className={cx(box, 'border-slate-500/40 bg-slate-800/60')}>
+          <div className="text-slate-400 uppercase tracking-wider text-[10px]">Continuous re-evaluation</div>
+          <div className="text-slate-200 truncate">
+            {latest.reevaluation ? `${latest.reevaluation.outcome} (${latest.reevaluation.trigger})`
+              : latest.trigger ? `triggered: ${latest.trigger}`
+                : lastEv ? `last: ${lastEv.outcome}` : 'waiting for the breach to persist (hysteresis)'}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const VERDICT_VARIANT = { EFFECTIVE: 'success', NOT_EFFECTIVE: 'danger', PENDING: 'neutral' };
+
+function Effectiveness({ eff }) {
+  if (!eff) return null;
+  const r = eff.route || {};
+  return (
+    <div className="space-y-2">
+      <div className="text-[11px] font-medium text-slate-400">Effectiveness</div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Stat label="Policy satisfied" value={fmtPct(r.satisfied_pct, 1)} hint={`${r.satisfied_cycles ?? 0} of ${r.cycles ?? 0} cycles`} />
+        <Stat label="Mean RTT" value={r.mean_rtt_ms != null ? `${r.mean_rtt_ms} ms` : '—'} hint="Measured end to end" />
+        <Stat label="Mean loss" value={r.mean_loss_pct != null ? `${r.mean_loss_pct}%` : '—'} />
+        <Stat label="Moves that helped" value={fmtPct(eff.move_effectiveness_pct, 0)} hint={`${eff.moves_effective} of ${eff.moves_judged} judged`} />
+      </div>
+      {eff.moves?.length > 0 && (
+        <div className="overflow-x-auto rounded-md border border-slate-800">
+          <table className="w-full text-left">
+            <thead className="bg-slate-950 text-[10px] uppercase tracking-wider text-slate-500">
+              <tr>
+                <th className="px-2.5 py-2">Move</th>
+                <th className="px-2.5 py-2">Before</th>
+                <th className="px-2.5 py-2">After (next 3 cycles)</th>
+                <th className="px-2.5 py-2">Verdict</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800">
+              {[...eff.moves].reverse().map((m, i) => (
+                <tr key={i} className="text-slate-300 align-top">
+                  <td className="px-2.5 py-2">
+                    <div className="font-mono">{m.outcome}</div>
+                    <div className="text-[10px] text-slate-500">{fmtEpoch(m.t)} · {m.trigger}</div>
+                  </td>
+                  <td className="px-2.5 py-2">
+                    <div className="font-mono">{m.before.status} · {m.before.rtt_avg_ms != null ? `${m.before.rtt_avg_ms} ms` : 'no reply'}</div>
+                    <div className="text-[10px] text-slate-500 font-mono">{(m.before.path || []).join(' → ')}</div>
+                  </td>
+                  <td className="px-2.5 py-2">
+                    <div className="font-mono">{m.after.statuses.join(', ') || '—'} · {m.after.rtt_avg_ms != null ? `${m.after.rtt_avg_ms} ms` : '—'}</div>
+                    <div className="text-[10px] text-slate-500 font-mono">{(m.after.path || []).join(' → ')}</div>
+                  </td>
+                  <td className="px-2.5 py-2">
+                    <StatusPill status={m.verdict.replace('_', ' ')} variant={VERDICT_VARIANT[m.verdict]} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Stat({ label, value, hint }) {
   return (
     <div className="p-3 rounded-md bg-slate-950 border border-slate-800">
@@ -177,7 +277,7 @@ export default function Assurance() {
       <PageHeader
         category="NETWORK ASSURANCE"
         title="Deployed Path Health & SLA Assurance"
-        subtitle="Live checks on every deployed path, the likely cause of each breach, and SLA reports from the stored assurance history."
+        subtitle="Monitors every deployed route and evaluates how effective it is. Policy still satisfied? Yes: the route stays as the optimized, valid output. No: continuous re-evaluation with new telemetry."
         status={
           <StatusPill
             status={totals?.deployed ? 'MONITORING ACTIVE' : 'STANDBY'}
@@ -285,7 +385,7 @@ export default function Assurance() {
 
           <div className="lg:col-span-2 space-y-6">
             <Panel
-              title="Live Checks"
+              title="Assurance Loop & Live Checks"
               subtitle={latest ? `Last cycle ${formatTime(latest.ts) || latest.ts}` : 'Waiting for the first assurance cycle'}
               icon={Activity}
               actions={selected?.deployed && (
@@ -316,6 +416,7 @@ export default function Assurance() {
                 />
               ) : latest ? (
                 <div className="space-y-3 text-xs">
+                  <AssuranceLoop latest={latest} reevaluations={assurance?.reevaluations || []} />
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <Stat label="Status" value={latest.status} hint={latest.satisfied ? 'Policy still satisfied' : 'Policy not satisfied'} />
                     <Stat label="Traced path" value={(latest.trace || []).join(' → ') || '—'} />
@@ -364,6 +465,8 @@ export default function Assurance() {
                       hint={Object.entries(report.reevaluations_by_trigger || {}).map(([k, v]) => `${v} ${k}`).join(', ') || 'none'} />
                     <Stat label="Reroutes" value={report.reroutes} hint={`${report.distinct_paths} distinct path(s) used`} />
                   </div>
+
+                  <Effectiveness eff={report.effectiveness} />
 
                   {Object.keys(report.breaches_by_check || {}).length > 0 && (
                     <div>
