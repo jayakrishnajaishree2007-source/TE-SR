@@ -226,3 +226,25 @@ def test_move_effectiveness():
     assert effectiveness(good[:3], since=0)["moves"][0]["verdict"] == "PENDING"
     kept = [S(0, "AT_RISK", reevaluation={"trigger": "at_risk", "outcome": "KEPT"})]
     assert effectiveness(kept, since=0)["moves"] == []
+
+
+def test_blind_cycles_are_no_data_with_a_reason(topology):
+    from backend.intent_engine.assurance import AssuranceEngine
+    from backend.intent_engine.sla import effectiveness
+
+    from .test_fallback import Deployer, Engine, live_intent, make
+
+    engine = Engine(topology)
+    svc = make(topology, engine, deployer=Deployer())
+    iid = live_intent(svc, engine)
+
+    class Blind:
+        def sample(self):
+            raise RuntimeError("docker: cannot connect to the Docker daemon")
+
+    AssuranceEngine(svc, Blind()).run_cycle()
+    (s,) = svc.repo.samples(iid, 0)
+    assert s["status"] == "UNKNOWN" and "controller blind" in s["root_cause"]["reason"]
+    r = sla_report([dict(s, t=0)], since=0, until=30, max_gap_sec=30)
+    assert r["compliance_pct"] is None and r["coverage_pct"] == 0.0 and r["time_sec"]["UNKNOWN"] == 30
+    assert effectiveness([dict(s, t=0)], since=0)["route"]["cycles"] == 0

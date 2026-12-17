@@ -246,6 +246,14 @@ class AssuranceEngine:
                         self.service.repo.add_event(key, snap["ts"], "ALERT",
                                                     "Controller blind: " + "; ".join(tr["telemetry_issues"]) +
                                                     ". Automatic changes paused; last good forwarding state kept.")
+                # Record the blind cycle as UNKNOWN: SLA reports show it as "no data" (never as compliant) and say why.
+                why = "controller blind: " + "; ".join(tr["telemetry_issues"])
+                for key, dep in self.deployer.deployments().items():
+                    self._store(key, {"t": time.time(), "ts": snap["ts"], "status": "UNKNOWN", "satisfied": False,
+                                      "path": dep.get("path"), "checks": [],
+                                      "root_cause": {"check": "telemetry", "state": "UNKNOWN", "element": None,
+                                                     "element_type": None, "reason": why, "contributing": [],
+                                                     "severity": "UNKNOWN"}})
                 return {key: {"skipped": "telemetry untrusted", "issues": tr["telemetry_issues"]}
                         for key in self.deployer.deployments()}
             if self.blind_since:

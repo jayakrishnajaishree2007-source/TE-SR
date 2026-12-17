@@ -134,7 +134,7 @@ def effectiveness(samples: List[Dict[str, Any]], since: float, settle: int = 3) 
     fewer than ``settle`` cycles exist after it.
     """
     pts = [x for x in sorted(samples, key=lambda x: x["t"])]
-    win = [x for x in pts if x["t"] >= since]
+    win = [x for x in pts if x["t"] >= since and x.get("status") != "UNKNOWN"]   # blind cycles: no data
     rtts = [(x.get("sla") or {}).get("rtt_avg_ms") for x in win]
     losses = [(x.get("sla") or {}).get("loss_pct") for x in win]
     yes = sum(1 for x in win if x.get("satisfied", x.get("status") == "SATISFIED"))
