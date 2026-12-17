@@ -1,6 +1,6 @@
 # Assurance engine ML: SLA breach risk + telemetry anomaly detection
 
-Trained 2026-12-17T08:57:26Z with `python3 -m backend.intent_engine.sla_risk_train` on run-pc-1
+Trained 2026-12-17T09:12:40Z with `python3 -m backend.intent_engine.sla_risk_train` on run-pc-1
 (recorded lab telemetry with injected faults). Method: see the module docstring of `sla_risk_train.py`.
 
 ## SLA breach risk (per deployed intent)

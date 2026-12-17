@@ -58,7 +58,7 @@
   ],
   "anomaly_threshold": -0.6772719418699171,
   "anomaly_algorithm": "IsolationForest (fitted on healthy periods only)",
-  "trained_at": "2026-12-17T08:57:26Z",
+  "trained_at": "2026-12-17T09:12:40Z",
   "training": {
     "runs": [
       "run-pc-1"
