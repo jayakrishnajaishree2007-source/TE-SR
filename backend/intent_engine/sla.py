@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Optional
 
 # Check order for root cause: the first breached check in this list is the cause. A link that is down explains
 # a broken path, which explains a failed ping, which explains an ML warning, never the other way round.
-CAUSE_ORDER = ["adjacency", "labels", "path", "bgp", "sla", "utilization", "forecast", "ml_risk"]
+CAUSE_ORDER = ["adjacency", "labels", "path", "bgp", "sla", "utilization", "forecast", "sla_risk", "ml_risk"]
 _RANK = {"VIOLATED": 2, "AT_RISK": 1}
 # Re-evaluation outcomes (service.reevaluate) that moved traffic to another path.
 MOVE_OUTCOMES = {"REROUTED", "REROUTED_BEST_EFFORT", "FELL_BACK", "FELL_BACK_IGP", "STEPPED_UP"}
@@ -107,6 +107,13 @@ def root_cause(checks: List[Dict[str, Any]], risk: Optional[Dict[str, Any]] = No
         links = fc.get("predicted_links") or []
         element, etype = (links[0] if links else fc.get("worst_link")), "link"
         reason = f"forecaster sees trouble building on {', '.join(links) or element}"
+    elif chk == "sla_risk":
+        an = (val or {}).get("anomaly") or {}
+        fc = risk.get("forecast") or {}
+        element = (an.get("links") or [None])[0] or fc.get("worst_link") or risk.get("bottleneck_link")
+        etype = "link" if element else None
+        drivers = (val or {}).get("drivers") or []
+        reason = "ML sees the SLA drifting towards a breach" + (f": {'; '.join(drivers)}" if drivers else "")
     elif chk == "ml_risk":
         element, etype = risk.get("bottleneck_link"), "link"
         reason = f"ML congestion model flags the path (bottleneck {element})" if element else reason

@@ -39,6 +39,7 @@ from fastapi import APIRouter, HTTPException
 
 from .schemas import IntentAnalysis
 from .sla import root_cause, sla_report
+from .sla_risk import SlaRiskModel
 from .telemetry import trust
 
 ORDER = {"SATISFIED": 0, "AT_RISK": 1, "VIOLATED": 2, "UNKNOWN": 1}
@@ -51,11 +52,12 @@ def worst(states: List[str]) -> str:
 # ----------------------------------------------------------------- decisions
 def evaluate_checks(path: List[str], constraints: Dict[str, Any], risk: Dict[str, Any], trace: Dict[str, Any],
                     sla: Dict[str, Any], cfg: Dict[str, float], trace_path: Optional[List[str]] = None,
-                    bgp: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+                    bgp: Optional[Dict[str, Any]] = None, sla_ml: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     """Pure decision logic for one assurance cycle (unit tested).
 
     ``trace_path``: the path as traceroute can see it (L2 fabric nodes removed); defaults to ``path``.
     ``bgp``: {"critical_down": [...], "other_down": [...], "established": n, "total": n} or None.
+    ``sla_ml``: SlaRiskModel.score() of this intent (SLA breach risk + link anomalies) or None.
     """
     checks = []
     want = trace_path if trace_path is not None else path
@@ -135,6 +137,19 @@ def evaluate_checks(path: List[str], constraints: Dict[str, Any], risk: Dict[str
             add("forecast", "SATISFIED", f"no failure or degradation predicted within {h} s "
                 f"(P(fail) {fc['p_fail']:.0%}, P(degrade) {fc['p_degrade']:.0%}, worst {fc.get('worst_link')})", fc)
 
+    if sla_ml:
+        p, th = sla_ml["p_breach"], sla_ml["threshold"]
+        why = "; ".join(sla_ml.get("drivers") or [])
+        if sla_ml["at_risk"]:
+            add("sla_risk", "AT_RISK", f"ML SLA-breach risk {p:.0%} (alert at {th:.0%})" + (f": {why}" if why else ""), sla_ml)
+        else:
+            add("sla_risk", "SATISFIED", f"ML SLA-breach risk {p:.0%} (alert at {th:.0%})", sla_ml)
+        an = sla_ml.get("anomaly")
+        if an is not None:
+            # Watch only: the detector flags unusual behaviour; it never moves traffic by itself.
+            add("anomaly", "SATISFIED", ("unusual telemetry on " + ", ".join(an["links"]) + " (watching)")
+                if an["links"] else "telemetry of every hop looks normal", an)
+
     cong = risk.get("congestion_risk")
     if not risk.get("features"):
         add("ml_risk", "UNKNOWN", "model not available", None)
@@ -184,7 +199,7 @@ def default_config() -> Dict[str, float]:
 # -------------------------------------------------------------------- engine
 class AssuranceEngine:
     def __init__(self, service, telemetry, cfg: Optional[Dict[str, float]] = None, routers: Optional[List[str]] = None,
-                 bgp_routers: Optional[List[str]] = None):
+                 bgp_routers: Optional[List[str]] = None, sla_model: Optional[Any] = None):
         self.service = service
         self.deployer = service.deployer
         self.telemetry = telemetry
@@ -202,6 +217,7 @@ class AssuranceEngine:
         self.enabled = os.environ.get("ASSURANCE_ENABLED", "1") != "0"
         self.blind_since: Optional[float] = None
         self._last_prune = 0.0
+        self.sla_model = sla_model if sla_model is not None else SlaRiskModel()
 
     def start(self) -> None:
         if self._thread or not self.enabled:
@@ -287,7 +303,8 @@ class AssuranceEngine:
         sla = self.deployer.probe_sla(dep["src"], dep["dst"])
         l3 = self.deployer.lab.l3_path(path)
         bgp = self.bgp_view(l3) if self.bgp_routers else None
-        checks = evaluate_checks(path, constraints, risk, trace, sla, self.cfg, trace_path=l3, bgp=bgp)
+        ml = self.sla_ml(risk, constraints)
+        checks = evaluate_checks(path, constraints, risk, trace, sla, self.cfg, trace_path=l3, bgp=bgp, sla_ml=ml)
         status = worst([c["state"] for c in checks if c["state"] != "UNKNOWN"])
         cause = root_cause(checks, risk, l3)
         hist = self.history.setdefault(key, deque(maxlen=120))
@@ -306,7 +323,8 @@ class AssuranceEngine:
                  "forecast": {k: fc.get(k) for k in ("p_fail", "p_degrade", "worst_link", "worst_outlook",
                                                      "predicted_links")} if fc else None,
                  "forecast_p": fc_p,
-                 "trace": trace.get("routers"), "sla": sla, "trigger": trigger, "root_cause": cause}
+                 "trace": trace.get("routers"), "sla": sla, "trigger": trigger, "root_cause": cause,
+                 "sla_ml": {k: ml.get(k) for k in ("p_breach", "at_risk", "threshold", "drivers", "anomaly")} if ml else None}
         hist.append(entry)
         if status != prev:
             detail = "; ".join(f"{c['check']}: {c['detail']}" for c in checks if c["state"] != "SATISFIED") \
@@ -327,6 +345,21 @@ class AssuranceEngine:
             entry["reevaluation"] = ev
         self._store(key, entry)
         return entry
+
+    def sla_ml(self, risk: Dict[str, Any], constraints: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """ML SLA-breach risk and link anomalies for one intent (None when the model or link history is missing)."""
+        m = self.sla_model
+        fc = getattr(self.telemetry, "forecaster", None)
+        hist = getattr(fc, "history", None)
+        links = [x for x in (risk.get("links") or []) if x]
+        if not (m and getattr(m, "available", False) and hist is not None and links):
+            return None
+        hops_fc = {h["link"]: h.get("p_trouble") for h in ((risk.get("forecast") or {}).get("hops") or [])}
+        try:
+            return m.score([hist.points(l) for l in links], constraints,
+                           [hops_fc.get(l) for l in links] if hops_fc else None, links)
+        except Exception as exc:  # pragma: no cover - never break the cycle over the model
+            return None
 
     # ------------------------------------------------------------ SLA history
     def _store(self, key: str, entry: Dict[str, Any]) -> None:
@@ -528,6 +561,12 @@ def create_workflow_router(engine: AssuranceEngine) -> APIRouter:
     def intent_sla(intent_id: str, window: float = 3600):
         """SLA report: compliance %, violation episodes with root cause, MTTR, reroutes (window in seconds)."""
         return guard(engine.sla, intent_id, max(60.0, min(window, 30 * 86400.0)))
+
+    @router.get("/api/assurance/model")
+    def assurance_model():
+        """The assurance engine's ML: SLA breach risk + anomaly detector, with its evaluation."""
+        m = engine.sla_model
+        return m.info() if m is not None else {"available": False}
 
     @router.get("/api/assurance/summary")
     def assurance_summary(window: float = 3600):

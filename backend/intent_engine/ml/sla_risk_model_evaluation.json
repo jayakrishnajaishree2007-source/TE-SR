@@ -1,0 +1,185 @@
+{
+  "features": [
+    "hops",
+    "max_util_now",
+    "max_util_mean",
+    "max_util_slope",
+    "max_util_std",
+    "max_loss_now",
+    "max_loss_mean",
+    "max_loss_slope",
+    "max_loss_nonzero_frac",
+    "max_rtt_ratio_now",
+    "max_rtt_ratio_max",
+    "max_rtt_slope",
+    "max_drop_rate_now",
+    "max_drop_rate_mean",
+    "max_backlog_kb_now",
+    "max_err_rate_mean",
+    "max_down_frac",
+    "sum_down_transitions",
+    "min_secs_since_down",
+    "path_rtt_ms",
+    "path_loss_pct",
+    "min_capacity_log",
+    "lat_used_frac",
+    "loss_used_frac",
+    "util_used_frac",
+    "bw_free_frac",
+    "has_latency_limit",
+    "has_loss_limit",
+    "fc_p_trouble_path",
+    "fc_p_trouble_max"
+  ],
+  "threshold": 0.85,
+  "algorithm": "HistGradientBoostingClassifier",
+  "anomaly_features": [
+    "util_now",
+    "util_mean",
+    "util_max",
+    "util_slope",
+    "util_std",
+    "rtt_ratio_now",
+    "rtt_ratio_max",
+    "rtt_excess_ms_now",
+    "rtt_slope",
+    "loss_now",
+    "loss_mean",
+    "loss_max",
+    "loss_slope",
+    "loss_nonzero_frac",
+    "drop_rate_now",
+    "drop_rate_mean",
+    "backlog_kb_now",
+    "backlog_kb_mean",
+    "err_rate_mean",
+    "down_frac",
+    "down_transitions"
+  ],
+  "anomaly_threshold": -0.6772719418699171,
+  "anomaly_algorithm": "IsolationForest (fitted on healthy periods only)",
+  "trained_at": "2026-12-17T08:57:26Z",
+  "training": {
+    "runs": [
+      "run-pc-1"
+    ],
+    "label_window_s": 30.0,
+    "intents": 300,
+    "rows": {
+      "train": 179577,
+      "validation": 42725,
+      "test": 79276
+    },
+    "positives": {
+      "train": 8393,
+      "test": 4322
+    },
+    "link_rows": {
+      "train_healthy": 29005,
+      "test": 13536
+    },
+    "uses_link_forecaster": true
+  },
+  "metrics": {
+    "risk": {
+      "model": {
+        "precision": 0.462,
+        "recall": 0.168,
+        "f1": 0.247,
+        "pr_auc": 0.281
+      },
+      "rules_before": {
+        "precision": 0.293,
+        "recall": 0.258,
+        "f1": 0.274,
+        "pr_auc": 0.116
+      },
+      "link_forecaster_only": {
+        "precision": 0.358,
+        "recall": 0.229,
+        "f1": 0.279,
+        "pr_auc": 0.229,
+        "threshold": 0.85
+      },
+      "base_rate": 0.0545,
+      "episodes": {
+        "model": {
+          "breaches": 996,
+          "flagged_before": 344,
+          "flagged_share": 0.345,
+          "false_alarms": 847,
+          "false_alarms_per_intent_hour": 7.97
+        },
+        "rules_before": {
+          "breaches": 996,
+          "flagged_before": 513,
+          "flagged_share": 0.515,
+          "false_alarms": 2694,
+          "false_alarms_per_intent_hour": 25.35
+        }
+      }
+    },
+    "anomaly": {
+      "faults": {
+        "microburst": 4,
+        "congestion_ramp": 5,
+        "flap_recover": 4,
+        "sudden_fail": 4,
+        "degrade_then_fail": 7,
+        "transient_loss": 3
+      },
+      "flagged": {
+        "microburst": 4,
+        "congestion_ramp": 4,
+        "flap_recover": 1,
+        "sudden_fail": 0,
+        "degrade_then_fail": 0,
+        "transient_loss": 0
+      },
+      "flagged_share": 0.333,
+      "by_kind": {
+        "microburst": 1.0,
+        "congestion_ramp": 0.8,
+        "flap_recover": 0.25,
+        "sudden_fail": 0.0,
+        "degrade_then_fail": 0.0,
+        "transient_loss": 0.0
+      },
+      "false_alarm_rate_healthy": 0.0122
+    }
+  },
+  "top_features": [
+    {
+      "feature": "fc_p_trouble_max",
+      "importance": 0.1501
+    },
+    {
+      "feature": "lat_used_frac",
+      "importance": 0.0924
+    },
+    {
+      "feature": "fc_p_trouble_path",
+      "importance": 0.0535
+    },
+    {
+      "feature": "hops",
+      "importance": 0.0136
+    },
+    {
+      "feature": "util_used_frac",
+      "importance": 0.0111
+    },
+    {
+      "feature": "max_util_std",
+      "importance": 0.0107
+    },
+    {
+      "feature": "max_rtt_ratio_now",
+      "importance": 0.009
+    },
+    {
+      "feature": "max_rtt_ratio_max",
+      "importance": 0.0055
+    }
+  ]
+}

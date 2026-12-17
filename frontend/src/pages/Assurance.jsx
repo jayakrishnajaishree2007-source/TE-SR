@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  ShieldCheck, AlertTriangle, CheckCircle2, RefreshCw, Activity, RotateCw, Timer, Route, Crosshair, History,
+  ShieldCheck, AlertTriangle, CheckCircle2, RefreshCw, Activity, RotateCw, Timer, Route, Crosshair, History, Brain,
 } from 'lucide-react';
 import { intentApi } from '../services/intentApi';
 import { StatusBadge, formatTime } from '../components/intents/ui';
@@ -27,6 +27,8 @@ const CHECK_LABELS = {
   bgp: 'BGP sessions',
   forecast: 'Failure forecast',
   ml_risk: 'ML congestion risk',
+  sla_risk: 'ML SLA-breach risk',
+  anomaly: 'ML anomaly watch',
 };
 
 export function fmtDuration(sec) {
@@ -195,6 +197,81 @@ function Effectiveness({ eff }) {
   );
 }
 
+// The assurance engine's ML: SLA-breach risk of the selected intent now, plus how the model scored on held-out
+// lab telemetry against the rules used before (numbers from the training report, never made up here).
+function MlAssurance({ ml, info }) {
+  if (!info?.available) {
+    return (
+      <EmptyState icon={Brain} title="ML model not loaded"
+        description="Train it with: python3 -m backend.intent_engine.sla_risk_train <run dir>. The assurance checks keep running without it." />
+    );
+  }
+  const r = info.metrics?.risk || {};
+  const a = info.metrics?.anomaly || {};
+  const p = ml?.p_breach;
+  const th = ml?.threshold ?? info.threshold;
+  return (
+    <div className="space-y-4 text-xs">
+      {ml ? (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-slate-400">SLA-breach risk for this intent now</span>
+            <span className={cx('font-mono font-semibold', ml.at_risk ? 'text-amber-300' : 'text-emerald-300')}>
+              {(p * 100).toFixed(0)}%
+            </span>
+          </div>
+          <div className="relative h-2 rounded bg-slate-800">
+            <div className={cx('h-2 rounded', ml.at_risk ? 'bg-amber-400' : 'bg-emerald-500')} style={{ width: `${Math.min(100, p * 100)}%` }} />
+            <div className="absolute -top-1 h-4 w-px bg-slate-300" style={{ left: `${th * 100}%` }} title={`alert at ${(th * 100).toFixed(0)}%`} />
+          </div>
+          <div className="text-[11px] text-slate-500">Alert line at {(th * 100).toFixed(0)}%. Above it the check turns AT RISK; if it stays there the engine re-evaluates the path.</div>
+          {ml.drivers?.length > 0 && (
+            <ul className="list-disc list-inside text-slate-300 space-y-0.5">
+              {ml.drivers.map((d, i) => <li key={i}>{d}</li>)}
+            </ul>
+          )}
+          {ml.anomaly && (
+            <div className="text-slate-400">
+              Anomaly watch: {ml.anomaly.links?.length
+                ? <span className="text-amber-300">unusual telemetry on <span className="font-mono">{ml.anomaly.links.join(', ')}</span></span>
+                : <span className="text-emerald-300">every hop looks normal</span>}
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="text-slate-500">No ML score for this intent yet (needs a few telemetry samples of its hops).</p>
+      )}
+
+      <div>
+        <div className="text-[11px] font-medium text-slate-400 mb-1.5">
+          How the model did on held-out lab telemetry ({info.algorithm}; anomaly: {info.anomaly_algorithm})
+        </div>
+        <div className="overflow-x-auto rounded-md border border-slate-800">
+          <table className="w-full text-left">
+            <thead className="bg-slate-950 text-[10px] uppercase tracking-wider text-slate-500">
+              <tr><th className="px-2.5 py-2">Predictor</th><th className="px-2.5 py-2">PR-AUC</th><th className="px-2.5 py-2">Precision</th><th className="px-2.5 py-2">Recall</th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800 text-slate-300 font-mono">
+              {[['This model', r.model], ['Rules used before', r.rules_before], ['Link forecaster alone', r.link_forecaster_only]]
+                .filter(([, d]) => d).map(([n, d]) => (
+                  <tr key={n}><td className="px-2.5 py-1.5 font-sans">{n}</td><td className="px-2.5 py-1.5">{d.pr_auc ?? '—'}</td>
+                    <td className="px-2.5 py-1.5">{d.precision}</td><td className="px-2.5 py-1.5">{d.recall}</td></tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="text-[11px] text-slate-500 mt-1.5">
+          Breaches flagged while the SLA was still met: {r.episodes?.model?.flagged_share != null ? `${(r.episodes.model.flagged_share * 100).toFixed(0)}%` : '—'} with
+          {' '}{r.episodes?.model?.false_alarms_per_intent_hour ?? '—'} false alarms per intent-hour
+          (rules: {r.episodes?.rules_before?.flagged_share != null ? `${(r.episodes.rules_before.flagged_share * 100).toFixed(0)}%` : '—'} with {r.episodes?.rules_before?.false_alarms_per_intent_hour ?? '—'}).
+          Anomaly watch caught {a.flagged_share != null ? `${(a.flagged_share * 100).toFixed(0)}%` : '—'} of injected faults before the normal checks saw them.
+          Predicts gradual trouble only; sudden cuts are handled by BFD and TI-LFA.
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Stat({ label, value, hint }) {
   return (
     <div className="p-3 rounded-md bg-slate-950 border border-slate-800">
@@ -213,6 +290,11 @@ export default function Assurance() {
   const [report, setReport] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [mlInfo, setMlInfo] = useState(null);
+
+  useEffect(() => {
+    intentApi.assuranceModel().then(setMlInfo).catch(() => setMlInfo(null));
+  }, []);
 
   const intents = summary?.intents || [];
   const totals = summary?.totals;
@@ -434,7 +516,9 @@ export default function Assurance() {
                           <div className="text-slate-200 font-medium">{CHECK_LABELS[chk.check] || chk.check}</div>
                           <div className="text-[11px] text-slate-400 break-words">{chk.detail}</div>
                         </div>
-                        <StatusPill status={chk.state.replace('_', ' ')} variant={STATE_VARIANT[chk.state] || 'neutral'} />
+                        {chk.check === 'anomaly' && chk.value?.links?.length
+                          ? <StatusPill status="WATCH" variant="warning" />
+                          : <StatusPill status={chk.state.replace('_', ' ')} variant={STATE_VARIANT[chk.state] || 'neutral'} />}
                       </div>
                     ))}
                   </div>
@@ -447,6 +531,12 @@ export default function Assurance() {
                 />
               )}
             </Panel>
+
+            {selected?.deployed && (
+              <Panel title="ML Assurance" subtitle="SLA-breach risk and anomaly watch, learned from recorded lab telemetry" icon={Brain}>
+                <MlAssurance ml={latest?.sla_ml} info={mlInfo} />
+              </Panel>
+            )}
 
             <Panel
               title="SLA Report"
