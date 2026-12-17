@@ -65,6 +65,22 @@ CREATE TABLE IF NOT EXISTS intent_events (
     detail TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_events_intent ON intent_events(intent_id);
+
+CREATE TABLE IF NOT EXISTS assurance_samples (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    intent_id TEXT NOT NULL,
+    t REAL NOT NULL,
+    ts TEXT NOT NULL,
+    status TEXT NOT NULL,
+    satisfied INTEGER NOT NULL,
+    path TEXT,
+    checks TEXT,
+    root_cause TEXT,
+    trigger TEXT,
+    reevaluation TEXT,
+    sla TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_samples_intent_t ON assurance_samples(intent_id, t);
 """
 
 _JSON_COLS = ("analysis", "review", "path_computation", "deployment", "fallback")
@@ -247,6 +263,49 @@ class IntentRepository:
         with self.tx() as c:
             c.execute("INSERT INTO intent_events (intent_id, ts, event, detail) VALUES (?, ?, ?, ?)",
                       (intent_id, ts, event, detail))
+
+    # -------------------------------------------------------- assurance samples
+    _SAMPLE_JSON = ("path", "checks", "root_cause", "reevaluation", "sla")
+
+    def add_sample(self, intent_id: str, s: Dict[str, Any]) -> None:
+        """One assurance cycle, compacted (check name/state/detail only), for SLA reports across restarts."""
+        checks = [{k: c.get(k) for k in ("check", "state", "detail")} for c in s.get("checks") or []]
+        sla = {k: (s.get("sla") or {}).get(k) for k in ("rtt_avg_ms", "rtt_max_ms", "loss_pct")}
+        ev = s.get("reevaluation")
+        ev = {k: ev.get(k) for k in ("trigger", "outcome", "detail")} if ev else None
+        with self.tx() as c:
+            c.execute("INSERT INTO assurance_samples (intent_id, t, ts, status, satisfied, path, checks, root_cause, "
+                      "trigger, reevaluation, sla) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                      (intent_id, s["t"], s["ts"], s["status"], int(bool(s.get("satisfied"))),
+                       json.dumps(s.get("path")), json.dumps(checks), json.dumps(s.get("root_cause")),
+                       s.get("trigger"), json.dumps(ev), json.dumps(sla)))
+
+    def samples(self, intent_id: str, since: float = 0.0, until: Optional[float] = None,
+                with_prior: bool = True) -> List[Dict[str, Any]]:
+        """Samples in ``[since, until]`` (oldest first); with ``with_prior`` also the last one before ``since``."""
+        until = until if until is not None else float("inf")
+        with self._lock:
+            rows = self._conn.execute("SELECT * FROM assurance_samples WHERE intent_id = ? AND t >= ? AND t <= ? "
+                                      "ORDER BY t", (intent_id, since, until)).fetchall()
+            prior = self._conn.execute("SELECT * FROM assurance_samples WHERE intent_id = ? AND t < ? "
+                                       "ORDER BY t DESC LIMIT 1", (intent_id, since)).fetchall() if with_prior else []
+        out = []
+        for r in list(prior) + list(rows):
+            d = dict(r)
+            for k in self._SAMPLE_JSON:
+                d[k] = json.loads(d[k]) if d.get(k) else None
+            d["satisfied"] = bool(d["satisfied"])
+            out.append(d)
+        return out
+
+    def sampled_intents(self, since: float = 0.0) -> List[str]:
+        with self._lock:
+            return [r[0] for r in self._conn.execute(
+                "SELECT DISTINCT intent_id FROM assurance_samples WHERE t >= ?", (since,)).fetchall()]
+
+    def prune_samples(self, before: float) -> int:
+        with self.tx() as c:
+            return c.execute("DELETE FROM assurance_samples WHERE t < ?", (before,)).rowcount
 
     def events(self, intent_id: Optional[str] = None, limit: int = 100) -> List[Dict[str, Any]]:
         with self._lock:

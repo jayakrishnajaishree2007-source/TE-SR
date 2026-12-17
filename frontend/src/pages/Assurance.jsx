@@ -1,71 +1,165 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { ShieldCheck, AlertTriangle, CheckCircle2, RefreshCw, Activity, RotateCw } from 'lucide-react';
-import { useLiveTelemetry } from '../context/LiveTelemetryContext';
+import {
+  ShieldCheck, AlertTriangle, CheckCircle2, RefreshCw, Activity, RotateCw, Timer, Route, Crosshair, History,
+} from 'lucide-react';
 import { intentApi } from '../services/intentApi';
 import { StatusBadge, formatTime } from '../components/intents/ui';
-import { PageHeader, Panel, MetricCard, CongestionBadge, StatusPill, ErrorBanner, EmptyState } from '../components/ui/NocUI';
+import { PageHeader, Panel, MetricCard, StatusPill, ErrorBanner, EmptyState, cx } from '../components/ui/NocUI';
+
+// Assurance engine view: live checks + root cause for each deployed intent, and SLA reports built from the
+// stored assurance samples (backend/intent_engine/sla.py). Every figure on this page comes from the backend.
+
+const WINDOWS = [
+  { label: '1 h', sec: 3600 },
+  { label: '24 h', sec: 86400 },
+  { label: '7 d', sec: 7 * 86400 },
+];
+
+const STATE_VARIANT = { SATISFIED: 'success', AT_RISK: 'warning', VIOLATED: 'danger', UNKNOWN: 'neutral' };
+const STATE_BAR = { SATISFIED: 'bg-emerald-500', AT_RISK: 'bg-amber-400', VIOLATED: 'bg-rose-500', UNKNOWN: 'bg-slate-600' };
+
+const CHECK_LABELS = {
+  adjacency: 'Hop links up',
+  path: 'Forwarding path',
+  labels: 'SR label stack',
+  sla: 'End-to-end SLA',
+  utilization: 'Link utilisation',
+  bgp: 'BGP sessions',
+  forecast: 'Failure forecast',
+  ml_risk: 'ML congestion risk',
+};
+
+export function fmtDuration(sec) {
+  if (sec === null || sec === undefined) return '—';
+  if (sec < 60) return `${Math.round(sec)} s`;
+  if (sec < 3600) return `${Math.floor(sec / 60)} min ${Math.round(sec % 60)} s`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)} h ${Math.round((sec % 3600) / 60)} min`;
+  return `${Math.floor(sec / 86400)} d ${Math.round((sec % 86400) / 3600)} h`;
+}
+
+const fmtPct = (v, digits = 2) => (v === null || v === undefined ? '—' : `${Number(v).toFixed(digits)}%`);
+const fmtEpoch = (t) => (t ? new Date(t * 1000).toLocaleString() : '—');
+
+function Timeline({ report }) {
+  if (!report) return null;
+  const { since, until } = report.window;
+  const span = until - since || 1;
+  return (
+    <div>
+      <div className="relative h-4 w-full rounded bg-slate-800/70 overflow-hidden border border-slate-800">
+        {(report.timeline || []).map((seg, i) => (
+          <div
+            key={i}
+            title={`${seg.status}: ${fmtEpoch(seg.start)} → ${fmtEpoch(seg.end)}`}
+            className={cx('absolute top-0 h-full', STATE_BAR[seg.status] || STATE_BAR.UNKNOWN)}
+            style={{ left: `${((seg.start - since) / span) * 100}%`, width: `${Math.max(0.2, ((seg.end - seg.start) / span) * 100)}%` }}
+          />
+        ))}
+      </div>
+      <div className="flex justify-between text-[10px] text-slate-500 mt-1 font-mono">
+        <span>{fmtEpoch(since)}</span>
+        <span className="flex gap-3">
+          {['SATISFIED', 'AT_RISK', 'VIOLATED'].map(s => (
+            <span key={s} className="flex items-center gap-1">
+              <span className={cx('inline-block w-2 h-2 rounded-sm', STATE_BAR[s])} />{s.replace('_', ' ').toLowerCase()}
+            </span>
+          ))}
+          <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm bg-slate-800 border border-slate-700" />no data</span>
+        </span>
+        <span>{fmtEpoch(until)}</span>
+      </div>
+    </div>
+  );
+}
+
+function RootCause({ cause }) {
+  if (!cause) return null;
+  const violated = cause.severity === 'VIOLATED';
+  return (
+    <div className={cx('rounded-md border p-3 flex gap-3',
+      violated ? 'border-rose-500/40 bg-rose-500/10' : 'border-amber-500/40 bg-amber-500/10')}>
+      <Crosshair className={cx('w-4 h-4 mt-0.5 flex-shrink-0', violated ? 'text-rose-400' : 'text-amber-400')} />
+      <div className="text-xs min-w-0">
+        <div className="font-semibold text-slate-100">
+          Likely cause: {CHECK_LABELS[cause.check] || cause.check}
+          {cause.element && <span className="ml-2 font-mono text-sky-300">{cause.element}</span>}
+        </div>
+        <div className="text-slate-300 mt-0.5">{cause.reason}</div>
+        {cause.contributing?.length > 0 && (
+          <div className="text-[11px] text-slate-400 mt-1">
+            Also affected: {cause.contributing.map(c => CHECK_LABELS[c] || c).join(', ')}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value, hint }) {
+  return (
+    <div className="p-3 rounded-md bg-slate-950 border border-slate-800">
+      <span className="text-[10px] text-slate-500 block">{label}</span>
+      <span className="font-mono font-semibold text-slate-100">{value}</span>
+      {hint && <span className="text-[10px] text-slate-500 block mt-0.5">{hint}</span>}
+    </div>
+  );
+}
 
 export default function Assurance() {
-  const telemetry = useLiveTelemetry();
-  const isLive = telemetry?.isLive;
-  const prediction = telemetry?.prediction || 'LOW';
-  const currentUtil = telemetry?.features?.link_utilization_pct || 0;
-
-  const [deployments, setDeployments] = useState([]);
+  const [windowSec, setWindowSec] = useState(3600);
+  const [summary, setSummary] = useState(null);
   const [selectedId, setSelectedId] = useState('');
   const [assurance, setAssurance] = useState(null);
+  const [report, setReport] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
-  const loadDeployments = useCallback(async () => {
+  const intents = summary?.intents || [];
+  const totals = summary?.totals;
+
+  const loadSummary = useCallback(async () => {
     try {
-      const data = await intentApi.deployments();
-      const list = data?.deployments || [];
-      setDeployments(list);
+      const data = await intentApi.assuranceSummary(windowSec);
+      setSummary(data);
       setError(null);
-      if (list.length > 0 && !list.some(d => d.intent_id === selectedId)) {
-        setSelectedId(list[0].intent_id);
-      }
+      const list = data?.intents || [];
+      setSelectedId(cur => (list.some(d => d.intent_id === cur) ? cur : (list.find(d => d.deployed) || list[0])?.intent_id || ''));
     } catch (e) {
       setError(e.message);
     }
-  }, [selectedId]);
+  }, [windowSec]);
 
-  const loadAssurance = useCallback(async (id) => {
+  const loadSelected = useCallback(async (id) => {
     if (!id) {
       setAssurance(null);
+      setReport(null);
       return;
     }
-    try {
-      const data = await intentApi.assurance(id);
-      setAssurance(data);
-    } catch {
-      setAssurance(null);
-    }
-  }, []);
+    const [a, r] = await Promise.allSettled([intentApi.assurance(id), intentApi.sla(id, windowSec)]);
+    setAssurance(a.status === 'fulfilled' ? a.value : null);
+    setReport(r.status === 'fulfilled' ? r.value : null);
+  }, [windowSec]);
 
   useEffect(() => {
-    loadDeployments();
-    const id = setInterval(loadDeployments, 10000);
-    return () => clearInterval(id);
-  }, [loadDeployments]);
+    loadSummary();
+    const t = setInterval(loadSummary, 10000);
+    return () => clearInterval(t);
+  }, [loadSummary]);
 
   useEffect(() => {
-    loadAssurance(selectedId);
-  }, [selectedId, loadAssurance]);
+    loadSelected(selectedId);
+    const t = setInterval(() => loadSelected(selectedId), 10000);
+    return () => clearInterval(t);
+  }, [selectedId, loadSelected]);
 
   const handleRunCheck = async (action) => {
     if (!selectedId) return;
     setBusy(true);
     setError(null);
     try {
-      if (action === 'assure') {
-        await intentApi.assure(selectedId);
-      } else {
-        await intentApi.reevaluate(selectedId);
-      }
-      await loadAssurance(selectedId);
-      await loadDeployments();
+      if (action === 'assure') await intentApi.assure(selectedId);
+      else await intentApi.reevaluate(selectedId);
+      await Promise.all([loadSelected(selectedId), loadSummary()]);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -73,100 +167,115 @@ export default function Assurance() {
     }
   };
 
-  const isRisk = prediction === 'HIGH' || prediction === 'MEDIUM';
+  const latest = assurance?.latest;
+  const selected = intents.find(d => d.intent_id === selectedId);
+  const topCause = totals && Object.entries(totals.breaches_by_check || {})[0];
+  const compliance = totals?.compliance_pct;
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       <PageHeader
         category="NETWORK ASSURANCE"
         title="Deployed Path Health & SLA Assurance"
-        subtitle="Monitor deployed-path health, performance verification checks, SLA compliance, and closed-loop re-evaluation history."
+        subtitle="Live checks on every deployed path, the likely cause of each breach, and SLA reports from the stored assurance history."
         status={
           <StatusPill
-            status={isLive ? 'MONITORING ACTIVE' : 'STANDBY'}
-            variant={isLive ? 'success' : 'neutral'}
+            status={totals?.deployed ? 'MONITORING ACTIVE' : 'STANDBY'}
+            variant={totals?.deployed ? 'success' : 'neutral'}
           />
         }
         actions={
-          <button
-            onClick={() => { loadDeployments(); loadAssurance(selectedId); }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Refresh
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="flex rounded-md border border-slate-700 overflow-hidden">
+              {WINDOWS.map(w => (
+                <button
+                  key={w.sec}
+                  onClick={() => setWindowSec(w.sec)}
+                  className={cx('px-2.5 py-1.5 text-xs font-medium transition',
+                    windowSec === w.sec ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700')}
+                >
+                  {w.label}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => { loadSummary(); loadSelected(selectedId); }}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Refresh
+            </button>
+          </div>
         }
       />
 
-      <ErrorBanner message={error} onRetry={loadDeployments} />
+      <ErrorBanner message={error} onRetry={loadSummary} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <MetricCard
-          label="Deployed Policies"
-          value={deployments.length}
-          subtext="Active dataplane paths"
+          label="SLA Compliance"
+          value={compliance === null || compliance === undefined ? '—' : compliance.toFixed(2)}
+          unit={compliance === null || compliance === undefined ? '' : '%'}
+          subtext={`${totals?.deployed ?? 0} deployed · ${totals?.intents ?? 0} with history`}
           icon={ShieldCheck}
+          status={compliance === null || compliance === undefined ? 'neutral' : compliance >= 99.9 ? 'success' : compliance >= 99 ? 'warning' : 'danger'}
+        />
+        <MetricCard
+          label="SLA Violations"
+          value={totals?.violations ?? 0}
+          subtext={totals?.open_violations ? `${totals.open_violations} still open` : 'None open now'}
+          icon={totals?.open_violations ? AlertTriangle : CheckCircle2}
+          status={totals?.open_violations ? 'danger' : totals?.violations ? 'warning' : 'success'}
+        />
+        <MetricCard
+          label="Mean Time To Restore"
+          value={fmtDuration(totals?.mttr_sec)}
+          subtext={topCause ? `Top cause: ${CHECK_LABELS[topCause[0]] || topCause[0]}` : 'No breaches in window'}
+          icon={Timer}
           status="info"
         />
         <MetricCard
-          label="Current Link Utilization"
-          value={currentUtil.toFixed(1)}
-          unit="%"
-          subtext={isLive ? 'Measured from active flow' : 'No active flow'}
-          icon={Activity}
-          status={currentUtil > 80 ? 'danger' : currentUtil > 60 ? 'warning' : 'success'}
-        />
-        <div className="rounded-lg bg-slate-900/90 border border-slate-800 p-4 flex flex-col justify-between">
-          <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">
-            Congestion Classification
-          </span>
-          <div className="mt-2">
-            {isLive ? <CongestionBadge level={prediction} /> : <StatusPill status="STANDBY" variant="neutral" />}
-          </div>
-          <p className="text-[11px] text-slate-500 mt-1">
-            {isRisk ? 'Threshold warning active' : 'Operating within SLA bounds'}
-          </p>
-        </div>
-        <MetricCard
-          label="Assurance Status"
-          value={assurance?.status || (isRisk ? 'AT RISK' : 'HEALTHY')}
-          subtext={assurance?.checked_at ? `Checked ${formatTime(assurance.checked_at)}` : 'Continuous verification'}
-          icon={isRisk ? AlertTriangle : CheckCircle2}
-          status={isRisk ? 'warning' : 'success'}
+          label="Automatic Reroutes"
+          value={totals?.reroutes ?? 0}
+          subtext="Moves by the closed loop in window"
+          icon={Route}
+          status="info"
         />
       </div>
 
-      {/* Deployed Paths & Assurance Detail */}
-      {deployments.length === 0 ? (
+      {intents.length === 0 ? (
         <Panel title="Deployed Path Assurance" icon={ShieldCheck}>
           <EmptyState
             icon={ShieldCheck}
             title="No deployed intent paths"
-            description="Deploy a policy from Intent Management or Closed-Loop Workflow to run per-path SLA assurance and re-evaluation checks."
+            description="Deploy a policy from Intent Management or Closed-Loop Workflow. The assurance engine checks it every 10 s and builds its SLA report here."
           />
         </Panel>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <Panel title="Deployed Paths" icon={ShieldCheck} noPadding>
+          <Panel title="Intents" subtitle="SLA compliance in the selected window" icon={ShieldCheck} noPadding>
             <div className="divide-y divide-slate-800">
-              {deployments.map((dep) => {
-                const isSelected = dep.intent_id === selectedId;
+              {intents.map((r) => {
+                const isSelected = r.intent_id === selectedId;
+                const st = r.current?.status;
                 return (
                   <button
-                    key={dep.intent_id}
-                    onClick={() => setSelectedId(dep.intent_id)}
-                    className={`w-full text-left p-3.5 transition ${
-                      isSelected ? 'bg-sky-500/10 border-l-2 border-l-sky-400' : 'hover:bg-slate-800/40'
-                    }`}
+                    key={r.intent_id}
+                    onClick={() => setSelectedId(r.intent_id)}
+                    className={cx('w-full text-left p-3.5 transition',
+                      isSelected ? 'bg-sky-500/10 border-l-2 border-l-sky-400' : 'hover:bg-slate-800/40')}
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-xs font-mono font-semibold text-slate-100">
-                        {dep.intent_id}
+                      <span className="text-xs font-mono font-semibold text-slate-100 truncate">
+                        {r.name || r.intent_id}
                       </span>
-                      <StatusBadge status={dep.status || 'DEPLOYED'} />
+                      {r.deployed && st
+                        ? <StatusPill status={st.replace('_', ' ')} variant={STATE_VARIANT[st]} />
+                        : <StatusBadge status={r.intent_status || 'WITHDRAWN'} />}
                     </div>
-                    <div className="text-[11px] font-mono text-slate-400 truncate">
-                      {(dep.path || []).join(' → ')}
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span className="font-mono truncate">{(r.current?.path || []).join(' → ') || '—'}</span>
+                      <span className="font-mono text-slate-300 flex-shrink-0 ml-2">{fmtPct(r.compliance_pct)}</span>
                     </div>
                   </button>
                 );
@@ -174,77 +283,175 @@ export default function Assurance() {
             </div>
           </Panel>
 
-          <Panel
-            title="Assurance Checks & Re-evaluation"
-            icon={Activity}
-            className="lg:col-span-2"
-            actions={
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => handleRunCheck('assure')}
-                  disabled={busy}
-                  className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition disabled:opacity-50"
-                >
-                  Run SLA Check
-                </button>
-                <button
-                  onClick={() => handleRunCheck('reevaluate')}
-                  disabled={busy}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-medium transition disabled:opacity-50"
-                >
-                  <RotateCw className="w-3 h-3" />
-                  Re-evaluate Path
-                </button>
-              </div>
-            }
-          >
-            {assurance ? (
-              <div className="space-y-4 text-xs">
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div className="p-3 rounded-md bg-slate-950 border border-slate-800">
-                    <span className="text-[10px] text-slate-500 block">Assurance State</span>
-                    <span className="font-mono font-semibold text-slate-100">{assurance.status || 'UNKNOWN'}</span>
+          <div className="lg:col-span-2 space-y-6">
+            <Panel
+              title="Live Checks"
+              subtitle={latest ? `Last cycle ${formatTime(latest.ts) || latest.ts}` : 'Waiting for the first assurance cycle'}
+              icon={Activity}
+              actions={selected?.deployed && (
+                <>
+                  <button
+                    onClick={() => handleRunCheck('assure')}
+                    disabled={busy}
+                    className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition disabled:opacity-50"
+                  >
+                    Run Check Now
+                  </button>
+                  <button
+                    onClick={() => handleRunCheck('reevaluate')}
+                    disabled={busy}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-medium transition disabled:opacity-50"
+                  >
+                    <RotateCw className="w-3 h-3" />
+                    Re-evaluate Path
+                  </button>
+                </>
+              )}
+            >
+              {!selected?.deployed ? (
+                <EmptyState
+                  icon={Activity}
+                  title="Not deployed now"
+                  description="This intent is no longer installed, so there are no live checks. Its SLA history is still shown below."
+                />
+              ) : latest ? (
+                <div className="space-y-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <Stat label="Status" value={latest.status} hint={latest.satisfied ? 'Policy still satisfied' : 'Policy not satisfied'} />
+                    <Stat label="Traced path" value={(latest.trace || []).join(' → ') || '—'} />
+                    <Stat
+                      label="End-to-end"
+                      value={latest.sla?.rtt_avg_ms != null ? `${latest.sla.rtt_avg_ms} ms` : 'no reply'}
+                      hint={latest.sla?.loss_pct != null ? `${latest.sla.loss_pct}% loss` : undefined}
+                    />
                   </div>
-                  <div className="p-3 rounded-md bg-slate-950 border border-slate-800">
-                    <span className="text-[10px] text-slate-500 block">Forwarding Trace</span>
-                    <span className="font-mono text-sky-300">
-                      {(assurance.trace || []).join(' → ') || '—'}
-                    </span>
-                  </div>
-                  <div className="p-3 rounded-md bg-slate-950 border border-slate-800">
-                    <span className="text-[10px] text-slate-500 block">Last Verified</span>
-                    <span className="font-mono text-slate-300">{formatTime(assurance.checked_at) || '—'}</span>
+                  <RootCause cause={latest.root_cause} />
+                  <div className="divide-y divide-slate-800 rounded-md border border-slate-800 bg-slate-950">
+                    {(latest.checks || []).map((chk) => (
+                      <div key={chk.check} className="p-2.5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="text-slate-200 font-medium">{CHECK_LABELS[chk.check] || chk.check}</div>
+                          <div className="text-[11px] text-slate-400 break-words">{chk.detail}</div>
+                        </div>
+                        <StatusPill status={chk.state.replace('_', ' ')} variant={STATE_VARIANT[chk.state] || 'neutral'} />
+                      </div>
+                    ))}
                   </div>
                 </div>
+              ) : (
+                <EmptyState
+                  icon={Activity}
+                  title="No assurance cycle yet"
+                  description="The engine runs every 10 s. Click 'Run Check Now' to check this path at once."
+                />
+              )}
+            </Panel>
 
-                {Array.isArray(assurance.checks) && assurance.checks.length > 0 && (
-                  <div className="space-y-2">
-                    <div className="text-[11px] font-medium text-slate-400">Performance &amp; SLA Checks</div>
-                    <div className="divide-y divide-slate-800 rounded-md border border-slate-800 bg-slate-950">
-                      {assurance.checks.map((chk, idx) => (
-                        <div key={idx} className="p-2.5 flex items-center justify-between gap-2">
-                          <div>
-                            <div className="font-mono text-slate-200">{chk.name || chk.metric}</div>
-                            {chk.detail && <div className="text-[11px] text-slate-400">{chk.detail}</div>}
-                          </div>
-                          <StatusPill
-                            status={chk.status || 'OK'}
-                            variant={chk.status === 'SATISFIED' || chk.passed ? 'success' : chk.status === 'AT_RISK' ? 'warning' : 'danger'}
-                          />
-                        </div>
-                      ))}
-                    </div>
+            <Panel
+              title="SLA Report"
+              subtitle={report ? `${WINDOWS.find(w => w.sec === windowSec)?.label} window · ${report.samples} samples · ${fmtPct(report.coverage_pct, 1)} of the time observed` : undefined}
+              icon={History}
+            >
+              {report && report.samples > 0 ? (
+                <div className="space-y-4 text-xs">
+                  <Timeline report={report} />
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <Stat label="SLA compliance" value={fmtPct(report.compliance_pct)} hint="Satisfied or at risk, of observed time" />
+                    <Stat label="Fully healthy" value={fmtPct(report.strict_compliance_pct)} hint="All checks satisfied" />
+                    <Stat label="Time violated" value={fmtDuration(report.time_sec?.VIOLATED)} hint={`${report.violations} violation(s)${report.open_violation ? ', one open now' : ''}`} />
+                    <Stat label="MTTR" value={fmtDuration(report.mttr_sec)} hint={`Longest ${fmtDuration(report.longest_violation_sec)}`} />
+                    <Stat label="Re-evaluations" value={report.reevaluations}
+                      hint={Object.entries(report.reevaluations_by_trigger || {}).map(([k, v]) => `${v} ${k}`).join(', ') || 'none'} />
+                    <Stat label="Reroutes" value={report.reroutes} hint={`${report.distinct_paths} distinct path(s) used`} />
                   </div>
-                )}
-              </div>
-            ) : (
-              <EmptyState
-                icon={Activity}
-                title="No assurance report yet"
-                description="Click 'Run SLA Check' to verify forwarding state and SLA compliance for the selected path."
-              />
+
+                  {Object.keys(report.breaches_by_check || {}).length > 0 && (
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-400 mb-1.5">Breached cycles by cause</div>
+                      <div className="space-y-1">
+                        {(() => {
+                          const entries = Object.entries(report.breaches_by_check);
+                          const max = Math.max(...entries.map(e => e[1]));
+                          return entries.map(([k, n]) => (
+                            <div key={k} className="flex items-center gap-2">
+                              <span className="w-32 text-slate-300 truncate">{CHECK_LABELS[k] || k}</span>
+                              <div className="flex-1 h-2 bg-slate-800 rounded">
+                                <div className="h-2 bg-sky-500 rounded" style={{ width: `${(n / max) * 100}%` }} />
+                              </div>
+                              <span className="w-8 text-right font-mono text-slate-400">{n}</span>
+                            </div>
+                          ));
+                        })()}
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <div className="text-[11px] font-medium text-slate-400 mb-1.5">Violation episodes</div>
+                    {report.episodes?.length ? (
+                      <div className="overflow-x-auto rounded-md border border-slate-800">
+                        <table className="w-full text-left">
+                          <thead className="bg-slate-950 text-[10px] uppercase tracking-wider text-slate-500">
+                            <tr>
+                              <th className="px-2.5 py-2">Started</th>
+                              <th className="px-2.5 py-2">Duration</th>
+                              <th className="px-2.5 py-2">Likely cause</th>
+                              <th className="px-2.5 py-2">State</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800">
+                            {[...report.episodes].reverse().map((e, i) => (
+                              <tr key={i} className="text-slate-300">
+                                <td className="px-2.5 py-2 font-mono whitespace-nowrap">{fmtEpoch(e.start)}</td>
+                                <td className="px-2.5 py-2 font-mono whitespace-nowrap">{fmtDuration(e.duration_sec)}</td>
+                                <td className="px-2.5 py-2">
+                                  {e.root_cause ? (
+                                    <>
+                                      <span className="text-slate-200">{CHECK_LABELS[e.root_cause.check] || e.root_cause.check}</span>
+                                      {e.root_cause.element && <span className="ml-1.5 font-mono text-sky-300">{e.root_cause.element}</span>}
+                                      <div className="text-[11px] text-slate-400">{e.root_cause.reason}</div>
+                                    </>
+                                  ) : '—'}
+                                </td>
+                                <td className="px-2.5 py-2">
+                                  <StatusPill status={e.resolved ? 'RESTORED' : 'OPEN'} variant={e.resolved ? 'success' : 'danger'} />
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <p className="text-slate-500">No SLA violations in this window.</p>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <EmptyState
+                  icon={History}
+                  title="No history in this window"
+                  description="Samples are saved every assurance cycle (10 s) and kept for 7 days. Pick a longer window or wait for the next cycle."
+                />
+              )}
+            </Panel>
+
+            {assurance?.reevaluations?.length > 0 && (
+              <Panel title="Recent Re-evaluations" icon={RotateCw} noPadding>
+                <div className="divide-y divide-slate-800 text-xs">
+                  {[...assurance.reevaluations].reverse().slice(0, 10).map((ev, i) => (
+                    <div key={i} className="p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-slate-200">{ev.outcome}</span>
+                        <span className="text-[11px] text-slate-500 font-mono">{formatTime(ev.ts) || ev.ts} · {ev.trigger}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">{ev.reason}</div>
+                      {ev.detail && <div className="text-[11px] text-slate-500 mt-0.5">{ev.detail}</div>}
+                    </div>
+                  ))}
+                </div>
+              </Panel>
             )}
-          </Panel>
+          </div>
         </div>
       )}
     </div>
