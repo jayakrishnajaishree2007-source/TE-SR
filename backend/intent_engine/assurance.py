@@ -69,11 +69,19 @@ def evaluate_checks(path: List[str], constraints: Dict[str, Any], risk: Dict[str
     add("adjacency", "VIOLATED" if down else "SATISFIED",
         f"hop link(s) {', '.join(down)} down" if down else f"all {len(path) - 1} hop links up", down)
 
-    got = trace.get("routers") or []
+    got = list(trace.get("routers") or [])
+    # A "*" hop is a probe that got no answer (packet loss, ICMP rate limit): missing evidence, not a sign that
+    # traffic left the path. Trailing ones are dropped; inner ones match whatever the policy expects there.
+    while got and got[-1] == "*":
+        got.pop()
+    silent = sum(1 for g in got if g == "*")
+    if silent and len(got) == len(want) and all(g in ("*", w) for g, w in zip(got, want)):
+        got = list(want)
     if not trace.get("ok") and not got:
         add("path", "AT_RISK", f"traceroute failed: {trace.get('error')}", got)
     elif got == want:
-        add("path", "SATISFIED", "traceroute follows the policy path " + " → ".join(got), got)
+        add("path", "SATISFIED", "traceroute follows the policy path " + " → ".join(got)
+            + (f" ({silent} hop(s) did not answer)" if silent else ""), got)
     else:
         add("path", "VIOLATED", f"traceroute {' → '.join(got) or '-'} ≠ policy {' → '.join(want)}", got)
 

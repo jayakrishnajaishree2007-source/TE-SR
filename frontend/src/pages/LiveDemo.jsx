@@ -124,7 +124,7 @@ const NARRATION = {
 const POINTS = {
   network: ['22 FRR routers in three PoPs: North, Central and South', 'IS-IS with Segment Routing over MPLS', 'An ML model watches each link for signs of degrading'],
   validate: ['The path engine proposes a route; nothing is deployed yet', 'It is checked against network policies and the intent’s own limits', 'A router in maintenance: the route is rejected, a compliant one is chosen'],
-  steer: ['The intent is typed in plain English', 'An SR path is chosen that meets the 30 ms latency target', 'The head end pushes MPLS labels, so packets follow this exact path'],
+  steer: ['Only the approved route is deployed', 'It meets the intent’s 30 ms latency target', 'The head end pushes MPLS labels, so packets follow this exact path'],
   assure: ['Every 10 s the loop asks: is the policy still satisfied?', 'An ML model estimates the chance this intent’s SLA breaks soon', 'High risk turns the answer to NO, and the intent is re-evaluated before the SLA breaks'],
   predict: ['3% packet loss on a link of the path, like a dirty optic', 'The link is still up and the SLA is still met', 'Once the degrading link’s risk crosses the alarm, the intent is moved'],
   reroute: ['Only the head end got a new label stack', 'No signalling and no state in the core', 'Now let the old link fail: the traffic has already left'],
@@ -469,7 +469,13 @@ export default function LiveDemo() {
   const [pv, setPv] = useState(null);                   // policy validation: { first, rejected, final, router }
   const maintRef = useRef(null);                        // maintenance params before the demo changed them
 
-  const dep = useMemo(() => deps.find(d => d.intent_id === intentId) || null, [deps, intentId]);
+  const lastDep = useRef({ dep: null, t: 0 });
+  const dep = useMemo(() => {
+    const d = deps.find(x => x.intent_id === intentId) || null;
+    if (d) { lastDep.current = { dep: d, t: now() }; return d; }
+    const l = lastDep.current;
+    return l.dep && l.dep.intent_id === intentId && now() - l.t < 45000 ? l.dep : null;
+  }, [deps, intentId]);
   const S = STAGES[stage].id;
   const say = (text, tone = 'info') => setLog(l => [...l, { t: now(), text, tone }]);
   const mark = (k) => setM(x => (x[k] ? x : { ...x, [k]: now() }));
@@ -496,7 +502,9 @@ export default function LiveDemo() {
   useEffect(() => {
     if (!intentId) return undefined;
     const load = () => intentApi.assurance(intentId).then(r => {
-      setEvents(r.events || []); setAssure(r.latest || null); setAHist(r.history || []);
+      setEvents(r.events || []);
+      if (r.latest) setAssure(r.latest);
+      if (r.history?.length) setAHist(r.history);
     }).catch(() => {});
     load();
     const t = setInterval(load, 3000);
@@ -617,7 +625,7 @@ export default function LiveDemo() {
   // same for the slow fault after the assurance step's move (the forecaster needs ~2 cycles anyway, so less wait)
   const assureWait = m.tAssureMoved ? Math.max(0, Math.ceil((m.tAssureMoved + cooldown * 1000 - 15000 - now()) / 1000)) : 0;
   const S0 = STAGES[stage].id;
-  const loadPending = S0 === 'assure' && !!m.tLoad && !m.tAssureMoved;
+  const loadPending = S0 === 'assure' && !!m.tLoad && !m.tAssureMoved && now() - m.tLoad < 90000;
   const waitS = S0 === 'reroute' ? cutWait : S0 === 'assure' ? assureWait : 0;
   const nextBlocked = loadPending || waitS > 0;
 
@@ -641,8 +649,11 @@ export default function LiveDemo() {
     if (stored) {
       try {
         setIntentId(stored.id); try { localStorage.setItem(LS_KEY, stored.id); } catch { /* private mode */ }
-        say(`Intent: "${DEMO_TEXT}"`);
-        await intentApi.computePath(stored.id);
+        // the validation step already computed and approved a route: deploy that one, not a fresh computation
+        if (!(pv?.final?.approved && stored.id === intentId)) {
+          say(`Intent: "${DEMO_TEXT}"`);
+          await intentApi.computePath(stored.id);
+        }
         await intentApi.deploy(stored.id);
         say('Deployed as SR-MPLS policy on the head ends', 'good');
         return;
@@ -766,6 +777,7 @@ export default function LiveDemo() {
     await intentApi.clearFault().catch(() => {});
     if (dep) await intentApi.withdraw(dep.intent_id).catch(() => {});   // nothing of the demo stays on the network
     setStage(0); setReached(0); setOutage(null); setM({}); setSeriesBy({}); setLog([]); setWatch({ target: null, cut: null, oldPath: null, cutPath: null });
+    lastDep.current = { dep: null, t: 0 };
     setAssure(null); setAHist([]); setSlaRep(null); setPv(null);
     await endMaintenance();
   });
@@ -776,8 +788,8 @@ export default function LiveDemo() {
     if (!m.tStart) mark('tStart');
     setStage(i);
     if (next === 'validate' && !pv) await proposeRoute();
-    if (next === 'steer') await endMaintenance();
     if (next === 'steer' && !dep) await deployIntent();
+    if (next === 'steer') await endMaintenance();
     else if (next === 'steer' && !log.length) say(`Using the deployed demo intent on ${dep.path.join(' → ')}`, 'good');
     if (next === 'predict' && !m.tFault) {
       if (watch.aTarget) await intentApi.clearFault(watch.aTarget).catch(() => {});   // the congestion step is over
@@ -1103,6 +1115,12 @@ export default function LiveDemo() {
               <div className="text-xs mt-1" style={{ color: C.faint }}>
                 {slaRep.samples} assurance cycles · {slaRep.violations} violation{slaRep.violations === 1 ? '' : 's'} · {slaRep.reroutes ?? slaRep.moves?.length ?? 0} policy moves
               </div>
+              {(slaRep.episodes || []).filter(e => e.start * 1000 >= (m.tStart || 0) - 1000).map(e => (
+                <div key={e.start} className="text-xs mt-1.5" style={{ color: C.muted }}>
+                  Violated {Math.round(e.duration_sec)} s: {e.root_cause?.reason || e.root_cause?.check || 'unknown cause'}
+                  {m.tCut && e.start * 1000 >= m.tCut - 15000 ? ' (the sudden cut)' : ''}
+                </div>
+              ))}
             </Card>
           )}
 

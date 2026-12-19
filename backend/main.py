@@ -1302,6 +1302,7 @@ def run_traffic_worker(job_id, source, destination, mode, initial_rate, incremen
 # Endpoints
 
 @app.get("/health")
+@app.get("/api/health")  # the dashboard reaches the backend through the /api proxy
 def health_check():
     return {
         "status": "ok",

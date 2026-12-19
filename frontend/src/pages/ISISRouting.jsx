@@ -277,8 +277,8 @@ export default function ISISRouting() {
                 <table className="w-full text-left">
                   <thead className="text-slate-500"><tr><th>Intf</th><th>Neighbor</th><th>IP</th><th>Link</th><th>State</th></tr></thead>
                   <tbody>
-                    {neighbors.map(n => (
-                      <tr key={`${n.interface}-${n.neighbor}`} className="border-t border-slate-800">
+                    {neighbors.map((n, i) => (
+                      <tr key={`${n.interface}-${n.neighbor}-${i}`} className="border-t border-slate-800">
                         <td className="font-mono">{n.interface}</td><td>{n.neighbor}</td><td className="font-mono">{n.ip_address}</td>
                         <td>{n.link_id}</td>
                         <td className={n.state === 'UP' ? 'text-emerald-400' : 'text-rose-400'}>{n.state}</td>
