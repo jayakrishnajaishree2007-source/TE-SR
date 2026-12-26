@@ -1,8 +1,16 @@
-# Frontend Module (\rontend/\)
+# Dashboard
 
-This directory will contain the Web Dashboard UI for visualizing network topology, real-time telemetry, predicted congestion, and Segment Routing path intents.
+React + Vite dashboard for TE-SR: topology, telemetry, intents, policies, predictions, assurance and the Live Demo.
 
-## Planned Architecture:
-- Interactive network topology visualization (R1 - R10).
-- Real-time link utilization metrics and XGBoost congestion alerts.
-- Intent input panel and path recommendation visualizer.
+```bash
+npm install
+npm run dev      # http://localhost:3000, forwards /api to the backend on port 8000
+npm run build
+```
+
+| Folder | Contents |
+|---|---|
+| `src/pages/` | One file per page |
+| `src/components/` | Shared components and maps |
+| `src/data/` | Topology data used by the maps |
+| `src/services/`, `src/context/` | Backend API calls and shared state |

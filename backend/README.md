@@ -1,12 +1,12 @@
-# Real XGBoost Inference Backend
+# Backend
 
-FastAPI backend service for real-time XGBoost 15-minute link congestion prediction in Segment Routing traffic engineering.
+FastAPI controller: intent engine, SR path computation, deployment, telemetry, assurance and link congestion models.
 
 ## Setup & Activation
 
 1. **Activate Virtual Environment**:
    ```bash
-   cd ~/sr-project
+   cd <repository root>
    source .venv/bin/activate
    ```
 
@@ -20,9 +20,9 @@ FastAPI backend service for real-time XGBoost 15-minute link congestion predicti
    - Model Metadata: `http://localhost:8000/model/info`
    - Real Inference API: `http://localhost:8000/predict` (POST)
 
-4. **Run Test Suite**:
+4. **Check a running backend**:
    ```bash
-   python backend/test_prediction.py
+   python backend/smoke/check_prediction.py
    ```
 
 ## Model Location
