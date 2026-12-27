@@ -117,7 +117,7 @@ FEATURE_ORDER = [
 ]
 
 # Import upgraded pipeline wrapper if available
-sys.path.append(os.path.join(BASE_DIR, "ml"))
+sys.path.append(os.path.join(BASE_DIR, "ml", "training"))
 try:
     from train_upgraded_pipeline import PyTorchMLPWrapper, ModernMLP
 except Exception:
