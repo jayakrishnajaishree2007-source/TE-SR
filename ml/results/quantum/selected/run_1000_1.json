@@ -1,0 +1,55 @@
+{
+ "n": 1000,
+ "seed": 1,
+ "inputs": [
+  "latency_ms",
+  "queue_pressure_index",
+  "link_utilization_pct",
+  "jitter_ms",
+  "active_flow_count",
+  "traffic_growth_rate_pct",
+  "queue_congestion_pressure",
+  "queue_utilization_pct",
+  "dropped_packets",
+  "packet_loss_pct"
+ ],
+ "quantum_kernel_svm": {
+  "acc": 0.9416666666666667,
+  "f1": 0.9463160177495293,
+  "seconds": 10.939868927001953,
+  "scale": 0.7,
+  "C": 30,
+  "circuits_per_prediction": 334
+ },
+ "quantum_kernel_svm_1000_shots": {
+  "acc": 0.9023333333333333,
+  "f1": 0.9161433068698139,
+  "seconds": 2.907404899597168
+ },
+ "quantum_neural_network": {
+  "acc": 0.9313333333333333,
+  "f1": 0.9357290171599238,
+  "seconds": 111.38905620574951,
+  "parameters": 303
+ },
+ "classical_rbf_svm": {
+  "acc": 0.9443333333333334,
+  "f1": 0.9502148382085306,
+  "seconds": 0.2576122283935547
+ },
+ "classical_mlp": {
+  "acc": 0.9283333333333333,
+  "f1": 0.9297568741971753,
+  "seconds": 0.610724687576294
+ },
+ "classical_xgboost": {
+  "acc": 0.94,
+  "f1": 0.9455853212902109,
+  "seconds": 1.2260363101959229
+ },
+ "classical_xgboost_all": {
+  "acc": 0.942,
+  "f1": 0.9457924984641152,
+  "seconds": 1.723006010055542
+ }
+}

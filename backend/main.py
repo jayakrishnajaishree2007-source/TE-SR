@@ -1629,7 +1629,8 @@ def get_quantum_comparison():
     spec = quantum_model.spec
     return {
         "role": "research", "simulator": True, "steers_traffic": False,
-        "qubits": spec["qubits"], "trained_on": spec["trained_on"],
+        "qubits": {k: spec[k]["qubits"] for k in ("quantum_kernel_svm", "quantum_neural_network")},
+        "trained_on": spec["trained_on"],
         "full_test": {k: spec[k]["full_test"] for k in ("quantum_kernel_svm", "quantum_neural_network")},
         "results": quantum_results, "live": live,
     }

@@ -1,0 +1,91 @@
+{
+ "task": "westermo_context",
+ "seed": 2,
+ "inputs": [
+  "rSynRate",
+  "last10s_9",
+  "rPackets",
+  "sWinTCP",
+  "rBytesMin",
+  "rAckDelayMax",
+  "last30s_19",
+  "last60s_15",
+  "last30s_21",
+  "rAckDelayMin"
+ ],
+ "train": 5000,
+ "validation": 3000,
+ "test": 9244,
+ "test_classes": [
+  6755,
+  797,
+  1692
+ ],
+ "split": "by time",
+ "label": "normal / misconfiguration / attack",
+ "models": {
+  "always_most_common": {
+   "accuracy": 0.7307442665512766,
+   "macro_f1": 0.281475925578682,
+   "recall": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "quantum_kernel_svm": {
+   "accuracy": 0.6697317178710515,
+   "macro_f1": 0.6757841816367905,
+   "recall": [
+    0.5650629163582531,
+    0.9937264742785445,
+    0.9349881796690307
+   ]
+  },
+  "quantum_neural_network": {
+   "accuracy": 0.8276720034617049,
+   "macro_f1": 0.7319407355190185,
+   "recall": [
+    0.8356772760917839,
+    0.5382685069008782,
+    0.932033096926714
+   ]
+  },
+  "classical_rbf_svm": {
+   "accuracy": 0.6840112505408914,
+   "macro_f1": 0.6848787718004342,
+   "recall": [
+    0.5840118430792006,
+    1.0,
+    0.9343971631205674
+   ]
+  },
+  "classical_mlp": {
+   "accuracy": 0.7599524015577672,
+   "macro_f1": 0.7305927587435539,
+   "recall": [
+    0.6916358253145818,
+    0.9611041405269761,
+    0.9379432624113475
+   ]
+  },
+  "classical_xgboost": {
+   "accuracy": 0.7635222847252272,
+   "macro_f1": 0.7363486998262124,
+   "recall": [
+    0.6919319022945966,
+    1.0,
+    0.9379432624113475
+   ]
+  },
+  "classical_xgboost_all": {
+   "accuracy": 0.8845737775854609,
+   "macro_f1": 0.7924859903133941,
+   "recall": [
+    0.8985936343449297,
+    0.5759096612296111,
+    0.9739952718676123
+   ]
+  }
+ }
+}

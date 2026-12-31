@@ -63,7 +63,7 @@ def kernel(a, b):
 
 
 def qnn_outputs(weights, scales, x):
-    """Quantum neural network: average measurement of each qubit, between -1 and 1."""
+    """Quantum neural network: average measurement of each qubit and of each pair of qubits, between -1 and 1."""
     x = np.atleast_2d(x)
     n = x.shape[1]
     s = _zero(len(x), n)
@@ -76,7 +76,27 @@ def qnn_outputs(weights, scales, x):
             s = s * np.where((_signs(i, n) < 0) & (_signs(j, n) < 0), -1.0, 1.0)
     p = np.abs(s) ** 2
     axes = tuple(range(1, n + 1))
-    return np.stack([(p * _signs(i, n)).sum(axis=axes) for i in range(n)], axis=1)
+    single = [_signs(i, n) for i in range(n)]
+    pairs = [single[i] * single[j] for i in range(n) for j in range(i + 1, n)]
+    return np.stack([(p * z).sum(axis=axes) for z in single + pairs], axis=1)
+
+
+# ── inputs ──────────────────────────────────────────────────────────────────────────────────────
+RATIOS = ["queue_congestion_pressure", "drop_intensity", "flow_density", "queue_pressure_index"]
+
+
+def model_inputs(raw, features):
+    """20 telemetry values per row -> the same values plus 4 combinations of them, on a log scale.
+
+    Uses only what is measured at that moment. The combinations are the ones the live XGBoost + MLP model uses."""
+    raw = np.atleast_2d(np.asarray(raw, dtype=float))
+    c = {f: raw[:, i] for i, f in enumerate(features)}
+    extra = [c["queue_utilization_pct"] * c["queue_delay_ms"],
+             c["dropped_packets"] / (c["packet_rate_pps"] + 1),
+             c["active_flow_count"] / (c["bandwidth_mbps"] + 1),
+             c["queue_length_packets"] * c["queue_delay_ms"] / (c["average_packet_size_bytes"] + 1)]
+    z = np.column_stack([raw] + extra)
+    return np.sign(z) * np.log1p(np.abs(z))
 
 
 # ── trained models ──────────────────────────────────────────────────────────────────────────────
@@ -86,7 +106,7 @@ class QuantumCongestionModel:
         self.features = spec["features"]
         p = spec["preprocess"]
         self.mean, self.scale = np.array(p["mean"]), np.array(p["scale"])
-        self.pca_mean, self.components = np.array(p["pca_mean"]), np.array(p["components"])
+        self.columns = [(self.features + RATIOS).index(f) for f in p["inputs"]]      # one per qubit
         k = spec["quantum_kernel_svm"]
         self.k_scale, self.coef = k["feature_scale"], np.array(k["dual_coef"])
         self.intercept, self.n_support = np.array(k["intercept"]), k["n_support"]
@@ -100,9 +120,8 @@ class QuantumCongestionModel:
             return cls(json.load(f))
 
     def compress(self, raw):
-        """20 telemetry values per row -> one value per qubit."""
-        z = (np.atleast_2d(np.asarray(raw, dtype=float)) - self.mean) / self.scale
-        return np.clip((z - self.pca_mean) @ self.components.T, -3, 3)
+        """20 telemetry values per row -> one value per qubit, most useful first."""
+        return np.clip((model_inputs(raw, self.features)[:, self.columns] - self.mean) / self.scale, -3, 3)
 
     def svm_classes(self, x):
         """One-vs-one voting, the same rule scikit-learn's SVC uses."""
@@ -120,6 +139,7 @@ class QuantumCongestionModel:
         return votes.argmax(axis=1)
 
     def qnn_probabilities(self, x):
+        x = x[:, :self.q["weights"].shape[1]]      # this model uses fewer qubits than the kernel model
         z = qnn_outputs(self.q["weights"], self.q["input_scales"], x) @ self.q["readout"] + self.q["bias"]
         z = np.exp(z - z.max(axis=1, keepdims=True))
         return z / z.sum(axis=1, keepdims=True)

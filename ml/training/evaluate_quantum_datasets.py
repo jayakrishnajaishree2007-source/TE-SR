@@ -11,20 +11,14 @@ import argparse
 import json
 import os
 import sys
-import time
 
 import numpy as np
 import pandas as pd
-from sklearn.decomposition import PCA
 from sklearn.metrics import accuracy_score, f1_score, recall_score
-from sklearn.neural_network import MLPClassifier
 from sklearn.preprocessing import StandardScaler
-from sklearn.svm import SVC
-from xgboost import XGBClassifier
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import train_quantum as tq  # noqa: E402
-from ml.inference import quantum_model as qm  # noqa: E402
 
 LEVEL = {"LOW": 0, "MEDIUM": 1, "HIGH": 2}
 
@@ -68,8 +62,56 @@ def packets_raw(folder, seed):
     return g, np.digitize(nxt, [lo, hi]), (tr, va, te), {"split": "by time", "label": "load level of the next second"}
 
 
+def network_context(d, win):
+    """What the whole network did in the last `win` seconds, as known when each flow record is complete.
+
+    Uses only records that finished earlier, no labels and no addresses as such (only counts of them)."""
+    d = d.reset_index(drop=True)
+    o = np.argsort(d.end.to_numpy(), kind="stable")
+    n, t, P = len(d), d.end.to_numpy()[o], d.protocol.to_numpy(str)[o]
+    s, r, ip, mac = (np.array([str(v) for v in d[c].to_numpy()[o]]) for c in ("sAddress", "rAddress", "sIPs", "sMACs"))
+    silent = d.rPackets.to_numpy()[o] == 0
+    syn = d.sSynRate.fillna(0).to_numpy()[o]
+    rst = (d.sRstRate.fillna(0) + d.rRstRate.fillna(0)).to_numpy()[o]
+    packets, volume = (d.sPackets + d.rPackets).to_numpy()[o], (d.sBytesSum + d.rBytesSum).to_numpy(float)[o]
+    wait = d.sInterPacketAvg.fillna(0).to_numpy()[o]
+    outside = np.array([v not in ("nan", "0.0.0.0") and not v.startswith("198.18.134.") for v in ip])      # not the plant subnet
+    pair = np.char.add(np.char.add(ip, "|"), mac)
+    new_host, new_pair = np.zeros(n), np.zeros(n)
+    new_host[np.unique(s, return_index=True)[1]] = 1
+    new_pair[np.unique(pair, return_index=True)[1]] = 1
+    flow = np.char.add(np.char.add(s, ">"), r)
+    lo, tick = np.searchsorted(t, t - win), (t / .5).astype(np.int64)      # one snapshot per half second
+    first = np.r_[0, np.flatnonzero(np.diff(tick)) + 1]
+    out = np.zeros((n, 24))
+    for k, i in enumerate(first):
+        a = slice(lo[i], i + 1)
+        p, u, known = P[a], silent[a], np.unique(pair[a][ip[a] != "nan"])
+        ips, macs = {}, {}
+        for v in known:
+            x, m = v.split("|", 1); ips[x] = ips.get(x, 0) + 1; macs[m] = macs.get(m, 0) + 1
+        ips.pop("0.0.0.0", None)
+        flows = np.unique(flow[a]); fan = np.unique([f.split(">")[0] for f in flows], return_counts=True)[1].max()
+        out[i:first[k + 1] if k + 1 < len(first) else n] = [
+            len(p), *(np.sum(p == z) for z in ("IPV4-TCP", "ARP", "IPV4-2", "IPV4-UDP", "LLDP")), u.mean(),
+            np.sum(u & (p == "ARP")), np.sum(u & (p == "IPV4-TCP")), syn[a].mean(), rst[a].mean(), outside[a].sum(),
+            len(ips), len(macs), max(ips.values(), default=0), max(macs.values(), default=0), len(flows), fan,
+            np.sum(ip[a] == "0.0.0.0"), new_host[a].sum(), new_pair[a].sum(), packets[a].sum(), volume[a].sum(), wait[a].max()]
+    back = np.zeros_like(out); back[o] = out
+    return back
+
+
 def westermo_raw(folder, seed):
     """Industrial test network flows. Label: normal / misconfiguration / attack (not congestion). Split by time."""
+    return westermo(folder, windows=())
+
+
+def westermo_context(folder, seed):
+    """The same flows and split, plus what the network did in the 10, 30 and 60 seconds before."""
+    return westermo(folder, windows=(10, 30, 60))
+
+
+def westermo(folder, windows):
     d = pd.concat([pd.read_csv(os.path.join(folder, f"output_{p}.csv"), low_memory=False) for p in ("bottom", "left", "right")])
     d = d.sort_values("start").reset_index(drop=True)
     lab = d.NST_M_Label.fillna("Normal")
@@ -77,8 +119,12 @@ def westermo_raw(folder, seed):
     drop = [c for c in d if "Label" in c or "Address" in c or c in ("start", "end", "startOffset", "endOffset", "startDate", "endDate")
             or c.endswith(("IPs", "MACs"))]
     x = pd.concat([d.drop(columns=drop + ["protocol"]).apply(pd.to_numeric, errors="coerce"), pd.get_dummies(d.protocol, dtype=float)], axis=1)
-    n = len(x)
-    return x.fillna(0), y, by_time(n, int(.6 * n), int(.8 * n)), {"split": "by time", "label": "normal / misconfiguration / attack"}
+    x = pd.concat([x.fillna(0)] + [pd.DataFrame(network_context(d, w)).add_prefix(f"last{w}s_") for w in windows], axis=1)
+    n, t = len(x), d.start.to_numpy()
+    tr, va, te = by_time(n, int(.6 * n), int(.8 * n))
+    if windows:      # leave a gap, so that no window reaches back into the part before it
+        va, te = va[t[va] > d.end.to_numpy()[tr].max() + max(windows)], te[t[te] > d.end.to_numpy()[va].max() + max(windows)]
+    return x, y, (tr, va, te), {"split": "by time", "label": "normal / misconfiguration / attack"}
 
 
 def embedded_raw(folder, seed):
@@ -100,7 +146,7 @@ def prepared(name):
     return load
 
 
-TASKS = {"packets_raw": packets_raw, "westermo_raw": westermo_raw, "embedded_raw": embedded_raw, "vanet_raw": vanet_raw,
+TASKS = {"packets_raw": packets_raw, "westermo_raw": westermo_raw, "westermo_context": westermo_context, "embedded_raw": embedded_raw, "vanet_raw": vanet_raw,
          "packets_prepared": prepared("ravikumar_network_20_features.csv"),
          "westermo_prepared": prepared("westermo_network_20_features.csv"),
          "embedded_prepared": prepared("ziya07_network_20_features.csv"),
@@ -110,59 +156,36 @@ TASKS = {"packets_raw": packets_raw, "westermo_raw": westermo_raw, "embedded_raw
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("--data", required=True); a.add_argument("--task", required=True, choices=TASKS)
-    a.add_argument("--seed", type=int, default=0); a.add_argument("--qubits", type=int, default=8)
-    a.add_argument("--rows", type=int, default=3000); a.add_argument("--out", required=True)
-    a.add_argument("--skip-qnn", action="store_true"); a = a.parse_args()
+    a.add_argument("--seed", type=int, default=0); a.add_argument("--rows", type=int, default=5000)
+    a.add_argument("--out", required=True); a = a.parse_args()
     x, y, (tr, va, te), info = TASKS[a.task](a.data, a.seed)
     r = np.random.default_rng(a.seed)
-    tr, va, te = (np.sort(r.choice(i, min(n, len(i)), replace=False)) for i, n in ((tr, a.rows), (va, 1000), (te, 10000)))
+    tr, va, te = (np.sort(r.choice(i, min(n, len(i)), replace=False)) for i, n in ((tr, a.rows), (va, 3000), (te, 10000)))
     raw = x.to_numpy(float)
-    skew = np.sign(raw) * np.log1p(np.abs(raw))
-    use = skew[tr].std(0) > 1e-9
-    raw, skew = raw[:, use], skew[:, use]
-    q = min(a.qubits, raw.shape[1])
-    sc = StandardScaler().fit(skew[tr]); pca = PCA(q, whiten=True, random_state=0).fit(sc.transform(skew[tr]))
-    X, Xv, Xt = (np.clip(pca.transform(sc.transform(skew[i])), -3, 3) for i in (tr, va, te))
-    Y, Yv, Yt = y[tr], y[va], y[te]
-    classes = np.unique(y)
-    out = {"task": a.task, "seed": a.seed, "qubits": q, "features": int(use.sum()), "train": len(tr), "validation": len(va),
-           "test": len(te), "test_classes": np.bincount(Yt, minlength=len(classes)).tolist(), **info, "models": {}}
+    Z = np.sign(raw) * np.log1p(np.abs(raw))
+    Y, Yv, Yt, classes = y[tr], y[va], y[te], np.unique(y)
+    cols = tq.choose_inputs(Z[tr], Y, tq.Q_KERNEL)
+    sc = StandardScaler().fit(Z[tr][:, cols])
+    X, Xv, Xt = (np.clip(sc.transform(Z[i][:, cols]), -3, 3) for i in (tr, va, te))
+    out = {"task": a.task, "seed": a.seed, "inputs": [str(x.columns[i]) for i in cols], "train": len(tr), "validation": len(va), "test": len(te),
+           "test_classes": np.bincount(Yt, minlength=len(classes)).tolist(), **info, "models": {}}
 
-    def add(name, pred, t0):
+    def add(name, pred):
         out["models"][name] = {"accuracy": accuracy_score(Yt, pred), "macro_f1": f1_score(Yt, pred, average="macro", labels=classes, zero_division=0),
-                               "recall": recall_score(Yt, pred, average=None, labels=classes, zero_division=0).tolist(), "seconds": time.time() - t0}
+                               "recall": recall_score(Yt, pred, average=None, labels=classes, zero_division=0).tolist()}
 
-    def score(pred):
-        return f1_score(Yv, pred, average="macro", labels=classes, zero_division=0)
-
-    add("always_most_common", np.full(len(Yt), np.bincount(Y).argmax()), time.time())
-    t0, best = time.time(), (-1,)
-    for bw in (.07, .15, .35):
-        s, sv = qm.feature_state(X * bw), qm.feature_state(Xv * bw)
-        K, Kv = qm.kernel(s, s), qm.kernel(sv, s)
-        for C in (1, 30):
-            m = SVC(kernel="precomputed", C=C).fit(K, Y); f = score(m.predict(Kv))
-            if f > best[0]:
-                best = (f, bw, m, s)
-    add("quantum_kernel_svm", best[2].predict(qm.kernel(qm.feature_state(Xt * best[1]), best[3])), t0)
-    if not a.skip_qnn:
-        t0 = time.time()
-        b = max((tq.train_qnn(X, Y, Xv, Yv, lr, a.seed * 10 + k, 250) for lr in (.02, .05, .1) for k in (0, 1)), key=lambda z: z[0])
-        add("quantum_neural_network", np.concatenate([np.argmax(tq.logits(b[1], c), 1) for c in np.array_split(Xt, max(1, len(Xt) // 500))]), t0)
-
-    def classic(name, models, A=X, V=Xv, T=Xt):
-        t0 = time.time(); m = max((z.fit(A, Y) for z in models), key=lambda z: score(z.predict(V))); add(name, m.predict(T), t0)
-
-    def xgbs():
-        return [XGBClassifier(n_estimators=n, max_depth=d, learning_rate=.1, n_jobs=1) for n in (100, 300) for d in (2, 4, 6)]
-    classic("classical_rbf_svm", [SVC(gamma=g, C=c) for g in (.01, .05, .25) for c in (1, 30)])
-    classic("classical_mlp", [MLPClassifier((64, 32), learning_rate_init=l, alpha=al, max_iter=300, random_state=a.seed) for l in (.001, .003, .01) for al in (1e-4, 1e-1)])
-    classic("classical_xgboost", xgbs())
-    classic("classical_xgboost_all_features", xgbs(), raw[tr], raw[va], raw[te])
+    add("always_most_common", np.full(len(Yt), np.bincount(Y).argmax()))
+    add("quantum_kernel_svm", tq.kernel_svm_predict(tq.tune_kernel_svm(X, Y, Xv, Yv), Xt))
+    q = min(tq.Q_NET, len(cols))
+    net = max((tq.train_qnn(X[:, :q], Y, Xv[:, :q], Yv, lr, a.seed, classes=len(classes)) for lr in (.02, .04, .08)), key=lambda b: b[0])
+    add("quantum_neural_network", tq.qnn_predict(net[1], Xt[:, :q]))
+    for name, models in tq.classical(a.seed).items():
+        add(name, tq.fit_best(models, X, Y, Xv, Yv).predict(Xt))
+    add("classical_xgboost_all", tq.fit_best(tq.classical(a.seed)["classical_xgboost"], Z[tr], Y, Z[va], Yv).predict(Z[te]))
     os.makedirs(a.out, exist_ok=True)
     with open(os.path.join(a.out, f"{a.task}_{a.seed}.json"), "w") as f:
         json.dump(out, f, indent=1)
-    print(a.task, a.seed, out["train"], out["test"], out["test_classes"], {k: (round(v["accuracy"], 3), round(v["macro_f1"], 3), round(v["seconds"], 1)) for k, v in out["models"].items()})
+    print(a.task, a.seed, out["train"], out["test"], out["test_classes"], {k: (round(v["accuracy"], 3), round(v["macro_f1"], 3), np.round(v["recall"], 2).tolist()) for k, v in out["models"].items()}, out["inputs"], flush=True)
 
 
 if __name__ == "__main__":
