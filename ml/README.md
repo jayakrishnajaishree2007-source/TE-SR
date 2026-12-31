@@ -22,3 +22,9 @@ files in `ml/model/`, which the backend uses. Some scripts need public datasets 
 `backend/main.py` imports `training/train_upgraded_pipeline.py`, and a saved model refers to that module by name, so keep the
 file name if you move it. The `15min` in some model file names is historical: these models classify the current level and
 do not forecast a fixed time ahead.
+
+## Quantum models (research)
+
+`inference/quantum_model.py` holds two quantum classifiers, a quantum kernel SVM and a quantum neural network, run on a
+6-qubit simulator written in NumPy. They appear on the Model Comparison page only and never steer traffic.
+`training/train_quantum.py` trains and compares them, and needs PennyLane; the backend does not.

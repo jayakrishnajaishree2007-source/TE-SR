@@ -1602,6 +1602,39 @@ class SelectFlowRequest(BaseModel):
     destination: str
     path: Optional[List[str]] = None
 
+# Quantum classifiers, for comparison only: their output never reaches path selection or steering.
+quantum_model = None
+quantum_results = None
+try:
+    from ml.inference.quantum_model import QuantumCongestionModel
+    quantum_model = QuantumCongestionModel.load()
+    with open(os.path.join(BASE_DIR, "ml", "results", "quantum", "summary.json"), encoding="utf-8") as _f:
+        quantum_results = json.load(_f)
+    print("[INFO] Successfully loaded research quantum models (simulator)")
+except Exception as _e:
+    quantum_model = None
+    print(f"[WARN] Could not load research quantum models: {_e}")
+
+
+@app.get("/api/quantum/compare")
+def get_quantum_comparison():
+    """Quantum and classical results on the same data, plus both answers for the traffic running now."""
+    if quantum_model is None:
+        raise HTTPException(status_code=503, detail="Quantum models are not available on this backend")
+    live = None
+    features = telemetry_state.get("features")
+    if active_job["status"] in ("RUNNING", "PAUSED") and features and all(features.get(f) is not None for f in FEATURE_ORDER):
+        current = prediction_state["current"] or {}
+        live = {"live_model": current.get("prediction"), **quantum_model.predict(features)}
+    spec = quantum_model.spec
+    return {
+        "role": "research", "simulator": True, "steers_traffic": False,
+        "qubits": spec["qubits"], "trained_on": spec["trained_on"],
+        "full_test": {k: spec[k]["full_test"] for k in ("quantum_kernel_svm", "quantum_neural_network")},
+        "results": quantum_results, "live": live,
+    }
+
+
 @app.post("/flow/select")
 def select_flow(payload: SelectFlowRequest):
     global active_job, telemetry_state

@@ -1,0 +1,88 @@
+{
+ "dataset": "peak_stress",
+ "test_rows_per_repeat": 3000,
+ "qubits": 6,
+ "simulator": true,
+ "sizes": {
+  "300": {
+   "repeats": 5,
+   "models": {
+    "quantum_kernel_svm": {
+     "accuracy": 0.9183,
+     "accuracy_sd": 0.0072,
+     "macro_f1": 0.9183
+    },
+    "quantum_kernel_svm_1000_shots": {
+     "accuracy": 0.8563,
+     "accuracy_sd": 0.0113,
+     "macro_f1": 0.8405
+    },
+    "quantum_neural_network": {
+     "accuracy": 0.8928,
+     "accuracy_sd": 0.0073,
+     "macro_f1": 0.8881
+    },
+    "classical_rbf_svm": {
+     "accuracy": 0.9192,
+     "accuracy_sd": 0.0073,
+     "macro_f1": 0.9204
+    },
+    "classical_mlp": {
+     "accuracy": 0.8964,
+     "accuracy_sd": 0.004,
+     "macro_f1": 0.8991
+    },
+    "classical_xgboost": {
+     "accuracy": 0.9077,
+     "accuracy_sd": 0.0036,
+     "macro_f1": 0.9067
+    },
+    "classical_xgboost_all20": {
+     "accuracy": 0.9273,
+     "accuracy_sd": 0.0079,
+     "macro_f1": 0.9297
+    }
+   }
+  },
+  "1000": {
+   "repeats": 5,
+   "models": {
+    "quantum_kernel_svm": {
+     "accuracy": 0.9237,
+     "accuracy_sd": 0.0037,
+     "macro_f1": 0.9273
+    },
+    "quantum_kernel_svm_1000_shots": {
+     "accuracy": 0.8752,
+     "accuracy_sd": 0.0071,
+     "macro_f1": 0.8705
+    },
+    "quantum_neural_network": {
+     "accuracy": 0.9158,
+     "accuracy_sd": 0.0045,
+     "macro_f1": 0.9163
+    },
+    "classical_rbf_svm": {
+     "accuracy": 0.9212,
+     "accuracy_sd": 0.0059,
+     "macro_f1": 0.9245
+    },
+    "classical_mlp": {
+     "accuracy": 0.9089,
+     "accuracy_sd": 0.007,
+     "macro_f1": 0.9129
+    },
+    "classical_xgboost": {
+     "accuracy": 0.9206,
+     "accuracy_sd": 0.0038,
+     "macro_f1": 0.9232
+    },
+    "classical_xgboost_all20": {
+     "accuracy": 0.9437,
+     "accuracy_sd": 0.0051,
+     "macro_f1": 0.9484
+    }
+   }
+  }
+ }
+}
