@@ -28,3 +28,7 @@ do not forecast a fixed time ahead.
 `inference/quantum_model.py` holds two quantum classifiers, a quantum kernel SVM and a quantum neural network, run on a
 6-qubit simulator written in NumPy. They appear on the Model Comparison page only and never steer traffic.
 `training/train_quantum.py` trains and compares them, and needs PennyLane; the backend does not.
+
+`training/evaluate_quantum_datasets.py` tests the same models on the external telemetry datasets (results in
+`results/quantum/external/`). None of those datasets has a measured congestion label. In the `*_20_features.csv` files
+some features were calculated from the label itself, so near-perfect scores on them do not show real-world accuracy.

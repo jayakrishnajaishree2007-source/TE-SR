@@ -1,0 +1,1 @@
+{"qubits": 6, "rows": 10000, "seed": 0, "quantum_kernel_svm": 0.9268, "seconds": 22.58146047592163, "classical_rbf_svm": 0.9278, "xgboost_all20": 0.9599}

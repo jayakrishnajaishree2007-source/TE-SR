@@ -31,17 +31,18 @@ RESULTS = os.path.join(ROOT, "ml", "results", "quantum")
 Q = 6          # qubits = PCA features
 LAYERS = 4     # trainable layers in the quantum neural network
 CMAP = {"Low": 0, "Medium": 1, "High": 2}
-dev = qml.device("default.qubit", wires=Q)
+dev = qml.device("default.qubit")
 
 
 @qml.qnode(dev)
 def feature_state(x):
-    """ZZ-style feature map, repeated twice: data becomes a 6-qubit state."""
+    """ZZ-style feature map, repeated twice: data becomes a quantum state with one qubit per feature."""
+    n = x.shape[1]
     for _ in range(2):
-        for i in range(Q):
+        for i in range(n):
             qml.Hadamard(i)
             qml.RZ(x[:, i], wires=i)
-        for i in range(Q - 1):
+        for i in range(n - 1):
             qml.IsingZZ(x[:, i] * x[:, i + 1], wires=[i, i + 1])
     return qml.state()
 
@@ -56,13 +57,14 @@ def kernel(a, b, shots=None, rng=None):
 @qml.qnode(dev, diff_method="backprop", interface="jax")
 def qnn(w, s, x):
     """Data re-uploading quantum neural network."""
+    n = x.shape[1]
     for l in range(LAYERS):
-        for i in range(Q):
+        for i in range(n):
             qml.RY(s[l, i] * x[:, i], wires=i)
             qml.Rot(*w[l, i], wires=i)
-        for i in range(Q):
-            qml.CZ([i, (i + 1) % Q])
-    return [qml.expval(qml.PauliZ(i)) for i in range(Q)]
+        for i in range(n):
+            qml.CZ([i, (i + 1) % n])
+    return [qml.expval(qml.PauliZ(i)) for i in range(n)]
 
 
 @jax.jit
@@ -75,9 +77,9 @@ def loss(p, x, y):
 
 
 def train_qnn(X, y, Xv, yv, lr, seed, steps):
-    r = np.random.default_rng(seed)
-    p = {"w": jnp.array(r.normal(0, .3, (LAYERS, Q, 3))), "s": jnp.ones((LAYERS, Q)),
-         "r": jnp.array(r.normal(0, .5, (Q, 3))), "b": jnp.zeros(3)}
+    r, n = np.random.default_rng(seed), X.shape[1]
+    p = {"w": jnp.array(r.normal(0, .3, (LAYERS, n, 3))), "s": jnp.ones((LAYERS, n)),
+         "r": jnp.array(r.normal(0, .5, (n, 3))), "b": jnp.zeros(3)}
     opt = optax.adam(lr); st = opt.init(p); best = (-1, None)
 
     @jax.jit
