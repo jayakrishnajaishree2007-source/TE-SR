@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import ForecastModelCompare from '../components/ForecastModelCompare';
+import QuantumModelCompare from '../components/QuantumModelCompare';
 import { 
   Award, 
   Zap, 
@@ -686,6 +687,9 @@ export default function ModelComparison() {
 
       {/* Failure forecaster: live comparison from the trained bundle */}
       <ForecastModelCompare />
+
+      {/* Quantum models: research comparison on a simulator, never used for steering */}
+      <QuantumModelCompare />
 
       {/* TOP 4 KEY METRIC SUMMARY CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

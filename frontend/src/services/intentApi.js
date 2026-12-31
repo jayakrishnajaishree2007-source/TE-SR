@@ -75,6 +75,7 @@ export const intentApi = {
   overrideFallback: (id, step) => request(`/api/intents/${id}/fallback/override`, { method: 'POST', body: { step } }),
   answerDecision: (id, step) => request(`/api/intents/${id}/decision`, { method: 'POST', body: { step } }),
   forecastLinks: () => request('/api/forecast/links'),
+  quantumCompare: () => request('/api/quantum/compare'),
   forecastModel: () => request('/api/forecast/model'),
   faults: () => request('/api/lab/faults'),
   startFault: (body) => request('/api/lab/faults', { method: 'POST', body }),

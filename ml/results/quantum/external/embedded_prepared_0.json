@@ -1,0 +1,88 @@
+{
+ "task": "embedded_prepared",
+ "seed": 0,
+ "qubits": 8,
+ "features": 19,
+ "train": 700,
+ "validation": 150,
+ "test": 150,
+ "test_classes": [
+  72,
+  46,
+  32
+ ],
+ "split": "random",
+ "label": "congestion level",
+ "models": {
+  "always_most_common": {
+   "accuracy": 0.48,
+   "macro_f1": 0.21621621621621623,
+   "recall": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "seconds": 0.00459599494934082
+  },
+  "quantum_kernel_svm": {
+   "accuracy": 0.94,
+   "macro_f1": 0.9408972932888394,
+   "recall": [
+    0.9583333333333334,
+    0.9130434782608695,
+    0.9375
+   ],
+   "seconds": 0.31014347076416016
+  },
+  "quantum_neural_network": {
+   "accuracy": 0.96,
+   "macro_f1": 0.9562432978493288,
+   "recall": [
+    0.9583333333333334,
+    0.9347826086956522,
+    1.0
+   ],
+   "seconds": 133.08034014701843
+  },
+  "classical_rbf_svm": {
+   "accuracy": 0.9666666666666667,
+   "macro_f1": 0.9641295724245033,
+   "recall": [
+    1.0,
+    0.9347826086956522,
+    0.9375
+   ],
+   "seconds": 0.2139427661895752
+  },
+  "classical_mlp": {
+   "accuracy": 0.9866666666666667,
+   "macro_f1": 0.9852944157291983,
+   "recall": [
+    0.9861111111111112,
+    0.9782608695652174,
+    1.0
+   ],
+   "seconds": 7.532571077346802
+  },
+  "classical_xgboost": {
+   "accuracy": 0.9866666666666667,
+   "macro_f1": 0.985285793796432,
+   "recall": [
+    0.9861111111111112,
+    1.0,
+    0.96875
+   ],
+   "seconds": 0.7146282196044922
+  },
+  "classical_xgboost_all_features": {
+   "accuracy": 0.9933333333333333,
+   "macro_f1": 0.9940381457622838,
+   "recall": [
+    1.0,
+    0.9782608695652174,
+    1.0
+   ],
+   "seconds": 0.6781561374664307
+  }
+ }
+}
