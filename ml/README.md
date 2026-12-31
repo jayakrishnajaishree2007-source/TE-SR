@@ -40,3 +40,7 @@ become visible, at the cost of more false alarms.
 
 None of those datasets has a measured congestion label. In the `*_20_features.csv` files some features were calculated
 from the label itself, so near-perfect scores on them do not show real-world accuracy.
+
+`training/evaluate_quantum_network_traffic.py` trains on `network_traffic_train_70000.csv` and tests on the 15,000 final test
+rows (results in `results/quantum/network_traffic/`). In that data two limits on link utilization (about 60% and 86%) already
+give 98.9%, more than any trained model, so its scores say little about how well a model would do on real traffic.

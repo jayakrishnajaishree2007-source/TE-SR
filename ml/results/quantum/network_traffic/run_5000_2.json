@@ -1,0 +1,166 @@
+{
+ "train": 5000,
+ "test": 15000,
+ "seed": 2,
+ "inputs": [
+  "link_utilization_pct",
+  "queue_utilization_pct",
+  "queue_delay_ms",
+  "packet_loss_pct",
+  "queue_length_packets",
+  "rtt_ms",
+  "queue_size_bytes",
+  "jitter_ms",
+  "rx_errors",
+  "tx_errors"
+ ],
+ "models": {
+  "one_column_rule": {
+   "accuracy": 0.9901333333333333,
+   "macro_f1": 0.9906504388143732,
+   "confusion": [
+    [
+     7246,
+     88,
+     0
+    ],
+    [
+     60,
+     4051,
+     0
+    ],
+    [
+     0,
+     0,
+     3555
+    ]
+   ]
+  },
+  "quantum_kernel_svm": {
+   "accuracy": 0.9853333333333333,
+   "macro_f1": 0.9861470030585199,
+   "confusion": [
+    [
+     7179,
+     155,
+     0
+    ],
+    [
+     65,
+     4046,
+     0
+    ],
+    [
+     0,
+     0,
+     3555
+    ]
+   ]
+  },
+  "quantum_neural_network": {
+   "accuracy": 0.9806666666666667,
+   "macro_f1": 0.9819202491379374,
+   "confusion": [
+    [
+     7044,
+     290,
+     0
+    ],
+    [
+     0,
+     4111,
+     0
+    ],
+    [
+     0,
+     0,
+     3555
+    ]
+   ]
+  },
+  "classical_rbf_svm": {
+   "accuracy": 0.9840666666666666,
+   "macro_f1": 0.9850629611541564,
+   "confusion": [
+    [
+     7095,
+     239,
+     0
+    ],
+    [
+     0,
+     4111,
+     0
+    ],
+    [
+     0,
+     0,
+     3555
+    ]
+   ]
+  },
+  "classical_mlp": {
+   "accuracy": 0.986,
+   "macro_f1": 0.9867629508948851,
+   "confusion": [
+    [
+     7194,
+     140,
+     0
+    ],
+    [
+     70,
+     4041,
+     0
+    ],
+    [
+     0,
+     0,
+     3555
+    ]
+   ]
+  },
+  "classical_xgboost": {
+   "accuracy": 0.9866,
+   "macro_f1": 0.9872649091627377,
+   "confusion": [
+    [
+     7247,
+     87,
+     0
+    ],
+    [
+     114,
+     3997,
+     0
+    ],
+    [
+     0,
+     0,
+     3555
+    ]
+   ]
+  },
+  "classical_xgboost_all": {
+   "accuracy": 0.9848,
+   "macro_f1": 0.9855251532704248,
+   "confusion": [
+    [
+     7252,
+     82,
+     0
+    ],
+    [
+     146,
+     3965,
+     0
+    ],
+    [
+     0,
+     0,
+     3555
+    ]
+   ]
+  }
+ }
+}

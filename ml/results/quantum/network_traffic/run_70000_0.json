@@ -1,0 +1,82 @@
+{
+ "train": 70000,
+ "test": 15000,
+ "seed": 0,
+ "inputs": [
+  "link_utilization_pct",
+  "queue_length_packets",
+  "drop_intensity",
+  "dropped_packets",
+  "queue_size_bytes",
+  "rtt_ms",
+  "rx_errors",
+  "queue_utilization_pct",
+  "traffic_demand_mbps",
+  "average_packet_size_bytes"
+ ],
+ "models": {
+  "one_column_rule": {
+   "accuracy": 0.9894,
+   "macro_f1": 0.9899475427236891,
+   "confusion": [
+    [
+     7248,
+     86,
+     0
+    ],
+    [
+     73,
+     4038,
+     0
+    ],
+    [
+     0,
+     0,
+     3555
+    ]
+   ]
+  },
+  "classical_xgboost_all": {
+   "accuracy": 0.9734666666666667,
+   "macro_f1": 0.9745856410185683,
+   "confusion": [
+    [
+     7219,
+     115,
+     0
+    ],
+    [
+     283,
+     3828,
+     0
+    ],
+    [
+     0,
+     0,
+     3555
+    ]
+   ]
+  },
+  "classical_mlp_all": {
+   "accuracy": 0.9621333333333333,
+   "macro_f1": 0.9638402069958416,
+   "confusion": [
+    [
+     7107,
+     227,
+     0
+    ],
+    [
+     341,
+     3770,
+     0
+    ],
+    [
+     0,
+     0,
+     3555
+    ]
+   ]
+  }
+ }
+}
